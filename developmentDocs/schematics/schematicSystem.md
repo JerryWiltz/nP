@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-11-28 -->
 # Schematic system
 
 This note explains how an nP network or a drawing description becomes a recognizable RF schematic. It starts with two series resistors, follows their data through the one reusable interpreter (ORI), and then explains the board language and graph algorithms behind the drawing.
@@ -27,6 +27,20 @@ var drawing = nP.schematic(seriesCircuit, {
 ```
 
 The constructors attach resistor symbol and value metadata to `r1` and `r2`. `nodal()` records their port-to-node assignments and external nodes `[1, 3]`. The `shapes: ['series']` option asks the renderer to arrange this connection as a left-to-right series path. It guides the drawing without changing the electrical network.
+
+A named row such as `['R17', r1, 1, 2]` adds a designator to that schematic
+occurrence. The normalizer supplies the same electrical rows as the unnamed
+form. Before ORI binds a board, the renderer reserves the explicit names and
+assigns remaining designators in netlist order. Layout, preview, and
+composition use the same occurrence identity. Reusing a component object can
+therefore produce several separately named placements.
+
+Direction suffixes and post-`out` alignment rows are drawing metadata on a
+nodal network. The schematic input adapter takes component values, numbered
+terminals, and external ports from that network and passes them to the same
+placement and routing operations as hand-written `paths`. A bare alignment
+designator selects the canonical body center. A `designator.terminal`
+reference selects the numbered terminal.
 
 
 ### Primary workflow: shape groups beside the electrical rows
@@ -76,6 +90,23 @@ For the resistor example above, `drawing.detected` is:
 This object has the same form as the input options. `nP.schematic(seriesCircuit, drawing.detected)` can reuse it. `nP.schematic(seriesCircuit)` uses the detected series board automatically. An explicit `shapes` option still controls layout, while detection independently reports the same result. Even supplying a conflicting hint does not change detection; a failed drawing retains its detected result. Without an enabled match, the result is null and an unhinted nodal network uses the generic board. Detection checks complete coverage; recognizing one subnetwork is not sufficient to select a whole-network board. See [series.html](../../dev/shapes/series.html) for network-only series examples and their logged detection results.
 
 The registry's optional `detectionPriority` chooses a preferred view when several boards match the same connections; ties use shape-name order. A passive divider/combiner is the important example: the network cannot distinguish a divider drawing from its reflected combiner view. `powerDivider` has the higher priority. Supplying `powerCombiner` still controls layout, while the independent detected result remains `powerDivider`. Other equally applicable views should use the same data-level policy rather than a constructor-name test in the detector.
+
+The `mesh` detector uses the component-to-node graph's cycle rank and selects the shape for networks with at least two independent loops, after more specific recognized shapes have been checked. The mesh placer treats multi-terminal components as junctions, traces two-terminal component chains between them, embeds a longest loop on a measured rectangular boundary, and places remaining junctions from their connected neighbors. External port nodes do not participate in internal placement; external leads route after internal connections. This keeps port count and location from rearranging the mesh. Networks with no traceable multi-terminal junction chains fall back to generic graph placement; highly connected or nonplanar networks may still produce crowded crossings.
+
+`schematic(network, {junctions: [{component: tee, port1: 'south'}]})` binds a
+drawing-only direction to a unique multiport occurrence in the top-level nodal
+rows. ORI uses canonical lead geometry to filter orientation candidates before
+routing. Board reflections convert directions to local coordinates before
+placement. The finished drawing is checked against the requested directions
+and the original terminal numbering is retained. The hints constrain rotation
+and reflection. They do not select mesh regions or prescribe junction positions.
+
+`axes: [{component: r1, axis: 'horizontal'}]` uses the same orientation
+constraint for a unique straight two-terminal placement. An axis accepts either
+direction along that line, so the renderer can preserve source polarity and
+choose the end closest to each connected net.
+
+The ladder match permits a tee-led branch to reach a one-port termination directly, with no intervening two-port component. Its board uses a zero-or-more repeated component tile for the shunt path; when that path is empty, adjacent entry and termination wires are merged into one route. A one-port ladder variant traces its main path from the external port through one or more two- or three-terminal parts to a one-port termination, then places the same terminated tee attachments. The interpreter permits a path board to end at that component rather than requiring a second external port. Both variants require at least one terminated tee branch and coverage of every component occurrence.
 
 ### Drawing failures and downstream JavaScript
 

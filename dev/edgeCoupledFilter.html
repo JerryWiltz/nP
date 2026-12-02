@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-10-03 -->
+<!-- Modified: 2026-11-27 -->
 <html>
 	<head>
 		<meta charset="utf-8">
@@ -37,7 +37,7 @@ var filt = nP.nodal(
 // Two amplifiers feed the filter.
 var amp1 = nP.Amp();
 var amp2 = nP.Amp();
-var chain = nP.cascade(amp1, amp2, filt);
+var chain = nP.cascade(amp1, amp2, filt, {analysis: {noise: true}});
 
 var noiseFloor = chain.out('noiseFloor');
 nP.lineChart({

@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-01
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -12,7 +12,7 @@ function overlap(a, b) {
 
 function readable(graph) {
     const bodies = graph.board.boxes.filter(box => box.kind === 'component').map(box => box.bounds);
-    const captions = graph.labels.slice(0, graph.components.length).map(label => captionBounds(label.text, ...label.at));
+    const captions = graph.labels.slice(0, graph.components.length).map(label => captionBounds(label.lines ?? label.text, ...label.at));
     const boxes = bodies.concat(captions);
     for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
         assert.ok(!overlap(boxes[a], boxes[b]), 'component or caption overlap');

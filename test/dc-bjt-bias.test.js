@@ -1,4 +1,4 @@
-// Modified: 2026-11-17
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -66,7 +66,7 @@ for (const [constructor, name, supply] of [[nP.NPN, 'NPN', 12], [nP.PNP, 'PNP', 
             assert.ok(Math.abs(actual.bias.ic - q.bias.ic) > 1e-5);
             assert.deepEqual(structuredClone({bias: q.bias, spars: q.spars, noise: q.noise, dc: q.dc}), before);
             assert.ok(Object.isFrozen(dc.operatingPoints[0]));
-            close(part(network.solveDC(), name).qPoint.ic, solved.ic, 1e-12);
+            close(part(nP.cascade(network, {analysis: {dc: true}}).analysis.dc, name).qPoint.ic, solved.ic, 1e-12);
         } finally { Object.assign(nP.global, previous); }
     });
 }
@@ -159,7 +159,7 @@ test('fixed-Q RF examples remain explicit while zero-source DC returns zero junc
     assert.equal(network.operatingPoint, undefined);
     close(network._rfModel.components[0].bias.ib, 20e-6, 1e-12);
     for (const constructor of [nP.NPN, nP.PNP]) {
-        const result = constructor().solveDC();
+        const result = nP.cascade(constructor(), {analysis: {dc: true}}).analysis.dc;
         assert.equal(result.initialEstimate.method, 'zero-source');
         assert.equal(result.operatingPoints[0].intrinsicVbe, 0);
         assert.equal(result.operatingPoints[0].intrinsicVbc, 0);

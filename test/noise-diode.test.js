@@ -1,4 +1,4 @@
-// Modified: 2026-11-22
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -28,7 +28,7 @@ test('dedicated avalanche device retains reference provenance and reports absent
     assert.equal(d.qPoint.temperature, 300);
     assert.equal(d._dcModel.kind, 'requiresModel');
     assert.ok(Object.isFrozen(d._dcModel.definition.parameters.record.noiseFit.coefficientsDb));
-    assert.throws(() => d.solveDC(), error => error.code === 'DC_UNSUPPORTED_MODELS');
+    assert.throws(() => nP.cascade(d, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_UNSUPPORTED_MODELS');
     assert.throws(() => d.out('IM3lower21dBm', {twoTone: {spacingHz: 1e6, p1dBm: -30, p2dBm: -30}}), /no nonlinear current\/charge fit/);
     const drawing = schematicGraph(d);
     assert.equal(drawing.components[0].id, 'ND1');
@@ -112,7 +112,7 @@ test('attenuation propagates diode noise and independent resistor noise with mis
         {twoTone: {spacingHz: 1e6, p1dBm: -30, p2dBm: -30}}), /no nonlinear current\/charge fit/);
     const supply = nP.V(10, {fList: [10e9]});
     const biased = nP.nodal([d, 1, 2], [supply, 2, 3], [nP.Short({fList: [10e9]}), 3], ['out', 1]);
-    assert.throws(() => biased.solveDC(),
+    assert.throws(() => nP.cascade(biased, {analysis: {dc: true}}).analysis.dc,
         error => error.code === 'DC_UNSUPPORTED_MODELS');
 });
 

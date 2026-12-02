@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-28 -->
 # Connecting nPorts
 
 Constructors such as `nP.R()`, `nP.L()`, and `nP.Tee()` return [nPort objects](./nport-object.md). Connect those objects to make a larger circuit, then call `.out()` on the result. Set the [analysis frequencies](./global-settings.md#frequency-list) before creating the components.
@@ -45,6 +45,17 @@ See [Schematics](./schematics.md) for the shape vocabulary, series–ladder–se
 
 Give each component one connection label for **each of its ports**, in that component's port order. The final `['out', ...]` entry lists the labels to expose as ports on the resulting circuit.
 
+Use `['R1', r1, 1, 2]` to give a row an explicit schematic designator.
+`R1` names that occurrence. The renderer reads the resistance from `r1`.
+Named and unnamed rows can be mixed, including within shape groups. Use a
+unique designator starting with a letter or underscore, followed by letters,
+digits, underscores, or hyphens. `out` is reserved for the external-port row.
+
+Drawing directions can follow the node labels, as in `['R1', r1, 1, 2, 'right']`.
+Alignment rows such as `['R1', 'L1', 'alignY']` follow the `out` row and
+precede any analysis options. The [schematic guide](./schematics.md#put-directions-and-alignments-in-a-nodal-network)
+shows a complete example.
+
 ```js
 nP.global.fList = nP.global.fGen(100e6, 2e9, 51);
 
@@ -52,7 +63,7 @@ var r1 = nP.R(25);
 var l1 = nP.L(2e-9);
 
 var circuit = nP.nodal(
-    [r1, 1, 2],
+    ['R1', r1, 1, 2],
     [l1, 2, 3],
     ['out', 1, 3]
 );
@@ -173,13 +184,13 @@ For a sampled digital source or `VNA-time`, select a valid `nP.global.tList` bef
 
 ## RF-induced DC output
 
-`solveDC()` remains an RF-off static analysis. Current standalone networks also
-provide `rectify({frequencyHz,inputPowerDbm,outputNodes:[positive,negative]})`
+The `analysis.dc` request reports the RF-off operating point. Current standalone networks also
+accept `analysis.detection` with frequency, power and output nodes
 for weak single-CW detection with D() devices. It independently establishes
 RF-off bias, including passive zero-bias networks, and solves a second-order
 DC increment with the actual loads and shared bias network.
 For a power sweep, supply `inputPowerDbm: {start: -90, stop: -60, points: 7}`
-or a power array. The returned `.out('deltaVoltageuV')` provides an input-dBm
+or a power array. `network.out('deltaVoltageuV')` provides an input-dBm
 and DC-microvolts table directly, without a user-written loop or conversion.
 See [weak-signal power detection](./rf-constructors.md#weak-signal-power-detection) for its matched-port convention,
 result fields, validation and limits. It does not add a nonlinear transient or

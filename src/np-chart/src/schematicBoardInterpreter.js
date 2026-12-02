@@ -1,9 +1,9 @@
-// Modified: 2026-11-22
+// Modified: 2026-11-27
 import {layoutAutomaticBoard} from './schematicBoardGraph';
 import {composeSchematicBoards} from './schematicBoardComposition';
 import {schematicBranchFamilies, measuredBranchAlignment} from './schematicBranches';
 import {layoutSchematicRelations} from './schematicRelations';
-import {terminalLeadPoint} from './schematicTerminalGeometry';
+import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 
 // Shared board operations. This module never selects a layout by shape name.
 const DIRECTIONS = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
@@ -128,8 +128,8 @@ function bindBoardLinks(root, match, bindings, adjacency, used) {
 function bindBoardPaths(root, match, adjacency, geometry) {
     const bindings = {}, used = new Set();
     for (const rule of match.paths) {
-        if (!rule.bind || !rule.from?.externalPort || !rule.to?.externalPort || !rule.through) {
-            boardError('a path needs a binding, endpoints and a through predicate.');
+        if (!rule.bind || !rule.from?.externalPort || (!rule.to?.externalPort && !rule.until) || !rule.through) {
+            boardError('a path needs a binding, a start, an end or termination, and a through predicate.');
         }
         const path = traceBoardPath(root, rule, adjacency, geometry, used);
         if (!path) return null;
@@ -174,11 +174,12 @@ function expandBoardTiles(template, bindings) {
                 boardError('repeated components need a wire between them.');
             }
             const parts = bindings[tile.source];
-            if (!Array.isArray(parts) || !parts.length) return null;
-            if (!['one', 'oneOrMore'].includes(tile.repeat) ||
-                tile.repeat === 'one' && parts.length !== 1) {
-                boardError('component repeat must be one or oneOrMore and fit its binding.');
+            if (!Array.isArray(parts)) return null;
+            if (!['one', 'oneOrMore', 'zeroOrMore'].includes(tile.repeat)) {
+                boardError('component repeat must be one, oneOrMore or zeroOrMore.');
             }
+            if (tile.repeat === 'one' && parts.length !== 1 ||
+                tile.repeat === 'oneOrMore' && !parts.length) return null;
             parts.forEach((part, index) => {
                 if (index && tile.between) tiles.push({...tile.between});
                 tiles.push({...tile, part});
@@ -186,6 +187,18 @@ function expandBoardTiles(template, bindings) {
         } else boardError(`unknown tile kind "${tile.kind}".`);
     }
     return tiles.map((tile, index) => ({...tile, id: `tile:${index}`}));
+}
+
+function mergeAdjacentBoardWires(tiles, wireBoxLength) {
+    const merged = [];
+    for (const tile of tiles) {
+        const previous = merged.at(-1);
+        if (tile.kind === 'wire' && previous?.kind === 'wire') {
+            previous.length = (previous.length ?? wireBoxLength) + (tile.length ?? wireBoxLength);
+            previous.id = `${previous.id}:${tile.id}`;
+        } else merged.push({...tile});
+    }
+    return merged;
 }
 
 function onGrid(point, grid) {
@@ -232,6 +245,7 @@ function orientBoardPart(entry, part, at, direction, targets, geometry, orientat
     for (const mirrorX of [false, true]) {
         for (const mirrorY of [false, true]) {
             for (const angle of [0, 90, 180, 270]) {
+                if (!matchesBoardOrientation(entry, symbol, angle, mirrorX, mirrorY)) continue;
                 const step = output && rotateBoardVector(output.map((value, axis) => value - input[axis]),
                     angle, mirrorX, mirrorY);
                 if (advance && (!step || step[0] * advance[0] + step[1] * advance[1] <= 0)) continue;
@@ -271,6 +285,7 @@ function placeBoardTiles(root, board, bindings, geometry, result, start, end, ta
     }
     let tiles = expandBoardTiles(board.tiles, bindings);
     if (!tiles) return null;
+    tiles = mergeAdjacentBoardWires(tiles, board.wireBoxLength);
     if (end?.at) {
         tiles = fitBoardTiles(root, tiles, board, start, end, geometry);
         if (!tiles) return null;
@@ -375,7 +390,8 @@ function placeBoundBoardPaths(root, board, bindings, geometry) {
         byIndex: new Map(), externalPorts: [], bindings};
     const start = {port: board.from.externalPort,
         node: root.externalNodes[board.from.externalPort - 1], at: board.origin.slice()};
-    const end = {port: board.to.externalPort, node: root.externalNodes[board.to.externalPort - 1]};
+    const end = board.to?.externalPort ?
+        {port: board.to.externalPort, node: root.externalNodes[board.to.externalPort - 1]} : null;
     result.externalPorts.push(start);
     const targets = new Map();
     for (const connection of board.connections || []) {
@@ -705,6 +721,7 @@ function orientBoardAnchor(entry, at, targets, geometry) {
     for (const mirrorX of [false, true]) {
         for (const mirrorY of [false, true]) {
             for (const angle of [0, 90, 180, 270]) {
+                if (!matchesBoardOrientation(entry, symbol, angle, mirrorX, mirrorY)) continue;
                 if (!targets.every(target => {
                     const point = symbol.ports[target.port - 1];
                     return pointsAlong(rotateBoardVector([point[0] - center[0], point[1] - center[1]],
@@ -850,7 +867,7 @@ function bindBoardSlots(root, slots, board, geometry, bindings = new Map(), used
             if (used.has(index) || !acceptsEntry(entry, slot)) return [];
             return slotPortBindings(slot.ports, entry.nodes.length).flatMap(ports => {
                 const tile = board.components.find(component => component.slot === slot.name);
-                if (!tile || !boardSlotOrientation(geometry.symbol(entry), ports, tile.directions)) return [];
+                if (!tile || !boardSlotOrientation(entry, ports, tile.directions, geometry)) return [];
                 const candidate = {index, ports};
                 const tentative = new Map([...bindings, [slot.name, candidate]]);
                 return board.wires.every(wire => {
@@ -876,6 +893,12 @@ function symbolTerminalDirection(symbol, port) {
     return inside ? [at[0] - inside[0], at[1] - inside[1]] : null;
 }
 
+function matchesBoardOrientation(entry, symbol, angle, mirrorX, mirrorY) {
+    if (!entry.port1Direction && entry.port1Axis === undefined) return true;
+    const lead = symbolTerminalDirection(symbol, 1);
+    return matchesTerminalOrientation(entry, lead && rotateBoardVector(lead, angle, mirrorX, mirrorY));
+}
+
 function placedBoardTerminalDirection(entry, placement, port, geometry) {
     const lead = symbolTerminalDirection(geometry.symbol(entry), port);
     if (!lead || !placement) boardError('a terminal-directed attachment needs canonical lead geometry.');
@@ -885,10 +908,12 @@ function placedBoardTerminalDirection(entry, placement, port, geometry) {
     return name;
 }
 
-function boardSlotOrientation(symbol, ports, directions) {
+function boardSlotOrientation(entry, ports, directions, geometry) {
+    const symbol = geometry.symbol(entry);
     for (const mirrorX of [false, true]) {
         for (const mirrorY of [false, true]) {
             for (const angle of [0, 90, 180, 270]) {
+                if (!matchesBoardOrientation(entry, symbol, angle, mirrorX, mirrorY)) continue;
                 const fits = Object.entries(directions).every(([role, direction]) => {
                     const vector = symbolTerminalDirection(symbol, ports[role]);
                     if (!DIRECTIONS[direction]) boardError('unknown terminal direction.');
@@ -902,7 +927,7 @@ function boardSlotOrientation(symbol, ports, directions) {
 }
 
 function orientBoardSlot(entry, ports, tile, at, geometry) {
-    const orientation = boardSlotOrientation(geometry.symbol(entry), ports, tile.directions);
+    const orientation = boardSlotOrientation(entry, ports, tile.directions, geometry);
     return orientation ? geometry.placement(entry, ports[tile.anchor], at,
         orientation.angle, orientation.mirrorY, orientation.mirrorX) : null;
 }
@@ -1061,6 +1086,12 @@ function placeNamedBoardSlots(root, definition, geometry) {
 
 function reflectBoardPoint(point, mirrorX, mirrorY) {
     return [mirrorX ? -point[0] || 0 : point[0], mirrorY ? -point[1] || 0 : point[1]];
+}
+
+function reflectJunctionDirections(root, transform) {
+    if (!transform?.mirrorX && !transform?.mirrorY) return root;
+    return {...root, components: root.components.map(entry => entry.port1Direction ? {...entry,
+        port1Direction: reflectBoardPoint(entry.port1Direction, transform.mirrorX, transform.mirrorY)} : entry)};
 }
 
 // Reflection acts on the complete bound geometry, before annotation placement.
@@ -1270,7 +1301,7 @@ export function interpretSchematicBoard(root, definition, geometry, references =
     if (references.includes(definition)) boardError('circular board reference.');
     if (definition.transform !== undefined && definition.use === undefined) {
         const {transform, ...source} = definition;
-        const result = interpretSchematicBoard(root, source, geometry, references);
+        const result = interpretSchematicBoard(reflectJunctionDirections(root, transform), source, geometry, references);
         return result ? reflectBoardResult(result, {name: definition.name, transform,
             layout: result.definition?.layout || source.layout || source.name}, source) : null;
     }
@@ -1281,7 +1312,8 @@ export function interpretSchematicBoard(root, definition, geometry, references =
             boardError('unknown referenced board.');
         }
         const source = geometry.boards[definition.use];
-        const result = interpretSchematicBoard(root, source, geometry, [...references, definition]);
+        const result = interpretSchematicBoard(reflectJunctionDirections(root, definition.transform),
+            source, geometry, [...references, definition]);
         return result ? reflectBoardResult(result, definition, source) : null;
     }
     if (definition.alternatives) {

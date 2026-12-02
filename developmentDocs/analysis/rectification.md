@@ -1,32 +1,35 @@
-<!-- Modified: 2026-11-26 -->
-# Weak-signal RF-to-DC rectification
+<!-- Modified: 2026-11-27 -->
+# Weak-signal RF detection
 
 Measurement tables support the common [output-unit map](outputUnits.md):
-`result.out('deltaVoltage',{units:{voltage:'uV',power:'W'}})` displays DC change
+`network.out('deltaVoltage',{units:{voltage:'uV',power:'W'}})` displays DC change
 in µV versus available input power in W. Sensitivity independently uses the
 `sensitivity` key (V/W, mV/W or uV/W). Scalar results, power settings and the
 electrical calculation remain unchanged.
 
-`network.rectify(options)` calculates the second-order steady DC response to
+Request `{analysis: {detection: options}}` when building a network with
+`nodal()` or `cascade()`, then read `network.out('deltaVoltageuV')`.
+The detection analysis calculates the second-order steady DC response to
 one CW input, using the retained `nodal()`/`cascade()` network. This is a shared
-network analysis, not a different Schottky constructor or a second netlist.
+network analysis that uses the existing diode constructor and netlist.
 The initial nonlinear adapter supports `D()` junction, Schottky, Zener and
 varactor records, named or supplied. Other nonlinear families reject explicitly.
 Physical DC descriptors are required for every component in the circuit.
 
 ## API and result
 
+The examples use `rows` as the list of circuit rows including the final output row.
+
 ```js
-var detected = network.rectify({
+var options = {analysis: {detection: {
     frequencyHz: 1e9,
     inputPowerDbm: -70,
     inputPort: 1,
     outputNodes: ['detector', 'reference'],
     outputPath: ''
-});
-var dcVolts = detected.voltage;
-var rfInducedVolts = detected.deltaVoltage;
-var sensitivity = detected.sensitivityVoltsPerWatt;
+}}};
+var analyzed = nP.nodal(rows, options);
+var detected = analyzed.out('detectedVoltage', 'deltaVoltage', 'sensitivityVoltsPerWatt');
 ```
 
 - `frequencyHz`: required positive frequency already in the component grid.
@@ -42,7 +45,7 @@ var sensitivity = detected.sensitivityVoltsPerWatt;
   namespace. Numbers and strings remain distinct. Output is DC volts from the
   first node to the second; these need not be external RF ports.
 - `outputPath`: namespace path, default root `''`. Nested connection paths use
-  the same `p1/p2` placement IDs as `solveDC()`. For a standalone electrical
+  the same `p1/p2` placement IDs as DC analysis. For a standalone electrical
   component, node labels are its one-based terminals.
 
 The immutable result contains `baselineVoltage` (RF off), `deltaVoltage`
@@ -65,15 +68,16 @@ The method never mutates templates, S rows, curve settings, `.signal`, or a
 previous operating point. It independently solves RF-off DC even in a passive
 network without `V()`, then rebuilds each diode at its own solved bias. The
 constructor's default 0.6 V is therefore not imposed on a passive detector.
-Ordinary construction and `solveDC()` retain their existing behavior.
+An explicit `analysis.dc` request reports the RF-off operating point.
 
 ## Power sweeps and chart-ready output
 
 ```js
 var inputPowers = {start: -90, stop: -60, points: 7};
-var sweep = network.rectify({frequencyHz: 1e9, inputPowerDbm: inputPowers,
-    outputNodes: ['detector', 'reference']});
-var detectedOutput = sweep.out('deltaVoltageuV', {label: 'Differential'});
+var options = {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
+    outputNodes: ['detector', 'reference']}}};
+var analyzed = nP.nodal(rows, options);
+var detectedOutput = analyzed.out('deltaVoltageuV', {label: 'Differential'});
 nP.lineChart({inputTable: [detectedOutput], metricPrefix: 'none',
     xAxisTitle: 'Available RF input (dBm)', yAxisTitle: 'DC change (µV)'});
 ```
@@ -86,12 +90,12 @@ operating point across all results. Each power undergoes the existing RF and DC
 weak-signal checks; a failing point rejects the call without a partial result.
 Scalar input retains all previous fields and behavior.
 
-Both scalar and sweep results provide `.out(...selectors, {label})`. At least
+Use `network.out(...selectors, {label})` for a single input power or a sweep. At least
 one measurement selector is required, such as `deltaVoltageuV`; there is no
 implicit default. Empty calls and label-only calls report an actionable error,
 matching RF and DC output. The optional nonempty `label` names a single trace
 or prefixes multiple trace names. Selectors are `baselineVoltage`, `deltaVoltage`
-and `voltage` in volts, their `mV` or `uV` suffixes for millivolts or microvolts
+and `detectedVoltage` in volts, their `mV` or `uV` suffixes for millivolts or microvolts
 (for example `deltaVoltageuV`), and `sensitivityVoltsPerWatt` in V/W. Returned
 tables begin `['Input (dBm)', ...columnLabels]`, followed by numeric data rows.
 They are fresh mutable copies suitable for `lineChart()` or `lineTable()`;

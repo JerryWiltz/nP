@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # DC bias analysis
 
 DC analysis determines voltages and currents from the circuit's sources, components and connections. nP retains that information when you use `nodal()`, `.cas()` or `cascade()`, so DC and RF share one network description.
@@ -39,17 +39,18 @@ var network = nP.nodal(
     [short1, 4],
     [r1, 3, 5],
     [short1, 5],
-    ['out', 2]
+    ['out', 2],
+    {analysis: {dc: true}}
 );
 
-var dc = network.solveDC();
-var results = dc.out('v12', 'i1mA', {component: r1, label: 'R1'});
-
+var results = network.out('resistorOhms', 'v12', 'i1mA', {component: r1, label: 'R1'});
 nP.schematic(network);
 nP.lineTable({inputTable: [results], metricPrefix: 'none'});
 ```
 
-The positive current enters the resistor's first terminal. The measurement port introduces no extra 50 Ω DC load. `.solveDC()` returns the result without rebuilding the existing RF data. It currently takes no arguments.
+Use `network.out('resistorOhms', 'v12', 'i1mA')` for all `nP.R()` placements.
+
+The positive current enters the resistor's first terminal. The measurement port introduces no extra 50 Ω DC load.
 
 ## Read the operating point
 
@@ -57,16 +58,16 @@ The returned record includes `converged`, `method`, `nodes`, `ports`, `component
 
 The example selects the original `r1` component, so reordering its netlist row does not change which resistor is measured. Placement paths distinguish repeated uses of the same component object and nested networks. For a reused template, select its path through `{component: 'p4'}`. Floating absolute voltages or undetermined currents remain `null` in raw data and display as `undetermined` in output tables.
 
-Both explicit results and `network.operatingPoint` provide `.out(...selectors, options)`.
+Use `network.out(...selectors, options)` for explicit or automatic DC analysis.
 Device selectors read solved fields, for example
-`dc.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'})`.
+`network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'})`.
 Terminal `v1` is absolute voltage; `v12` means terminal 1 minus terminal 2;
 `i1` enters terminal 1. BJT named `ie` retains its outward convention.
 Voltage/current suffixes V/mV/uV and A/mA/uA select units inside the library.
 Charge-storage PIN also provides `bulkResistance` in ohms.
 
-Use `dc.out('voltage', {node: 'rail'})` for an absolute node observation or
-`dc.out('voltagemV', {nodes: ['detector', 'reference']})` for a difference.
+Use `network.out('voltage', {node: 'rail'})` for an absolute node observation or
+`network.out('voltagemV', {nodes: ['detector', 'reference']})` for a difference.
 An optional node `path` selects a nested namespace. Differences can be determined
 even when both absolute voltages float. Numeric and string node IDs remain distinct.
 Selectors are required; missing measurements and ambiguous component reuse report errors.
@@ -79,7 +80,7 @@ not alter the solved result. JSON/structured clones preserve data without `.out(
 
 A supported network containing an explicit `V()` supply and nonlinear devices automatically solves DC before combining RF. For NPN/PNP, the solver estimates the bias, refines it with the nonlinear model, then rebuilds each placed transistor's RF, noise and weak nonlinear data at the solved point.
 
-Read `network.operatingPoint` for that result. A separate `.solveDC()` call is unnecessary to establish the RF bias. The original transistor object retains its construction state; the solved operating point belongs to its placement in the network. Networks using a prescribed transistor Q point without an explicit DC supply retain that fixed-Q RF workflow.
+Read `network.operatingPoint` for that result. The original transistor object retains its construction state; the solved operating point belongs to its placement in the network. Networks using a prescribed transistor Q point without an explicit DC supply retain that fixed-Q RF workflow.
 
 The [NPN constructor Tech Note](./tech-notes-npn-constructor.md#let-an-external-network-determine-the-bias) contains a complete divider-biased amplifier example. It shows the coupling capacitors, emitter bypass, voltage source and retained resistor paths in one `nodal()` description.
 

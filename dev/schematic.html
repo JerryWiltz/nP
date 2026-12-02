@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-01 -->
+<!-- Modified: 2026-12-02 -->
 <html lang="en">
 
 <head>
@@ -32,97 +32,616 @@
       font-size: 18px;
     }
 
-    .layout {
-      color: #555;
-      font-size: 13px;
-    }
-
-    .error {
-      color: #a00000;
-      white-space: pre-wrap;
+    pre {
+      overflow-x: auto;
     }
   </style>
 </head>
 
 <body>
   <h1>Schematic development</h1>
-  <p>Series, ladder, branchline, and combined examples pass engineering layout hints to
-    <code>nP.schematic()</code>. Other networks use connection-only layout.
-    Detected loops use closed paths where possible; the general layout routes
-    remaining connections between their numbered terminals.
-  </p>
-  <p><a href="#series-then-ladder">Jump to the two-shape example: series (1→4), ladder (4→11)</a></p>
-  <p>Branchline examples:
-    <a href="#branch-series-top">one cell with a resistor</a> ·
-    <a href="#branchline-two-cell">two cells</a> ·
-    <a href="#branchline-microstrip">microstrip</a>
-  </p>
+  <p>Each drawing uses explicit path statements. Open <strong>Paths</strong> to see how its components, wires, and turns are described.</p>
+  <p><a href="#series-then-ladder">Series path and ladder</a> ·
+    <a href="#branch-series-top">Branchline with a resistor</a> ·
+    <a href="#branchline-two-cell">Two-cell branchline</a> ·
+    <a href="#branchline-microstrip">Microstrip branchline</a> ·
+    <a href="#ring-with-chord">Ring with a cross bridge</a></p>
   <div id="cases"></div>
-  <script type="module">
-    import { buildSchematicCases } from './schematicCases.js';
-    import { buildSchematicStressCases } from './schematicStressCases.js';
+  <script>
+    var examples = [
+      {
+        id: 'parallel-resistors',
+        title: 'Two parallel resistors',
+        paths: [
+          '12 left corner up T1=Tee[1,2,3] 1 11 12',
+          '11 up corner right R1=R(50 Ω) 21',
+          '22 down corner left R2=R(100 Ω)[1,2] 12 22',
+          '21 right corner down T2=Tee[1,2,3] 2 22 21'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 2, side: 'right'}
+        ]
+      },
 
-    var cases = buildSchematicCases(nP).concat(buildSchematicStressCases(nP));
-    var shapesById = {
-      'series-resistors': 'series',
-      'rlc-cascade': 'series',
-      'bend-path': 'series',
-      'rc-low-pass': 'ladder',
-      'pi-filter': 'ladder',
-      'rc-high-pass': 'ladder',
-      'rl-shunt': 'ladder',
-      'two-shunt-ladder': 'ladder',
-      't-attenuator': 'ladder',
-      'pi-attenuator': 'ladder',
-      'three-shunt-ladder': 'ladder',
-      'branch-series-top': 'branchline',
-      'branch-series-opposite': 'branchline',
-      'branch-reordered': 'branchline',
-      'branchline-two-cell': 'branchline',
-      'branchline-microstrip': 'branchline'
-    };
+      {
+        id: 'three-port-divider',
+        title: 'Three-port tee divider',
+        paths: [
+          '1 right T1=Tee[1,2,3] 1 2 3',
+          '2 up corner right TL1=Tlin(50 Ω, 25 mm) 4',
+          '3 down corner right TL2=Tlin(75 Ω, 25 mm) 5'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'},
+          {type: 'port', number: 3, node: 5, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'two-branch-loop',
+        title: 'Two-resistor loop',
+        paths: [
+          '3 left corner up T1=Tee[1,2,3] 1 2 3',
+          '2 up corner right R1=R(50 Ω) 5',
+          '6 down corner left R2=R(100 Ω)[1,2] 3 6',
+          '5 right corner down T2=Tee[1,2,3] 4 6 5'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'series-resistors',
+        title: 'Two resistors in series',
+        paths: [
+          '1 right R1=R(25 Ω) 2',
+          '2 right R2=R(75 Ω) 3'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 3, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'series-then-ladder',
+        title: 'Series path feeding a ladder',
+        paths: [
+          '1 right R1=R(50 Ω) 27',
+          '27 right R2=R(75 Ω) 4',
+          '4 right T1=Tee[1,2,3] 5 4 6',
+          '6 right TL1=Tlin(50 Ω, 10 mm) 11',
+          '5 down C1=C(1 pF) 7',
+          '7 down S1=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 11, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'rc-low-pass',
+        title: 'RC low-pass with a shunt branch',
+        paths: [
+          '1 right R1=R(50 Ω) 2',
+          '2 right T1=Tee[1,2,3] 3 2 4',
+          '3 down C1=C(1 pF) 5',
+          '5 down S1=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'pi-filter',
+        title: 'C-L-C pi filter',
+        paths: [
+          '1 right T1=Tee[1,2,3] 2 1 3',
+          '3 right L1=L(5 nH) 5',
+          '5 right T2=Tee[1,2,3] 6 5 7',
+          '2 down C1=C(1 pF) 4',
+          '4 down S1=Short',
+          '6 down C2=C(1 pF) 8',
+          '8 down S2=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 7, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'rlc-cascade',
+        title: 'R-L-C cascade',
+        paths: [
+          '1 right R1=R(25 Ω) 2',
+          '2 right L1=L(5 nH) 3',
+          '3 right C1=C(1 pF) 4'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'bend-path',
+        title: 'Path with a microstrip bend',
+        paths: [
+          '1 right R1=R(50 Ω) 2',
+          '2 right B1=mbend 3',
+          '3 down L1=L(5 nH) 4'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'bottom'}
+        ]
+      },
+
+      {
+        id: 'three-lanes',
+        title: 'Three distinct parallel lanes',
+        paths: [
+          '2 left corner up X1=Tee4[1,2,3,4] 1 4 3 2',
+          '5 down corner left R1=R(50 Ω)[1,2] 2 5',
+          '3 right L1=L(5 nH) 6',
+          '4 up corner right C1=C(1 pF) 7',
+          '7 right corner down X2=Tee4[1,2,3,4] 8 5 6 7'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 8, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'four-lanes',
+        title: 'Four distinct parallel lanes',
+        paths: [
+          '5 left corner up X1=Tee5[1,2,3,4,5] 1 2 3 4 5',
+          '2 up corner right R1=R(25 Ω) 6',
+          '3 right R2=R(50 Ω) 7',
+          '4 right L1=L(5 nH) 8',
+          '9 down corner left C1=C(1 pF)[1,2] 5 9',
+          '6 right corner down X2=Tee5[1,2,3,4,5] 10 9 8 7 6'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 10, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'wilkinson-divider',
+        title: 'Wilkinson power divider',
+        paths: [
+          '1 right T1=Tee[1,2,3] 1 2 3',
+          '2 up corner right TL1=Tlin(70.7 Ω, 25 mm) 4',
+          '3 down corner right TL2=Tlin(70.7 Ω, 25 mm) 5',
+          '4 right T2=Tee[1,2,3] 6 4 7',
+          '5 right T3=Tee[1,2,3] 8 9 5',
+          '6 down R1=R(100 Ω) 8'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 7, side: 'right'},
+          {type: 'port', number: 3, node: 9, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'coupled-line',
+        title: 'Four-port coupled line',
+        paths: [
+          '1 right CL1=Tclin(100 / 30 Ω, 37.3 mm)[1,2,3,4] 1 2 3 4'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 2, side: 'right'},
+          {type: 'port', number: 3, node: 3, side: 'right'},
+          {type: 'port', number: 4, node: 4, side: 'left'}
+        ]
+      },
+
+      {
+        id: 'coupler-fixture',
+        title: 'Coupler with two terminations',
+        paths: [
+          '1 right CL1=Coupler180[1,2,3,4] 1 2 3 4',
+          '2 right R1=R(50 Ω) 5',
+          '3 right LD1=Load',
+          '4 left LD2=Load'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 5, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'rc-high-pass',
+        title: 'RC high-pass with a shunt branch',
+        paths: [
+          '1 right C1=C(1 pF) 2',
+          '2 right T1=Tee[1,2,3] 3 2 4',
+          '3 down R1=R(50 Ω) 5',
+          '5 down S1=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'rl-shunt',
+        title: 'Series R with a shunt inductor',
+        paths: [
+          '1 right R1=R(50 Ω) 2',
+          '2 right T1=Tee[1,2,3] 3 2 4',
+          '3 down L1=L(5 nH) 5',
+          '5 down S1=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'two-shunt-ladder',
+        title: 'Two-shunt L-C ladder',
+        paths: [
+          '1 right R1=R(20 Ω) 2',
+          '3 up T1=Tee[1,2,3] 3 2 4',
+          '4 right L1=L(5 nH) 6',
+          '7 up T2=Tee[1,2,3] 7 6 8',
+          '8 right R2=R(20 Ω) 10',
+          '5 up C1=C(1 pF)[1,2] 3 5',
+          '5 down S1=Short',
+          '9 up C2=C(2 pF)[1,2] 7 9',
+          '9 down S2=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 10, side: 'right'}
+        ]
+      },
+
+      {
+        id: 't-attenuator',
+        title: 'Resistive T attenuator',
+        paths: [
+          '1 right R1=R(25 Ω) 2',
+          '2 right T1=Tee[1,2,3] 3 2 4',
+          '4 right R3=R(25 Ω) 6',
+          '3 down R2=R(100 Ω) 5',
+          '5 down S1=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 6, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'pi-attenuator',
+        title: 'Resistive pi attenuator',
+        paths: [
+          '1 right T1=Tee[1,2,3] 2 1 3',
+          '3 right R2=R(25 Ω) 5',
+          '5 right T2=Tee[1,2,3] 6 5 7',
+          '2 down R1=R(100 Ω) 4',
+          '4 down S1=Short',
+          '6 down R3=R(100 Ω) 8',
+          '8 down S2=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 7, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'four-port-star',
+        title: 'Four-port resistor star',
+        paths: [
+          '1 right X1=Tee4[1,2,3,4] 1 2 3 4',
+          '2 up corner right R1=R(25 Ω) 5',
+          '3 right R2=R(50 Ω) 6',
+          '4 down corner right R3=R(75 Ω) 7'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 5, side: 'right'},
+          {type: 'port', number: 3, node: 6, side: 'right'},
+          {type: 'port', number: 4, node: 7, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'five-port-star',
+        title: 'Five-port resistor star',
+        paths: [
+          '1 right X1=Tee5[1,2,3,4,5] 1 2 3 4 5',
+          '2 up corner right R1=R(25 Ω) 6',
+          '3 right R2=R(50 Ω) 7',
+          '4 right R3=R(75 Ω) 8',
+          '5 down corner right R4=R(100 Ω) 9'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 6, side: 'right'},
+          {type: 'port', number: 3, node: 7, side: 'right'},
+          {type: 'port', number: 4, node: 8, side: 'right'},
+          {type: 'port', number: 5, node: 9, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'two-coupler-fixture',
+        title: 'Two couplers and four loads',
+        paths: [
+          '1 right CL1=Coupler180[1,2,3,4] 1 2 3 4',
+          '2 right CL2=Coupler180[1,2,3,4] 2 5 6 7 mirror',
+          '3 right corner down LD1=Load',
+          '4 left corner down LD2=Load',
+          '6 right corner up LD3=Load',
+          '7 left corner up LD4=Load'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 5, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'unequal-line-star',
+        title: 'Unequal transmission-line star',
+        paths: [
+          '1 right T1=Tee[1,2,3] 1 2 3',
+          '2 up corner right TL1=Tlin(35 Ω, 20 mm) 4',
+          '3 down corner right TL2=Tlin(50 Ω, 40 mm) 5',
+          '4 right TL3=Tlin(75 Ω, 60 mm) 6'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 5, side: 'right'},
+          {type: 'port', number: 3, node: 6, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'branch-series-top',
+        title: 'Branch ring with a series resistor',
+        paths: [
+          '5 up T1=Tee[1,2,3] 5 1 2',
+          '2 right TL1=Tlin(35.35 Ω, 25 mm) 13',
+          '13 right R1=R(10 Ω) 3',
+          '6 up T2=Tee[1,2,3] 6 3 4',
+          '7 up TL2=Tlin(50 Ω, 25 mm)[1,2] 5 7',
+          '8 up TL3=Tlin(50 Ω, 25 mm)[1,2] 6 8',
+          '10 left T3=Tee[1,2,3] 7 10 9',
+          '11 left TL4=Tlin(35.35 Ω, 25 mm)[1,2] 10 11',
+          '12 left T4=Tee[1,2,3] 8 12 11'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'},
+          {type: 'port', number: 3, node: 12, side: 'right'},
+          {type: 'port', number: 4, node: 9, side: 'left'}
+        ]
+      },
+
+      {
+        id: 'branch-series-opposite',
+        title: 'Branch ring with opposite resistors',
+        paths: [
+          '5 up T1=Tee[1,2,3] 5 1 2',
+          '2 right TL1=Tlin(35.35 Ω, 25 mm) 13',
+          '13 right R1=R(10 Ω) 3',
+          '6 up T2=Tee[1,2,3] 6 3 4',
+          '7 up TL2=Tlin(50 Ω, 25 mm)[1,2] 5 7',
+          '8 up TL3=Tlin(50 Ω, 25 mm)[1,2] 6 8',
+          '10 left T3=Tee[1,2,3] 7 10 9',
+          '14 left TL4=Tlin(35.35 Ω, 25 mm)[1,2] 10 14',
+          '11 left R2=R(15 Ω)[1,2] 14 11',
+          '12 left T4=Tee[1,2,3] 8 12 11'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'},
+          {type: 'port', number: 3, node: 12, side: 'right'},
+          {type: 'port', number: 4, node: 9, side: 'left'}
+        ]
+      },
+
+      {
+        id: 'rat-race-series',
+        title: 'Rat-race with a series resistor',
+        paths: [
+          '1 right T1=Tee[1,2,3] 1 2 12',
+          '13 down TL1=Tlin(70.7 Ω, 25 mm)[1,2] 2 13',
+          '13 up corner right R1=R(10 Ω) 3',
+          '3 right corner down T2=Tee[1,2,3] 4 5 3',
+          '5 down TL2=Tlin(70.7 Ω, 25 mm) 6',
+          '8 right corner up T3=Tee[1,2,3] 7 8 6',
+          '9 down corner right TL3=Tlin(70.7 Ω, 25 mm)[1,2] 8 9',
+          '10 left T4=Tee[1,2,3] 10 9 11',
+          '11 up TL4=Tlin(70.7 Ω, 75 mm) 12'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'},
+          {type: 'port', number: 3, node: 10, side: 'right'},
+          {type: 'port', number: 4, node: 7, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'three-shunt-ladder',
+        title: 'Three-shunt ladder',
+        paths: [
+          '1 right R1=R(20 Ω) 2',
+          '3 up T1=Tee[1,2,3] 3 2 4',
+          '4 right L1=L(5 nH) 6',
+          '7 up T2=Tee[1,2,3] 7 6 8',
+          '8 right R2=R(30 Ω) 10',
+          '11 up T3=Tee[1,2,3] 11 10 12',
+          '12 right R3=R(20 Ω) 14',
+          '5 up C1=C(1 pF)[1,2] 3 5',
+          '5 down S1=Short',
+          '9 up L2=L(4 nH)[1,2] 7 9',
+          '9 down S2=Short',
+          '13 up C2=C(2 pF)[1,2] 11 13',
+          '13 down S3=Short'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 14, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'two-stage-divider',
+        title: 'Two-stage power divider',
+        paths: [
+          '1 right T1=Tee[1,2,3] 1 2 3',
+          '2 up corner right T2=Tee[1,2,3] 4 2 5',
+          '3 down T3=Tee[1,2,3] 6 7 3',
+          '6 right corner up R1=R(100 Ω)[1,2] 4 6',
+          '5 right TL1=Tlin(70.7 Ω, 25 mm) 8',
+          '7 down corner right TL2=Tlin(70.7 Ω, 25 mm) 9',
+          '10 up T4=Tee[1,2,3] 10 8 11',
+          '12 down T5=Tee[1,2,3] 12 13 9',
+          '10 down R2=R(100 Ω) 12',
+          '11 right TL3=Tlin(70.7 Ω, 25 mm) 14',
+          '13 right TL4=Tlin(70.7 Ω, 25 mm) 15'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 14, side: 'right'},
+          {type: 'port', number: 3, node: 15, side: 'right'}
+        ]
+      },
+
+      {
+        id: 'ring-with-chord',
+        title: 'Ring with a cross bridge',
+        paths: [
+          '1 down X1=Tee4[1,2,3,4] 1 16 3 2',
+          '2 left corner up corner right TL1=Tlin(50 Ω, 25 mm) 5',
+          '5 right T1=Tee[1,2,3] 4 6 5',
+          '6 right corner down TL2=Tlin(50 Ω, 25 mm) 8',
+          '8 down corner left X2=Tee4[1,2,3,4] 7 8 9 17',
+          '16 right R1=R(75 Ω) 17',
+          '9 down corner left TL3=Tlin(50 Ω, 25 mm) 11',
+          '11 left T2=Tee[1,2,3] 10 12 11',
+          '3 down corner right TL4=Tlin(50 Ω, 25 mm)[1,2] 12 3'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'top'},
+          {type: 'port', number: 2, node: 4, side: 'top'},
+          {type: 'port', number: 3, node: 7, side: 'top'},
+          {type: 'port', number: 4, node: 10, side: 'bottom'}
+        ]
+      },
+
+      {
+        id: 'branch-reordered',
+        title: 'Branch ring with reordered connections',
+        paths: [
+          '108 down T1=Tee[1,2,3] 108 112 111',
+          '110 right TL1=Tlin(35.35 Ω, 25 mm) 111',
+          '107 down T2=Tee[1,2,3] 107 110 109',
+          '106 down TL2=Tlin(50 Ω, 25 mm) 108',
+          '105 down TL3=Tlin(50 Ω, 25 mm) 107',
+          '103 right T3=Tee[1,2,3] 106 103 104',
+          '113 right R1=R(10 Ω) 103',
+          '102 right TL4=Tlin(35.35 Ω, 25 mm) 113',
+          '101 right T4=Tee[1,2,3] 105 101 102'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 101, side: 'left'},
+          {type: 'port', number: 2, node: 104, side: 'right'},
+          {type: 'port', number: 3, node: 112, side: 'right'},
+          {type: 'port', number: 4, node: 109, side: 'left'}
+        ]
+      },
+
+      {
+        id: 'branchline-two-cell',
+        title: 'Two-cell branchline',
+        paths: [
+          '11 up T1=Tee[1,2,3] 11 1 12',
+          '12 right TL1=Tlin(50 Ω, 25 mm) 13',
+          '14 up T2=Tee[1,2,3] 14 13 15',
+          '15 right TL2=Tlin(50 Ω, 25 mm) 16',
+          '17 up T3=Tee[1,2,3] 17 16 2',
+          '21 up TL3=Tlin(50 Ω, 25 mm)[1,2] 11 21',
+          '22 left T4=Tee[1,2,3] 21 22 4',
+          '23 left TL4=Tlin(50 Ω, 25 mm)[1,2] 22 23',
+          '24 down T5=Tee[1,2,3] 24 25 23',
+          '25 right TL5=Tlin(50 Ω, 25 mm) 26',
+          '27 down T6=Tee[1,2,3] 27 3 26',
+          '14 down TL6=Tlin(50 Ω, 25 mm) 24',
+          '17 down TL7=Tlin(50 Ω, 25 mm) 27'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 2, side: 'right'},
+          {type: 'port', number: 3, node: 3, side: 'right'},
+          {type: 'port', number: 4, node: 4, side: 'left'}
+        ]
+      },
+
+      {
+        id: 'branchline-microstrip',
+        title: 'Microstrip branchline',
+        paths: [
+          '5 up T1=mtee[1,2,3] 5 1 2',
+          '2 right TL1=mlin 3',
+          '6 up T2=mtee[1,2,3] 6 3 4',
+          '7 up TL2=mlin[1,2] 5 7',
+          '9 right T3=mtee[1,2,3] 7 10 9',
+          '10 right TL3=mlin 11',
+          '8 down T4=mtee[1,2,3] 8 12 11',
+          '6 down TL4=mlin 8'
+        ],
+        annotations: [
+          {type: 'port', number: 1, node: 1, side: 'left'},
+          {type: 'port', number: 2, node: 4, side: 'right'},
+          {type: 'port', number: 3, node: 12, side: 'right'},
+          {type: 'port', number: 4, node: 9, side: 'left'}
+        ]
+      }
+    ];
+
     var collection = document.getElementById('cases');
-    for (var item of cases) {
+    for (var item of examples) {
       var section = document.createElement('section');
       var heading = document.createElement('h2');
-      var status = document.createElement('p');
+      var details = document.createElement('details');
+      var summary = document.createElement('summary');
+      var listing = document.createElement('pre');
       var mount = document.createElement('div');
       section.id = item.id;
       heading.textContent = item.title;
-      status.className = 'layout';
-      section.appendChild(heading);
-      section.appendChild(status);
-      section.appendChild(mount);
+      summary.textContent = 'Paths';
+      listing.textContent = item.paths.join('\n');
+      details.append(summary, listing);
+      section.append(heading, details, mount);
       collection.appendChild(section);
-      try {
-        var shape = shapesById[item.id];
-        var shapes = item.shapes || (shape ? [shape] : null);
-        var options = { mount: mount };
-        if (shapes) options.shapes = shapes;
-        var drawing = nP.schematic(item.circuit, options);
-        var layoutName = drawing.graph.layout === 'node-routes' ?
-          'General node routing' : drawing.graph.layout === 'closed-loop' ?
-            'Closed-loop layout' : drawing.graph.layout === 'parallel-branches' ?
-              'Parallel-branch layout' : drawing.graph.layout === 'parallel-paths' ?
-                'Parallel-path layout' : drawing.graph.layout === 'branchline' ?
-                  `${drawing.graph.cells}-cell branchline layout` : 'Connected-wire layout';
-        var loopAnalysis = drawing.topology.loopAnalysis;
-        var loopCount = loopAnalysis ? loopAnalysis.cycles.length : null;
-        var loopLabel = loopCount === 0 ? 'no loops' :
-          loopCount === 1 ? '1 loop' : `${loopCount} loops`;
-        var shapeNames = [];
-        if (shapes) {
-          for (var segment of shapes) {
-            shapeNames.push(typeof segment === 'string' ? segment : segment.name);
-          }
-        }
-        var shapeLabel = shapes ? `${shapeNames.join(' → ')} guidance` : 'network-only';
-        status.textContent = loopCount === null ? `${shapeLabel} · ${layoutName}` :
-          `${shapeLabel} · ${layoutName} · ${loopLabel}`;
-      } catch (error) {
-        status.className = 'error';
-        status.textContent = error.message;
-      }
+
+      var description = {paths: item.paths, annotations: item.annotations};
+      nP.schematic(description, {mount: mount});
     }
   </script>
 </body>

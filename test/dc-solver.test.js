@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -59,7 +59,7 @@ test('resistorDC is a two-port with 5.714286 mA DC current and unloaded coupling
     try {
         nP.global.fList = [0, 1e3, 1e6, 1e9];
         const network = resistorDC(), rfBefore = structuredClone(network.spars), noiseBefore = structuredClone(network.noise);
-        const result = network.solveDC(), current = 1 / 175;
+        const result = nP.cascade(network, {analysis: {dc: true}}).analysis.dc, current = 1 / 175;
         assert.equal(network.spars[0].length, 5);
         assert.equal(result.converged, true);
         assert.equal(result.method, 'linear');
@@ -99,7 +99,7 @@ test('all sixteen composite RLC models reduce by their actual branch topology', 
         paPaRC: [1 / (100 + 1 / (1 / 75 + 1 / 100)), 0.3], paPaRL: [0.01, 0], paPaLC: [0.01, 0], paPaRLC: [0.01, 0]
     };
     for (const [name, [inputCurrent, outputVoltage]] of Object.entries(expected)) {
-        const result = drive(nP[name]()).solveDC();
+        const result = nP.cascade(drive(nP[name]()), {analysis: {dc: true}}).analysis.dc;
         close(-component(result, 'p2').terminalCurrents[0], inputCurrent);
         close(voltage(result, 6), outputVoltage);
     }
@@ -107,11 +107,11 @@ test('all sixteen composite RLC models reduce by their actual branch topology', 
 
 test('zero/negative voltage sources and zero resistance retain orientation and source currents', () => {
     for (const volts of [0, -2, 3]) {
-        const result = drive(nP.V(0), volts).solveDC();
+        const result = nP.cascade(drive(nP.V(0), volts), {analysis: {dc: true}}).analysis.dc;
         close(component(result, 'p5').terminalCurrents[0], volts / 200);
         close(component(result, 'p5').elements[0].voltage, 0);
         close(component(result, 'p2').terminalCurrents[0], -volts / 200);
-        close(drive(nP.R(0), volts).solveDC().nodes.find(node => node.node === 6).voltage, volts / 2);
+        close(nP.cascade(drive(nP.R(0), volts), {analysis: {dc: true}}).analysis.dc.nodes.find(node => node.node === 6).voltage, volts / 2);
     }
 });
 
@@ -123,7 +123,7 @@ test('floating source loops retain determined currents and voltage differences w
         [nP.Tee(), 4, 5, 6],
         ['out', 3, 6]
     );
-    const result = network.solveDC();
+    const result = nP.cascade(network, {analysis: {dc: true}}).analysis.dc;
     assert.ok(result.nodes.every(node => node.voltage === null));
     close(component(result, 'p2').elements[0].voltage, 1);
     close(component(result, 'p2').terminalCurrents[0], -0.01);
@@ -132,32 +132,32 @@ test('floating source loops retain determined currents and voltage differences w
 });
 
 test('conflicting ideal sources fail and parallel identical sources report nonunique current division', () => {
-    assert.throws(() => parallelSources(1, 2).solveDC(), error => error.code === 'DC_INCONSISTENT');
+    assert.throws(() => nP.cascade(parallelSources(1, 2), {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_INCONSISTENT');
     const highVoltage = nP.nodal([nP.V(1e15), 1, 2], [nP.Short(), 2], ['out', 1]);
     const mixedScales = nP.nodal([parallelSources(1, 2), 1], [highVoltage, 2], ['out', 1, 2]);
-    assert.throws(() => mixedScales.solveDC(), error => error.code === 'DC_INCONSISTENT');
-    const result = parallelSources(1, 1).solveDC();
+    assert.throws(() => nP.cascade(mixedScales, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_INCONSISTENT');
+    const result = nP.cascade(parallelSources(1, 1), {analysis: {dc: true}}).analysis.dc;
     close(voltage(result, 3), 1);
     assert.deepEqual(component(result, 'p2').terminalCurrents, [null, null]);
     assert.ok(result.diagnostics.some(item => item.code === 'indeterminate-current'));
     assert.ok(result.linearSystem.rank < result.linearSystem.unknownCount);
     const shorted = nP.nodal([nP.V(1), 1, 2], [nP.Tee(), 1, 3, 4],
         [nP.Short(), 2], [nP.Short(), 3], ['out', 4]);
-    assert.throws(() => shorted.solveDC(), error => error.code === 'DC_INCONSISTENT');
+    assert.throws(() => nP.cascade(shorted, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_INCONSISTENT');
 });
 
 test('nested/reused blocks and cas/cascade retain scoped nodes and independent currents', () => {
     const child = nP.nodal([nP.R(25), 1, 2], ['out', 1, 2]);
-    const result = drive(nP.cascade(child, child)).solveDC();
+    const result = nP.cascade(drive(nP.cascade(child, child)), {analysis: {dc: true}}).analysis.dc;
     for (const path of ['p5', 'p5/p1', 'p5/p1/p1', 'p5/p2', 'p5/p2/p1']) {
         close(component(result, path).terminalCurrents[0], 1 / 250);
     }
     close(voltage(result, 1, 'p5/p1'), 0.6);
     close(voltage(result, 1, 'p5/p2'), 0.5);
     assert.equal(child._dcModel.constructorName, 'nodal');
-    const method = drive(child.cas(child)).solveDC();
+    const method = nP.cascade(drive(child.cas(child)), {analysis: {dc: true}}).analysis.dc;
     assert.deepEqual(method.components, result.components);
-    const independent = nP.nodal([drive(child, 1), 1], [drive(child, 2), 2], ['out', 1, 2]).solveDC();
+    const independent = nP.nodal([drive(child, 1), 1], [drive(child, 2), 2], ['out', 1, 2], {analysis: {dc: true}}).analysis.dc;
     close(component(independent, 'p1/p5').terminalCurrents[0], 1 / 225);
     close(component(independent, 'p2/p5').terminalCurrents[0], 2 / 225);
 });
@@ -165,11 +165,11 @@ test('nested/reused blocks and cas/cascade retain scoped nodes and independent c
 test('physical via/film resistances, ideal lines, Load and seriesTee use their declared DC models', () => {
     const via = nP.mvia(), film = nP.mtfr({sections: 2});
     for (const [part, resistance] of [[via, via.microstrip.Rdc], [film, film.filmResistor.resistance]]) {
-        close(component(drive(part).solveDC(), 'p5').terminalCurrents[0], 1 / (200 + resistance));
+        close(component(nP.cascade(drive(part), {analysis: {dc: true}}).analysis.dc, 'p5').terminalCurrents[0], 1 / (200 + resistance));
     }
-    close(component(drive(nP.mlin({resistivity: 0})).solveDC(), 'p5').terminalCurrents[0], 1 / 200);
+    close(component(nP.cascade(drive(nP.mlin({resistivity: 0})), {analysis: {dc: true}}).analysis.dc, 'p5').terminalCurrents[0], 1 / 200);
     const junction = nP.nodal([nP.seriesTee(), 1, 2, 3], [nP.R(25), 3, 4], [nP.Short(), 4], ['out', 1, 2]);
-    const seriesResult = drive(junction).solveDC();
+    const seriesResult = nP.cascade(drive(junction), {analysis: {dc: true}}).analysis.dc;
     close(component(seriesResult, 'p5').terminalCurrents[0], 1 / 225);
     const saved = nP.global.Ro;
     try {
@@ -178,7 +178,7 @@ test('physical via/film resistances, ideal lines, Load and seriesTee use their d
         nP.global.Ro = 50;
         const loaded = nP.nodal([tee, 1, 2, 3], [source, 1, 4], [ground, 4], [load, 3], ['out', 2]);
         assert.equal(loaded.global.Ro, 75);
-        close(component(loaded.solveDC(), 'p4').terminalCurrents[0], 1 / 75);
+        close(component(nP.cascade(loaded, {analysis: {dc: true}}).analysis.dc, 'p4').terminalCurrents[0], 1 / 75);
     } finally { nP.global.Ro = saved; }
 });
 
@@ -187,15 +187,15 @@ test('attenuators and explicit real linear constraints use voltage/current equat
     const shunt = r * (k + 1) / (k - 1), series = r * (k * k - 1) / (2 * k);
     const outputResistance = 1 / (1 / shunt + 1 / 100);
     const inputResistance = 1 / (1 / shunt + 1 / (series + outputResistance));
-    const result = drive(part).solveDC();
+    const result = nP.cascade(drive(part), {analysis: {dc: true}}).analysis.dc;
     close(component(result, 'p5').terminalCurrents[0], 1 / (100 + inputResistance));
     close(voltage(result, 6), inputResistance / (100 + inputResistance) * outputResistance / (series + outputResistance));
-    close(component(drive(nP.Attn(0)).solveDC(), 'p5').terminalCurrents[0], 1 / 200);
+    close(component(nP.cascade(drive(nP.Attn(0)), {analysis: {dc: true}}).analysis.dc, 'p5').terminalCurrents[0], 1 / 200);
     const fixture = new nPort();
     fixture.setspars(nP.Thru().spars); fixture.setglobal(nP.Thru().global);
     fixture._dcModel = dcModel('DeclaredRatio', 2, 'linear', 'ideal', {modelId: 'linear-constraints',
         voltageCoefficients: [[1, -2], [0, 0]], currentCoefficients: [[0, 0], [2, 1]]});
-    const ratio = drive(fixture).solveDC();
+    const ratio = nP.cascade(drive(fixture), {analysis: {dc: true}}).analysis.dc;
     close(voltage(ratio, 5), 0.8); close(voltage(ratio, 6), 0.4);
     close(component(ratio, 'p5').terminalCurrents[0], 0.002);
     close(component(ratio, 'p5').terminalCurrents[1], -0.004);
@@ -203,16 +203,20 @@ test('attenuators and explicit real linear constraints use voltage/current equat
 
 test('missing DC models are reported with complete placement paths alongside supported diodes', () => {
     const network = nP.cascade(nP.Amp(), nP.mlin(), nP.D());
-    assert.throws(() => network.solveDC(), error => {
+    assert.throws(() => nP.cascade(network, {analysis: {dc: true}}).analysis.dc, error => {
         assert.equal(error.code, 'DC_UNSUPPORTED_MODELS');
         assert.deepEqual(error.issues.map(item => [item.path, item.constructorName]),
             [['p1/p1', 'Amp'], ['p1/p2', 'mlin']]);
         assert.match(error.message, /conductor-resistance/);
         return true;
     });
-    assert.throws(() => nP.R().solveDC({}), /no arguments/);
-    const custom = new nPort(); custom.setspars(nP.Thru().spars);
-    assert.throws(() => custom.solveDC(), error => error.code === 'DC_UNSUPPORTED_MODELS');
+    assert.equal(typeof nP.R().solveDC, 'undefined');
+    assert.equal(typeof nP.R().rectify, 'undefined');
+    const custom = new nPort();
+    const thru = nP.Thru();
+    custom.setglobal(thru.global);
+    custom.setspars(thru.spars);
+    assert.throws(() => nP.cascade(custom, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_UNSUPPORTED_MODELS');
 });
 
 test('every electrical constructor reaches a DC solve or an explicit missing-model/floating-bias error', () => {
@@ -222,9 +226,9 @@ test('every electrical constructor reaches a DC solve or an explicit missing-mod
         const part = name === 'nodal' ? nP.nodal([nP.R(), 1, 2], ['out', 1, 2]) :
             name === 'cascade' ? nP.cascade(nP.R(), nP.C()) : electrical[name]();
         const pending = pendingModel(part._dcModel);
-        if (pending) assert.throws(() => part.solveDC(), error => error.code === 'DC_UNSUPPORTED_MODELS', name);
-        else if (part._dcModel.definition.modelId === 'mosfet') assert.throws(() => part.solveDC(), error => error.code === 'DC_FLOATING_BIAS', name);
-        else assert.equal(part.solveDC().converged, true, name);
+        if (pending) assert.throws(() => nP.cascade(part, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_UNSUPPORTED_MODELS', name);
+        else if (part._dcModel.definition.modelId === 'mosfet') assert.throws(() => nP.cascade(part, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_FLOATING_BIAS', name);
+        else assert.equal(nP.cascade(part, {analysis: {dc: true}}).analysis.dc.converged, true, name);
     }
 });
 
@@ -240,7 +244,7 @@ test('equilibration preserves small and large resistor currents without arbitrar
             [nP.Short(), 6],
             ['out', 2]
         );
-        const result = network.solveDC();
+        const result = nP.cascade(network, {analysis: {dc: true}}).analysis.dc;
         close(voltage(result, 5), 0.5);
         close(component(result, 'p4').terminalCurrents[0] * 2 * resistance, 1);
         assert.deepEqual(result.diagnostics, []);

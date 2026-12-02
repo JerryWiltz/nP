@@ -5,14 +5,14 @@ import {connectionModel, intermodAt, waveDbm, oipDbm} from './intermod';
 import {validateSignal, compatibleSignals, signalWithRows} from './signal';
 import {stabilityAt, stabilityRows} from './stability';
 import {cascadeDcModel} from './dcModel';
-import {solveDC} from './dcSolver';
 import {rfConnection, withOperatingPoints} from './operatingPointHandoff';
 import {prepareDcBias, retainDcBias} from './dcBias';
 import {validateNetworkComponents} from './combining/connectionValidation';
-import {rectify} from './rectification';
 import {outputTable, unitColumn} from '../../np-global/src/outputUnits';
+import {isDcSelector} from './dcOutput';
+import {isDetectionSelector} from './rectification';
 
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 function outputHeadings(selectors, options) {
@@ -24,9 +24,10 @@ function outputHeadings(selectors, options) {
 }
 
 function rfUnitColumn(selection, selector, heading) {
-	const suffix = selection.kind === 'signal' ? selection.format : selection.kind === 'IM' || selection.kind === 'OIP' ? 'dBm' :
+	const suffix = selection.kind === 'signal' ? selection.format :
+		(selection.kind === 'IM' || selection.kind === 'OIP') && selector.endsWith('dBm') ? 'dBm' :
 		selection.kind === 'noiseFloor' && selector.endsWith('dBmHz') ? 'dBmHz' :
-		selection.format === 'dB' ? 'dB' : '';
+		selection.format === 'dB' && selector.endsWith('dB') ? 'dB' : '';
 	const name = suffix ? selector.slice(0, -suffix.length) : selector;
 	const title = heading === selector ? name : heading.endsWith(': ' + selector) ? heading.slice(0, -selector.length) + name : heading;
 	if (selection.kind === 'signal') return unitColumn(selection.format === 'V' ? 'voltage' : selection.format === 'Deg' ? 'angle' : 'power',
@@ -37,6 +38,23 @@ function rfUnitColumn(selection, selector, heading) {
 	if (selection.kind === 'IM' || selection.kind === 'OIP') return unitColumn('power', 'dBm', title);
 	if (selection.format === 'dB') return {unit: 'dB', title};
 	return null;
+}
+
+function resultAxis(selectors, options, dc, detection) {
+	const detectionSelected = selectors.some(selector => isDetectionSelector(selector) && !isDcSelector(selector));
+	const dcSelected = selectors.some(selector => isDcSelector(selector) && !isDetectionSelector(selector));
+	const dcOptions = ['node', 'nodes', 'path', 'component'].some(key => options[key] !== undefined);
+	const preferDetection = !dcOptions && (detectionSelected || (!dcSelected && !dc && detection));
+	const axes = new Set(selectors.map(selector => {
+		if (isDetectionSelector(selector) && (preferDetection || !isDcSelector(selector))) return 'detection';
+		return isDcSelector(selector) ? 'dc' : 'rf';
+	}));
+	if (axes.size > 1) throw new TypeError('nPort.out() returns one table per call. Request RF, DC and detection in separate calls.');
+	return axes.values().next().value;
+}
+
+function portPair({inputPort = 1, outputPort = 2} = {}) {
+	return inputPort < 10 && outputPort < 10 ? String(outputPort) + inputPort : '(' + outputPort + ',' + inputPort + ')';
 }
 
 export function nPort() { this._noise = undefined; this._signal = undefined; }; // base class for nPort objects
@@ -176,11 +194,6 @@ nPort.prototype = {
 		this.spars = sparsArray;
 	},
 	getspars: function () { return this.spars; },
-	solveDC: function (...options) {
-		if (options.length) throw new TypeError('nPort.solveDC() currently takes no arguments.');
-		return solveDC(this);
-	},
-	rectify: function (options) { return rectify(this, options); },
 	_withOperatingPoints: function (records) { return withOperatingPoints(this, records); },
 	get stability() { return stabilityRows(this.spars); },
 	get noise() {
@@ -203,10 +216,32 @@ nPort.prototype = {
 		var options = selectors.length && typeof selectors[selectors.length - 1] === 'object' ?
 			selectors.pop() : {};
 		if (!selectors.length) throw new TypeError('nPort.out() requires a measurement selector, such as s21dB.');
+		if (!options || Array.isArray(options)) throw new TypeError('nPort.out() options must be an object.');
+		if (selectors.some(selector => typeof selector !== 'string')) throw new TypeError('nPort.out() selectors must be strings.');
+		const {dc = this.operatingPoint, detection, noise, intermodulation} = this.analysis ?? {};
+		const axis = resultAxis(selectors, options, dc, detection);
+		if (axis === 'dc') {
+			if (!dc) throw new RangeError('DC output requires {analysis: {dc: true}} or an automatically solved operating point.');
+			return dc.out(...selectors, options);
+		}
+		if (axis === 'detection') {
+			if (!detection) throw new RangeError('Detection output requires {analysis: {detection: {...}}}.');
+			return detection.out(...selectors, options);
+		}
+		const noiseOptions = {...noise?.options, ...options};
+		const noisePair = portPair(noise), intermodPair = portPair(intermodulation);
+		selectors = selectors.flatMap(selector => {
+			if (selector !== 'intermodulation') return [selector];
+			if (!intermodulation) throw new RangeError('intermodulation output requires {analysis: {intermodulation: true}} or a product request.');
+			return intermodulation.products.map(product => product + intermodPair + 'dBm');
+		});
 		var spars = this.getspars();
 		var portCount = Math.sqrt(spars[0].length - 1);
 		var headings = outputHeadings(selectors, options);
 		var parsed = selectors.map(function (selector) {
+			if (selector === 'NF') selector = 'NF' + noisePair + 'dB';
+			if (selector === 'ip3') selector = 'OIP3lower' + intermodPair + 'dBm';
+			if (selector === 'noiseFloor') selector = 'noiseFloor' + noisePair + 'dBmHz';
 			if (selector === 'K' || selector === 'deltaMag') return {kind: 'stability', format: selector};
 			var match = /^s([1-9])([1-9])(dB|mag|ang|Re|Im)$/.exec(selector);
 			if (match) return {kind: 's', row: Number(match[1]) - 1, col: Number(match[2]) - 1, format: match[3]};
@@ -217,7 +252,6 @@ nPort.prototype = {
 			match = /^NF([1-9])([1-9])(dB)?$/.exec(selector);
 			if (!match) match = /^NF\(([1-9]\d*),([1-9]\d*)\)(dB)?$/.exec(selector);
 			if (match) return {kind: 'NF', row: Number(match[1]) - 1, col: Number(match[2]) - 1, format: match[3] || 'factor'};
-			if (selector === 'noiseFloor') return {kind: 'noiseFloor', row: 1, col: 0};
 			match = /^noiseFloor([1-9])([1-9])dBmHz$/.exec(selector);
 			if (!match) match = /^noiseFloor\(([1-9]\d*),([1-9]\d*)\)dBmHz$/.exec(selector);
 			if (match) return {kind: 'noiseFloor', row: Number(match[1]) - 1, col: Number(match[2]) - 1};
@@ -271,8 +305,9 @@ nPort.prototype = {
 				} else if (selection.kind === 'NF' || selection.kind === 'noiseFloor') {
 					var noiseKey = selection.row + ',' + selection.col;
 					if (!noiseResults[noiseKey]) {
+						const configuredPair = noise?.inputPort === selection.col + 1 && noise.outputPort === selection.row + 1;
 						noiseResults[noiseKey] = noiseAnalysis(sparsRow, noiseRow.C,
-							selection.col + 1, selection.row + 1, options);
+							selection.col + 1, selection.row + 1, configuredPair ? noiseOptions : options);
 					}
 					var noiseResult = noiseResults[noiseKey];
 					if (selection.kind === 'noiseFloor') {

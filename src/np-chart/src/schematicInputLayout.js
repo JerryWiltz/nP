@@ -1,11 +1,13 @@
-// Modified: 2026-11-22
-import {drawingDirections, drawingError, drawingTerminal} from './schematicInputParser';
+// Modified: 2026-12-02
+import {drawingDirections} from '../../schematicDirections';
+import {drawingError, drawingTerminal} from './schematicInputParser';
 import {separateComponents} from './schematicPlacementConstraints';
 export {separateComponents} from './schematicPlacementConstraints';
-import {automaticRoute, recordBoardRoute, graphWireBoxes} from './schematicBoardGraph';
+import {graphWireBoxes} from './schematicBoardGraph';
 import {terminalLeadPoint} from './schematicTerminalGeometry';
 
 const GRID = 10, WIRE = 40;
+const portSide = {right: 'left', left: 'right', down: 'top', up: 'bottom'};
 
 function rotate(point, angle, mirrorX = false, mirrorY = false) {
     const [x, y] = [point[0] * (mirrorX ? -1 : 1), point[1] * (mirrorY ? -1 : 1)];
@@ -23,10 +25,13 @@ function leadDirection(symbol, port) {
 
 function orientPart(part, parsed, geometry, oriented) {
     if (oriented.has(part.id)) return oriented.get(part.id);
-    const prior = part.previous && orientPart(parsed.declarations.get(part.previous), parsed, geometry, oriented);
-    const flow = part.directions.at(-1) || directionName(prior.outward[parsed.declarations.get(part.previous).outputPort - 1]);
+    const previous = part.previous && parsed.declarations.get(part.previous);
+    const approach = part.approachFrom || (previous && {id: previous.id, port: previous.outputPort});
+    const prior = approach && orientPart(parsed.declarations.get(approach.id), parsed, geometry, oriented);
+    const flow = part.directions.at(-1) || directionName(prior.outward[approach.port - 1]);
     const target = drawingDirections[flow];
-    const entry = {part: {kind: 'component', symbol: part.symbol, displayName: part.id, displayValue: part.caption}, nodes: part.nodes};
+    const entry = part.entry ||
+        {part: {kind: 'component', symbol: part.symbol, displayName: part.id, displayValue: part.caption}, nodes: part.nodes};
     const symbol = geometry.symbol(entry), normal = leadDirection(symbol, part.inputPort);
     // Reflect across the world approach axis after the quarter turn.
     let selected;
@@ -39,7 +44,11 @@ function orientPart(part, parsed, geometry, oriented) {
     const localMirrorY = part.mirror && !localMirrorX;
     const preview = geometry.placement(entry, part.inputPort, [0, 0], selected, localMirrorY, localMirrorX, part.id);
     preview.boardTile = {kind: 'component', id: part.id};
-    const result = {part, entry, preview, flow,
+    const [x1, y1, x2, y2] = symbol.bodyBounds;
+    const source = symbol.ports[part.inputPort - 1];
+    const center = rotate([(x1 + x2) / 2 - source[0], (y1 + y2) / 2 - source[1]],
+        selected, localMirrorX, localMirrorY);
+    const result = {part, entry, preview, flow, center,
         outward: symbol.ports.map((_, index) => rotate(leadDirection(symbol, index + 1), selected, localMirrorX, localMirrorY))};
     oriented.set(part.id, result);
     return result;
@@ -57,6 +66,34 @@ export function routeDirections(start, target, requested) {
         result.push(name);
     }
     return result;
+}
+
+function explicitDirections(start, target, requested, node) {
+    const departure = directionName(start.direction);
+    const arrival = directionName(target.direction.map(value => -value));
+    const directions = requested.length ? requested : [departure];
+    if (directions[0] !== departure || directions.at(-1) !== arrival) {
+        drawingError(target.part.line, `wire ${node} must leave ${start.part.id}.${start.port} going ${departure} ` +
+            `and enter ${target.part.id}.${target.port} going ${arrival}. Specify each turn with "corner".`);
+    }
+    return directions;
+}
+
+function reverseApproach(end) {
+    if (!end.part.directions.length) {
+        return [directionName(end.direction)];
+    }
+    return end.part.directions.slice().reverse().map(name =>
+        directionName(drawingDirections[name].map(value => -value)));
+}
+
+function joinedApproaches(start, target, node) {
+    const departure = reverseApproach(start);
+    const arrival = target.part.directions;
+    if (departure.at(-1) !== arrival[0]) {
+        drawingError(target.part.line, `two approaches on wire ${node} must meet along a straight line.`);
+    }
+    return departure.concat(arrival.slice(1));
 }
 
 export function addRouteConstraints(route, state) {
@@ -77,6 +114,16 @@ function endpoint(variable, offset, direction, extra = {}) {
     return {variable, offset, direction, ...extra};
 }
 
+function alignmentPosition(ref, rule, parsed, byId, entries) {
+    if (!ref.includes('.')) {
+        const index = byId.get(ref);
+        return {index, offset: entries[index].center[rule.axis]};
+    }
+    const {part, port} = drawingTerminal(ref, parsed.declarations, rule.line);
+    const index = byId.get(part.id);
+    return {index, offset: entries[index].preview.ports[port - 1].at[rule.axis]};
+}
+
 function buildRoutes(parsed, entries) {
     const state = {count: entries.length, equalities: [[], []], minima: [[], []], routes: []};
     const byNode = new Map(), byId = new Map(entries.map((entry, index) => [entry.part.id, index]));
@@ -86,12 +133,9 @@ function buildRoutes(parsed, entries) {
             {part: entry.part, port: portIndex + 1, node: port.node}));
     }));
     for (const rule of parsed.alignments) {
-        const terminals = rule.references.map(reference => drawingTerminal(reference, parsed.declarations, rule.line));
-        const first = terminals[0], a = byId.get(first.part.id), offset = entries[a].preview.ports[first.port - 1].at[rule.axis];
-        for (const terminal of terminals.slice(1)) {
-            const b = byId.get(terminal.part.id);
-            state.equalities[rule.axis].push({a, b, gap: offset - entries[b].preview.ports[terminal.port - 1].at[rule.axis], line: rule.line});
-        }
+        const [first, ...rest] = rule.references.map(ref => alignmentPosition(ref, rule, parsed, byId, entries));
+        for (const position of rest) state.equalities[rule.axis].push({a: first.index, b: position.index,
+            gap: first.offset - position.offset, line: rule.line});
     }
     for (const [node, ends] of byNode) {
         const targets = ends.filter(end => end.port === end.part.inputPort);
@@ -107,19 +151,19 @@ function buildRoutes(parsed, entries) {
             const target = targets.length === 1 ? targets[0] : ends.slice().sort((a, b) => a.part.id.localeCompare(b.part.id))[1];
             const start = ends.find(end => end !== target);
             const requested = target.port === target.part.inputPort ? target.part.directions : [];
-            state.routes.push({node, a: start, b: target,
-                directions: routeDirections(start.direction, target.direction, requested), line: target.part.line});
+            const directions = targets.length === 2 ? joinedApproaches(start, target, node) :
+                explicitDirections(start, target, requested, node);
+            state.routes.push({node, a: start, b: target, directions, line: target.part.line});
         } else {
             const hub = endpoint(state.count++, [0, 0], null, {hub: true, node});
-            // Each terminal owns one straight leg to a shared junction. Junction
-            // coordinates are independent of component/node label positions.
+            // Junction coordinates are independent of component/node label positions.
             for (const end of ends) state.routes.push({node, a: end, b: hub,
-                directions: [directionName(end.direction)], line: end.part.line});
+                directions: end.port === end.part.inputPort ? reverseApproach(end) : [directionName(end.direction)],
+                line: end.part.line});
         }
     }
     for (const route of state.routes) {
-        route.minimum = parsed.annotations.some(annotation => annotation.node === route.node &&
-            ['label', 'arrow', 'port'].includes(annotation.type)) ? 80 : WIRE;
+        route.minimum = WIRE;
         if (route.a.free) {
             route.a.offset = route.b.offset.slice();
             route.directions.forEach(name => drawingDirections[name].forEach((value, axis) => {
@@ -151,34 +195,264 @@ function overlap(a, b, gap = 20) {
     return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 }
 
+function segmentClear(start, end, boxes) {
+    const bounds = [Math.min(start[0], end[0]), Math.min(start[1], end[1]),
+        Math.max(start[0], end[0]), Math.max(start[1], end[1])];
+    return boxes.every(box => !overlap(bounds, box, 0));
+}
+
 function pathClear(points, boxes) {
-    return points.slice(1).every((end, index) => {
+    return points.slice(1).every((end, index) => segmentClear(points[index], end, boxes));
+}
+
+function remainingRouteRanges(directions, minimum) {
+    const ranges = [[[0, 0], [0, 0]]];
+    for (const direction of directions.slice().reverse()) {
+        ranges.unshift(ranges[0].map(([low, high], axis) => {
+            const step = direction[axis];
+            if (step > 0) return [low + minimum, Infinity];
+            if (step < 0) return [-Infinity, high - minimum];
+            return [low, high];
+        }));
+    }
+    return ranges;
+}
+
+function fitExplicitRoute(points, route, boxes, board) {
+    const start = points[0], finish = points.at(-1), grid = board.grid;
+    const steps = route.directions.map(name => drawingDirections[name]);
+    const ranges = remainingRouteRanges(steps, route.minimum);
+    const extents = [0, 1].map(axis => [
+        Math.min(...points.map(point => point[axis]), ...boxes.map(box => box[axis])) - board.routingMargin,
+        Math.max(...points.map(point => point[axis]), ...boxes.map(box => box[axis + 2])) + board.routingMargin
+    ]);
+    const visited = new Set();
+    function fit(at, index) {
+        if (index === steps.length) return [at];
+        const key = `${index}:${at.join(',')}`;
+        if (visited.has(key)) return null;
+        visited.add(key);
+        const axis = steps[index][0] ? 0 : 1, sign = steps[index][axis];
+        const limit = extents[axis][sign > 0 ? 1 : 0];
+        for (let value = at[axis] + sign * route.minimum; sign * (limit - value) >= 0; value += sign * grid) {
+            const next = at.slice();
+            next[axis] = value;
+            if (!segmentClear(at, next, boxes)) break;
+            const reachable = ranges[index + 1].every(([low, high], axis) => {
+                const distance = finish[axis] - next[axis];
+                return distance >= low && distance <= high;
+            });
+            if (!reachable) continue;
+            const tail = fit(next, index + 1);
+            if (tail) return [at, ...tail];
+        }
+        return null;
+    }
+    return fit(start, 0);
+}
+
+function localTerminationRoutes(parsed, state, entries) {
+    const aligned = new Set(parsed.alignments.flatMap(rule => rule.references.map(ref => ref.split('.')[0])));
+    const local = new Map();
+    for (const route of state.routes) {
+        if (route.a.free || route.b.hub || route.directions.length !== 2) continue;
+        for (const [terminal, other] of [[route.a, route.b], [route.b, route.a]]) {
+            if (entries[terminal.variable].preview.ports.length === 1 &&
+                entries[other.variable].preview.ports.length > 1 && !aligned.has(terminal.part.id)) {
+                local.set(terminal.variable, route);
+            }
+        }
+    }
+    return local;
+}
+
+function routeBounds(points, padding = 0) {
+    return points.slice(1).map((end, index) => {
         const start = points[index];
-        return boxes.every(box => !overlap([Math.min(start[0], end[0]), Math.min(start[1], end[1]),
-            Math.max(start[0], end[0]), Math.max(start[1], end[1])], box, 0));
+        return [Math.min(start[0], end[0]) - padding, Math.min(start[1], end[1]) - padding,
+            Math.max(start[0], end[0]) + padding, Math.max(start[1], end[1]) + padding];
     });
+}
+
+function explicitRoutePoints(route, values, boxes, board) {
+    const preferred = routePoints(route, values);
+    // With at most one turn the endpoints determine the whole route. Branch
+    // placement can still move an endpoint before final clearance is checked.
+    if (route.directions.length <= 2) return preferred;
+    const points = pathClear(preferred, boxes) ? preferred : fitExplicitRoute(preferred, route, boxes, board);
+    if (!points) drawingError(route.line, `explicit route for wire ${route.node} intersects a symbol.`);
+    return points;
+}
+
+function validateExplicitRoute(route, points, runs) {
+    if (points.length !== route.directions.length + 1) {
+        drawingError(route.line, `wire ${route.node} must keep exactly the declared turns.`);
+    }
+    for (const [index, direction] of route.directions.entries()) {
+        const start = points[index], end = points[index + 1];
+        if (directionName(end.map((value, axis) => value - start[axis])) !== direction) {
+            drawingError(route.line, `wire ${route.node} must follow its declared directions.`);
+        }
+        const axis = drawingDirections[direction][0] ? 0 : 1;
+        const lane = start[1 - axis];
+        const low = Math.min(start[axis], end[axis]), high = Math.max(start[axis], end[axis]);
+        if (!runs[axis].has(lane)) runs[axis].set(lane, []);
+        const sameLine = runs[axis].get(lane);
+        const conflict = sameLine.find(run => run.node !== route.node && low <= run.high && high >= run.low);
+        if (conflict) {
+            drawingError(route.line, `wire ${route.node} overlaps or touches wire ${conflict.node} on the same line. Revise the declared routes.`);
+        }
+        sameLine.push({node: route.node, low, high});
+    }
+}
+
+function placeLocalTerminations(local, state, entries, geometry, board) {
+    const deferred = new Set(local.keys());
+    const withoutTerminations = rules => rules.filter(({a, b}) => !deferred.has(a) && !deferred.has(b));
+    const core = {...state, equalities: state.equalities.map(withoutTerminations),
+        minima: state.minima.map(withoutTerminations)};
+    const {values, placements} = separateComponents(core, entries, geometry, deferred);
+    const boxes = placements.flatMap((part, index) => deferred.has(index) ? [] : [geometry.bounds(part)]);
+    const paths = new Map(state.routes.filter(route => !deferred.has(route.a.variable) && !deferred.has(route.b.variable))
+        .map(route => [route, explicitRoutePoints(route, values, boxes, board)]));
+    const wires = [...paths.values()].flatMap(points => routeBounds(points, board.grid / 2));
+
+    for (const [index, route] of local) {
+        const reversed = route.a.variable === index;
+        const fixed = reversed ? route.b : route.a;
+        const terminal = reversed ? route.a : route.b;
+        const anchor = fixed.offset.map((offset, axis) => offset + values[axis][fixed.variable]);
+        const steps = route.directions.map(name => drawingDirections[name]);
+        if (reversed) steps.reverse().forEach((step, i) => { steps[i] = step.map(value => -value); });
+        const preview = entries[index].preview;
+        const bounds = geometry.bounds(preview);
+        const span = Math.max(...boxes.flatMap(box => [0, 1].map(axis =>
+            Math.max(Math.abs(box[axis] - anchor[axis]), Math.abs(box[axis + 2] - anchor[axis])))));
+        const limit = 2 * span + board.routingMargin + Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+        let selected;
+        for (let extra = 0; extra <= limit && !selected; extra += board.grid) {
+            for (let first = 0; first <= extra; first += board.grid) {
+                const corner = anchor.map((value, axis) => value + steps[0][axis] * (route.minimum + first));
+                const end = corner.map((value, axis) => value + steps[1][axis] * (route.minimum + extra - first));
+                const at = end.map((value, axis) => value - terminal.offset[axis]);
+                const body = bounds.map((value, axis) => value + at[axis % 2]);
+                const points = [anchor, corner, end];
+                if (boxes.some(box => overlap(body, box)) || wires.some(wire => overlap(body, wire, 0)) ||
+                    !pathClear(points, boxes) || !pathClear(points, wires)) continue;
+                selected = {at, body, points};
+                break;
+            }
+        }
+        if (!selected) drawingError(route.line, `could not place termination for wire ${route.node} along its explicit route.`);
+        const {at, body, points} = selected;
+        placements[index] = {...preview, at, ports: preview.ports.map(port => ({...port,
+            at: port.at.map((value, axis) => value + at[axis])}))};
+        boxes.push(body);
+        wires.push(...routeBounds(points, board.grid / 2));
+        paths.set(route, reversed ? points.reverse() : points);
+    }
+    return {values, placements, paths};
+}
+
+function seriesBranch(entry, junction, entries, connections) {
+    const components = new Set();
+    const routes = new Set();
+    let step = entry, previous = junction;
+    for (;;) {
+        routes.add(step);
+        const next = step.a.variable === previous ? step.b.variable : step.a.variable;
+        if (step.a.free) return {components, routes};
+        if (step.b.hub || next === junction || components.has(next)) return null;
+        components.add(next);
+        const terminals = entries[next].preview.ports.length;
+        if (terminals === 1) return {components, routes};
+        if (terminals !== 2) return null;
+        const continuation = connections[next].filter(route => route !== step);
+        if (continuation.length !== 1) return null;
+        step = continuation[0];
+        previous = next;
+    }
+}
+
+function moveBranch(branch, entry, anchorIndex, axis, delta, placements, paths, geometry) {
+    const move = point => point.map((value, index) => index === axis ? value + delta : value);
+    const parts = placements.map((part, index) => branch.components.has(index) ? {...part,
+        at: move(part.at), ports: part.ports.map(port => ({...port, at: move(port.at)}))} : part);
+    const fixedBodies = [], movedBodies = [];
+    parts.forEach((part, index) => (branch.components.has(index) ? movedBodies : fixedBodies).push(geometry.bounds(part)));
+    if (movedBodies.some(body => fixedBodies.some(box => overlap(body, box, GRID)))) return null;
+
+    const movedPaths = new Map();
+    const fixedPaths = [];
+    for (const [route, points] of paths) {
+        if (!branch.routes.has(route)) {
+            fixedPaths.push(points);
+            continue;
+        }
+        movedPaths.set(route, points.map((point, index) => route === entry && index === anchorIndex ? point : move(point)));
+    }
+    const occupiedRuns = fixedPaths.flatMap(points => routeBounds(points, GRID / 2));
+    const obstacles = fixedBodies.concat(movedBodies, occupiedRuns);
+    if (fixedPaths.some(points => !pathClear(points, movedBodies)) ||
+        [...movedPaths.values()].some(points => !pathClear(points, obstacles))) return null;
+    return {parts, movedPaths};
+}
+
+function compactSeriesBranches(state, entries, geometry, placements, paths) {
+    const connections = entries.map(() => []);
+    for (const route of state.routes) {
+        connections[route.a.variable].push(route);
+        if (!route.a.free && !route.b.hub) connections[route.b.variable].push(route);
+    }
+    for (const entry of state.routes) {
+        if (entry.a.free || entry.b.hub || entry.directions.length !== 2) continue;
+        const [a, b] = [entry.a.variable, entry.b.variable];
+        const reversed = entries[b].preview.ports.length > 2;
+        const [junction, first] = reversed ? [b, a] : [a, b];
+        if (entries[junction].preview.ports.length < 3 || entries[first].preview.ports.length !== 2) continue;
+        const branch = seriesBranch(entry, junction, entries, connections);
+        if (!branch) continue;
+
+        // Move the branch as a unit on the departure axis. The second leg and
+        // all downstream runs retain their lengths and cross-axis alignments.
+        const points = paths.get(entry);
+        const [anchor, bend] = reversed ? [points[2], points[1]] : points;
+        const axis = anchor[0] === bend[0] ? 1 : 0;
+        if (state.equalities[axis].some(({a, b}) => branch.components.has(a) !== branch.components.has(b))) continue;
+        const direction = Math.sign(bend[axis] - anchor[axis]);
+        const distance = Math.abs(bend[axis] - anchor[axis]);
+        for (let length = entry.minimum; length < distance; length += GRID) {
+            const candidate = moveBranch(branch, entry, reversed ? 2 : 0, axis,
+                direction * (length - distance), placements, paths, geometry);
+            if (!candidate) continue;
+            placements = candidate.parts;
+            for (const [route, points] of candidate.movedPaths) paths.set(route, points);
+            break;
+        }
+    }
+    return placements;
 }
 
 export function layoutSchematicInput(parsed, geometry) {
     const oriented = new Map();
     const entries = parsed.parts.slice().sort((a, b) => a.id.localeCompare(b.id, 'en', {numeric: true}))
         .map(part => orientPart(part, parsed, geometry, oriented));
-    const state = buildRoutes(parsed, entries), {values, placements} = separateComponents(state, entries, geometry);
+    const state = buildRoutes(parsed, entries);
+    const board = {grid: GRID, cornerSize: 10, routingMargin: 200};
+    const local = localTerminationRoutes(parsed, state, entries);
+    const layout = local.size ? placeLocalTerminations(local, state, entries, geometry, board) :
+        separateComponents(state, entries, geometry);
+    const provisionalBounds = layout.placements.map(geometry.bounds);
+    const paths = new Map(state.routes.map(route => [route,
+        layout.paths?.get(route) ?? explicitRoutePoints(route, layout.values, provisionalBounds, board)]));
+    const placements = compactSeriesBranches(state, entries, geometry, layout.placements, paths);
+    const boxes = placements.map(geometry.bounds);
     const result = {grid: GRID, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctions: [], regions: []};
-    const boxes = placements.flatMap(placement => [geometry.bounds(placement),
-        ...(geometry.captionBounds ? [geometry.captionBounds(placement)] : [])]), occupied = new Map();
-    const board = {grid: GRID, cornerSize: 10, wireBoxLength: WIRE, routingMargin: 200,
-        clearance: 10, bendCost: 20, allowCrossings: true};
+    const runs = [new Map(), new Map()];
     for (const [index, route] of state.routes.entries()) {
-        let points = routePoints(route, values);
-        if (!pathClear(points, boxes)) {
-            const first = drawingDirections[route.directions[0]], last = drawingDirections[route.directions.at(-1)];
-            const start = points[0].map((value, axis) => value + first[axis] * 20);
-            const finish = points.at(-1).map((value, axis) => value - last[axis] * 20);
-            points = [points[0], ...automaticRoute(start, finish, boxes, new Set(), occupied, route.node,
-                {...board, startDirection: first, finishDirection: last}), points.at(-1)];
-        }
-        recordBoardRoute(points, route.node, occupied, GRID);
+        const points = paths.get(route);
+        if (!pathClear(points, boxes)) drawingError(route.line, `explicit route for wire ${route.node} intersects a symbol.`);
+        validateExplicitRoute(route, points, runs);
         graphWireBoxes(result, route.node, points, board, `input:${route.node}:${index}`);
         result.nodePoints.set(route.node, points[0].map((value, axis) =>
             Math.round((value + points[1][axis]) / (2 * GRID)) * GRID));
@@ -190,10 +464,11 @@ export function layoutSchematicInput(parsed, geometry) {
     }
     for (const annotation of parsed.annotations.filter(item => item.type === 'port')) {
         const free = state.routes.find(route => route.node === annotation.node && route.a.free);
-        const at = free ? routePoints(free, values)[0] : result.nodePoints.get(annotation.node);
+        const at = free ? paths.get(free)[0] : result.nodePoints.get(annotation.node);
         result.externalPorts.push({port: annotation.number, node: annotation.node, at,
             ...(!free ? {onWire: true} : {}),
-            ...(annotation.reference === undefined ? {} : {reference: annotation.reference}), side: annotation.side});
+            ...(annotation.reference === undefined ? {} : {reference: annotation.reference}),
+            side: annotation.side ?? portSide[free?.directions[0]]});
     }
     return result;
 }

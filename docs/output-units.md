@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # Output units
 
 Request display units in the final `.out()` options object:
@@ -16,7 +16,7 @@ The same option works for DC, device curves, rectification, FFT and supported
 waveform/analog measurement tables:
 
 ```js
-var bias = dc.out('ic', {component: q1, units: {current: 'mA'}});
+var bias = network.out('ic', {component: q1, units: {current: 'mA'}});
 var curves = q1.ivTable();
 var current = curves.out('ic', {units: {current: 'mA'}});
 var trace = source.out('waveform', {units: {time: 'us', voltage: 'mV'}});

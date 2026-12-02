@@ -1,5 +1,5 @@
 ---
-# Modified: 2026-11-21
+# Modified: 2026-11-27
 layout: home
 
 hero:
@@ -72,7 +72,7 @@ Supply the appropriate nP library and ask your coding assistant to read `AGENTS.
 
 ## DC bias analysis
 
-The current browser bundle includes `nP.V()` and network DC solving using the same `nodal()` or cascade connections as RF analysis. External capacitors open at DC, inductors short, and supported resistive paths remain. Call `network.solveDC()` when you want an explicit DC result.
+The current browser bundle includes `nP.V()` and network DC solving using the same `nodal()` or cascade connections as RF analysis. External capacitors open at DC, inductors short, and supported resistive paths remain. Request `{analysis: {dc: true}}` when building the network and read the DC table with `network.out('i1mA', {component: r1})`.
 
 For a supported network containing voltage supplies and NPN/PNP transistors, nP solves the external bias network before building its RF response. Read the returned `network.operatingPoint` for the solved state. Fixed-Q transistor construction remains available. Diode network DC adapters are not yet supported.
 

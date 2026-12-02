@@ -1,4 +1,4 @@
-// Modified: 2026-11-20
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -33,7 +33,7 @@ test('HEMT standalone DC snapshot and no-supply RF retain their separate meaning
     const q = nP.HEMT({fList: [1e9]}), before = JSON.stringify(q);
     const short = nP.Short({fList: [1e9]}), circuit = nP.nodal([q, 1, 2, 3], [short, 3], ['out', 1, 2]);
     assert.equal(circuit.operatingPoint, undefined);
-    const point = q.solveDC().components[0].qPoint;
+    const point = nP.cascade(q, {analysis: {dc: true}}).analysis.dc.components[0].qPoint;
     close(point.vgs, 0, 1e-8); close(point.vds, 0, 1e-8); close(point.id, 0, 1e-12);
     assert.equal(point.vs, null); assert.equal(JSON.stringify(q), before);
     assert.throws(() => q._rfModel.atOperatingPoint({intrinsicVgs: -2, intrinsicVgd: -4}), /conducting Q point/);

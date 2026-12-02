@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -50,8 +50,7 @@
             [short1, 15],
             ['out', 1, 5]
         );
-        var dc = network.operatingPoint;
-        var dcTable = dc.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
+        var dcTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
         nP.lineTable({inputTable: [dcTable], metricPrefix: 'none'});
         var response = network.out('s11dB', 's21dB');
         nP.lineChart({inputTable: [response], title: 'Divider-biased MOSFET: 50 ohm S-parameters', xAxisTitle: 'Frequency (MHz)', metricPrefix: 'M'});

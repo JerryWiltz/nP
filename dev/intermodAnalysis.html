@@ -1,4 +1,4 @@
-<!-- Modified: 2026-10-19 -->
+<!-- Modified: 2026-11-27 -->
 <!DOCTYPE html>
 <html>
 
@@ -27,13 +27,15 @@
         });
         var attenuator = nP.Attn(3);
 
+        var options = {analysis: {intermodulation: {products: ['OIP3lower']}}};
         var ampThenAtten = nP.nodal(
             [amp, 1, 2],
             [attenuator, 2, 3],
-            ['out', 1, 3]
+            ['out', 1, 3],
+            options
         );
 
-        var nodalResults = ampThenAtten.out('OIP3lower21dBm');
+        var nodalResults = ampThenAtten.out('intermodulation');
         nP.lineChart({
             inputTable: [nodalResults],
             title: 'IP3 from nodal',
@@ -51,8 +53,8 @@
             columnWidth: 170
         });
 
-        var ampThenAttenCascade = nP.cascade(amp, attenuator);
-        var cascadeResults = ampThenAttenCascade.out('OIP3lower21dBm');
+        var ampThenAttenCascade = nP.cascade(amp, attenuator, options);
+        var cascadeResults = ampThenAttenCascade.out('intermodulation');
         nP.lineChart({
             inputTable: [cascadeResults],
             title: 'IP3 from cascade',

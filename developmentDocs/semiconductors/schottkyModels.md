@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-11-27 -->
 # Schottky diode records
 
 `D({model: 'SMS7621'})` and `D({model: 'SMS7630'})` select the Skyworks
@@ -90,11 +90,11 @@ classical shot-noise approximation and direct-Taylor omissions in the
 
 ## Weak-signal power detection
 
-Current networks also expose `rectify()` for a single CW input's second-order
+Current networks accept `analysis.detection` for a single CW input’s second-order
 DC output, using these same named/supplied records and the physical bias/load
 network. It solves passive RF-off bias, intrinsic junction excitation and the
 coupled DC increment, including detector/reference pairs sharing a bias resistor.
 See [analysis contract and independent transient references](../analysis/rectification.md).
 This separate analysis does not alter fixed-Q S-parameters, two-tone outputs,
-or solveDC semantics, and is not a packaged detector sensitivity/noise fit or
+or RF-off DC analysis, and is not a packaged detector sensitivity/noise fit or
 a high-power/charging-transient solver.

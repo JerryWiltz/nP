@@ -1,8 +1,7 @@
-// Modified: 2026-11-14
+// Modified: 2026-12-02
 import {schematicDrawingSymbols} from './schematicDrawingSymbols';
 import {schematicSymbols} from './schematicSymbols';
-
-export const drawingDirections = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
+import {drawingDirections, parseAlignmentRow, parseDrawingHint, parseWireDirections} from '../../schematicDirections';
 
 export function drawingError(line, message) {
     throw new TypeError(`${line ? `Path line ${line}` : 'Schematic input'}: ${message}`);
@@ -15,8 +14,9 @@ function tokensForLine(text, line) {
         if (character === '(' || character === '[') depth++;
         if (character === ')' || character === ']') depth--;
         if (depth < 0) drawingError(line, 'unmatched closing delimiter.');
-        if (index === text.length || !depth && /\s/.test(character)) {
+        if (index === text.length || !depth && /[\s,]/.test(character)) {
             if (index > start) tokens.push(text.slice(start, index));
+            if (character === ',') tokens.push(character);
             start = index + 1;
         }
     }
@@ -29,7 +29,7 @@ function nodeToken(token, line) {
     return Number(token);
 }
 
-function declaration(token, line) {
+function declaration(token, line, orderedNodes = false) {
     const match = /^([A-Za-z_][\w-]*)=([A-Za-z_]\w*)(?:\(([\s\S]*)\))?(?:\[([\d,\s]+)\])?$/.exec(token);
     if (!match) drawingError(line, `invalid component declaration "${token}".`);
     const [, id, name, caption, list] = match;
@@ -40,18 +40,43 @@ function declaration(token, line) {
         terminals.some(port => !Number.isInteger(port) || port < 1 || port > count))) {
         drawingError(line, `${name} requires ${count} distinct terminal assignments numbered 1 through ${count}.`);
     }
-    if (!terminals && count > 2) drawingError(line, `${name} requires an explicit terminal list.`);
+    if (orderedNodes && terminals) drawingError(line, 'list the nodes in terminal order in a comma-form component line.');
+    if (!orderedNodes && !terminals && count > 2) drawingError(line, `${name} requires an explicit terminal list.`);
     return {id, name, symbol, caption, terminals, count, line};
+}
+
+function parseCommaComponent(tokens, line) {
+    const [id, , symbol] = tokens;
+    const hintAt = tokens.indexOf(',', 2);
+    if (!symbol || hintAt < 3 || tokens.includes(',', hintAt + 1)) {
+        drawingError(line, 'expected "designator, symbol nodes, drawing hint".');
+    }
+    const part = declaration(`${id}=${symbol}`, line, true);
+    const nodes = tokens.slice(3, hintAt).map(token => nodeToken(token, line));
+    if (nodes.length !== part.count) drawingError(line, `${part.name} requires ${part.count} terminal nodes in order.`);
+    const {port, directions, mirror} = parseDrawingHint(tokens.slice(hintAt + 1).join(' '),
+        id, part.count, message => drawingError(line, message));
+    return {...part, nodes, directions, mirror, inputPort: port ?? 1};
+}
+
+function addPart(part, parts, declarations) {
+    if (declarations.has(part.id)) drawingError(part.line, `duplicate component "${part.id}".`);
+    parts.push(part);
+    declarations.set(part.id, part);
+}
+
+function pathDirections(tokens, line) {
+    const words = [];
+    while (Object.hasOwn(drawingDirections, tokens[0]) || tokens[0] === 'corner') words.push(tokens.shift());
+    return parseWireDirections(words, message => drawingError(line, message));
 }
 
 function parseComponentLine(tokens, line, parts, declarations) {
     let node = nodeToken(tokens.shift(), line), previous = null;
     while (tokens.length) {
-        const directions = [];
-        while (Object.hasOwn(drawingDirections, tokens[0])) directions.push(tokens.shift());
+        const directions = pathDirections(tokens, line);
         if (!directions.length && !previous) drawingError(line, 'a component needs an approach direction.');
         const part = declaration(tokens.shift() || '', line);
-        if (declarations.has(part.id)) drawingError(line, `duplicate component "${part.id}".`);
         if (part.terminals) {
             const supplied = tokens.findIndex(token => !/^-?\d+$/.test(token));
             const available = supplied < 0 ? tokens.length : supplied;
@@ -70,7 +95,7 @@ function parseComponentLine(tokens, line, parts, declarations) {
         part.previous = previous;
         part.mirror = tokens[0] === 'mirror';
         if (part.mirror) tokens.shift();
-        parts.push(part); declarations.set(part.id, part);
+        addPart(part, parts, declarations);
         node = part.outputPort ? part.nodes[part.outputPort - 1] : null;
         previous = part.id;
         if (tokens.length && node === null) drawingError(line, 'end a multi-terminal or termination declaration on its own line.');
@@ -123,22 +148,88 @@ function validateAnnotations(annotations, declarations, nodes) {
     });
 }
 
+function portAnnotations(nodes) {
+    return nodes.map((node, index) => ({type: 'port', number: index + 1, node}));
+}
+
+function validateAlignments(alignments, declarations) {
+    for (const rule of alignments) for (const ref of rule.references) {
+        if (rule.terminalOnly || ref.includes('.')) drawingTerminal(ref, declarations, rule.line);
+        else if (!declarations.has(ref)) drawingError(rule.line, 'unknown component "' + ref + '" in alignment.');
+    }
+}
+
 export function parseSchematicInput(input) {
     if (!input || !Array.isArray(input.paths) || !input.paths.length) drawingError(0, 'paths must be a nonempty array.');
     if (Object.keys(input).some(key => !['paths', 'annotations'].includes(key))) drawingError(0, 'unknown drawing-input property.');
     if (input.annotations !== undefined && !Array.isArray(input.annotations)) drawingError(0, 'annotations must be an array.');
     const parts = [], alignments = [], declarations = new Map();
+    let output;
     input.paths.forEach((text, index) => {
         const line = index + 1;
+        if (Array.isArray(text)) {
+            const alignment = parseAlignmentRow(text, message => drawingError(line, message));
+            if (alignment) {
+                alignments.push({...alignment, line});
+                return;
+            }
+            const [name, ...nodes] = text;
+            if (name !== 'out' || !nodes.length || nodes.some(node => !Number.isSafeInteger(node))) {
+                drawingError(line, 'expected an ["out", node, ...] row with integer node numbers.');
+            }
+            if (output) drawingError(line, 'only one "out" row is allowed.');
+            if (new Set(nodes).size !== nodes.length) drawingError(line, '"out" nodes must be distinct.');
+            output = {nodes, line};
+            return;
+        }
         if (typeof text !== 'string' || !text.trim()) drawingError(line, 'expected a nonempty path string.');
         const tokens = tokensForLine(text.trim(), line);
         if (['alignX', 'alignY'].includes(tokens[0])) {
             if (tokens.length < 3) drawingError(line, 'alignment needs at least two component terminals.');
-            alignments.push({axis: tokens.shift() === 'alignX' ? 0 : 1, references: tokens, line});
-        } else parseComponentLine(tokens, line, parts, declarations);
+            alignments.push({axis: tokens.shift() === 'alignX' ? 0 : 1, references: tokens, line, terminalOnly: true});
+        } else if (tokens[1] === ',') addPart(parseCommaComponent(tokens, line), parts, declarations);
+        else parseComponentLine(tokens, line, parts, declarations);
     });
     if (!parts.length) drawingError(0, 'at least one component is required.');
-    alignments.forEach(rule => rule.references.forEach(reference => drawingTerminal(reference, declarations, rule.line)));
+    validateAlignments(alignments, declarations);
     const nodes = new Set(parts.flatMap(part => part.nodes));
-    return {parts, declarations, alignments, nodes, annotations: validateAnnotations(input.annotations || [], declarations, nodes)};
+    const annotations = validateAnnotations(input.annotations || [], declarations, nodes);
+    if (output) {
+        for (const node of output.nodes) if (!nodes.has(node)) drawingError(output.line, `unknown port node ${node}.`);
+        if (annotations.some(annotation => annotation.type === 'port')) {
+            drawingError(output.line, 'use either an "out" row or port annotations.');
+        }
+        annotations.push(...portAnnotations(output.nodes));
+    }
+    return {parts, declarations, alignments, nodes, annotations};
+}
+
+export function nodalSchematicInput(root) {
+    const parts = [], declarations = new Map(), arrivals = new Map();
+    for (const [index, entry] of root.components.entries()) {
+        const id = entry.designator ?? entry.generatedDesignator;
+        const {nodes, approach} = entry;
+        const input = nodes.indexOf(root.externalNodes[0]) + 1;
+        const candidates = nodes.flatMap((node, port) => arrivals.has(node) ? [port + 1] : []);
+        const incoming = candidates.length === 1 ? candidates[0] : 0;
+        const inferred = input || (nodes.length <= 2 ? (!approach && incoming || 1) : incoming);
+        const inputPort = approach?.port || inferred;
+        if (!inputPort && approach) {
+            drawingError(index + 1, 'ambiguous approach for ' + id + '. Specify its terminal, for example "' + id + '.1 right".');
+        }
+        const port = inputPort || 1;
+        const upstream = arrivals.get(nodes[port - 1]);
+        const part = {id, entry, nodes, count: nodes.length, inputPort: port, line: index + 1,
+            mirror: Boolean(approach?.mirror), directions: approach?.directions || (upstream ? [] : ['right']),
+            ...(upstream && !approach ? {approachFrom: upstream} : {})};
+        parts.push(part);
+        declarations.set(id, part);
+        nodes.forEach((node, index) => {
+            if (index + 1 !== port) arrivals.set(node, {id, port: index + 1});
+        });
+    }
+    const alignments = root.alignments || [];
+    validateAlignments(alignments, declarations);
+    const annotations = portAnnotations(root.externalNodes);
+    return {parts, declarations, alignments, annotations};
 }

@@ -1,4 +1,4 @@
-// Modified: 2026-11-21
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -139,7 +139,7 @@ test('filter retains immutable DC topology and carries DC through open-C short-L
         const filter = nP.lpfGen(values);
         assert.deepEqual(dcRequirements(filter._dcModel), []);
         assert.ok(Object.isFrozen(filter._dcModel));
-        assert.equal(filter.solveDC().converged, true);
+        assert.equal(nP.cascade(filter, {analysis: {dc: true}}).analysis.dc.converged, true);
         const source = nP.V(1), ground = nP.Short(), t1 = nP.Tee(), t2 = nP.Tee(), load = nP.R(175);
         const network = nP.nodal(
             [source, 10, 11],
@@ -151,7 +151,7 @@ test('filter retains immutable DC topology and carries DC through open-C short-L
             [ground, 6],
             ['out', 2, 5]
         );
-        const point = network.solveDC();
+        const point = nP.cascade(network, {analysis: {dc: true}}).analysis.dc;
         assert.equal(point.converged, true);
         const resistors = point.components.filter(part => part.constructorName === 'R');
         assert.equal(resistors.length, 1); // Endpoints are not physical resistors.

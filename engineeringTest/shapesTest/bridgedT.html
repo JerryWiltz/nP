@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- Modified: 2026-12-02 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bridged-T schematic guidance</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
+    section { margin: 2rem 0 3rem; }
+  </style>
+</head>
+<body>
+  <h1>Bridged-T schematic guidance</h1>
+  <p>Every example is detected as bridgedT: the main path runs left to right, bridges
+    run above it and terminated shunts run downward. Values illustrate layout
+    rather than a tuned attenuator or filter.</p>
+  <section>
+    <h2>Resistive bridged-T</h2>
+    <div id="basic-bridge"></div>
+    <p>Independent detection:</p>
+    <div id="basic-bridge-detected"></div>
+  </section>
+  <section>
+    <h2>Five-part bridge and multi-component shunt</h2>
+    <p>The main path widens from the actual bridge length.</p>
+    <div id="multi-part-bridge"></div>
+    <p>Independent detection:</p>
+    <div id="multi-part-bridge-detected"></div>
+  </section>
+  <section>
+    <h2>Four-port junctions with upper bridges and lower shunts</h2>
+    <p>Tee4 ports 2 and 4 form the main path; port 3 faces up and port 1 faces down.</p>
+    <div id="four-port-junctions"></div>
+    <p>Independent detection:</p>
+    <div id="four-port-junctions-detected"></div>
+  </section>
+  <section>
+    <h2>Two bridged sections in one nodal network</h2>
+    <div id="repeated-bridges"></div>
+    <p>Independent detection:</p>
+    <div id="repeated-bridges-detected"></div>
+  </section>
+  <section>
+    <h2>Microstrip junctions, lines and ground via</h2>
+    <div id="microstrip-bridge"></div>
+    <p>Independent detection:</p>
+    <div id="microstrip-bridge-detected"></div>
+  </section>
+  <script>
+    // Resistive bridged-T
+    var g = nP.global;
+    g.fList = [2e9];
+    g.Ro = 50;
+
+    var tee1 = nP.Tee();
+    var tee2 = nP.Tee();
+    var tee3 = nP.Tee();
+    var r1 = nP.R(50);
+    var r2 = nP.R(50);
+    var r3 = nP.R(100);
+    var r4 = nP.R(50);
+    var short = nP.Short();
+    var resistiveBridge = nP.nodal(
+      ['T1', tee1, 10, 2, 1, 'T1.3 right'],
+      ['R1', r1, 2, 3, 'R1.1 right'],
+      ['T2', tee2, 11, 3, 4, 'T2.2 right'],
+      ['R2', r2, 4, 5, 'R2.1 right'],
+      ['T3', tee3, 12, 6, 5, 'T3.1 right corner down'],
+      ['R3', r3, 10, 12, 'R3.1 up corner right'],
+      ['R4', r4, 11, 13, 'R4.1 down'],
+      ['S1', short, 13, 'down'],
+      ['out', 1, 6]
+    );
+    var basicBridgeDrawing = nP.schematic(resistiveBridge, {
+      mount: '#basic-bridge',
+      showBox: true
+    });
+    var basicBridgeDrawingDetected = basicBridgeDrawing.detected;
+    nP.log(basicBridgeDrawingDetected, {mount: '#basic-bridge-detected'});
+
+    // Five-part bridge and multi-component shunt
+    var l1 = nP.L(5e-9);
+    var l2 = nP.L(3e-9);
+    var c1 = nP.C(1e-12);
+    var c2 = nP.C(2e-12);
+    var extendedBridge = nP.nodal(
+      ['T1', tee1, 10, 2, 1, 'T1.3 right'],
+      ['R1', r1, 2, 3, 'R1.1 right'],
+      ['T2', tee2, 11, 3, 4, 'T2.2 right'],
+      ['R2', r2, 4, 5, 'R2.1 right'],
+      ['T3', tee3, 12, 6, 5, 'T3.1 right corner down'],
+      ['R3', r3, 10, 20, 'R3.1 up corner right'],
+      ['L1', l1, 20, 21, 'L1.1 right'],
+      ['C1', c1, 21, 22, 'C1.1 right'],
+      ['R4', r3, 22, 23, 'R4.1 right'],
+      ['L2', l2, 23, 12, 'L2.1 right'],
+      ['R5', r4, 11, 30, 'R5.1 down'],
+      ['C2', c2, 30, 31, 'C2.1 down'],
+      ['S1', short, 31, 'down'],
+      ['out', 1, 6]
+    );
+    var multiPartBridgeDrawing = nP.schematic(extendedBridge, {
+      mount: '#multi-part-bridge'
+    });
+    var multiPartBridgeDrawingDetected = multiPartBridgeDrawing.detected;
+    nP.log(multiPartBridgeDrawingDetected, {mount: '#multi-part-bridge-detected'});
+
+    // Tee4 junctions carry bridge and shunt connections at the same main-path position
+    var junction1 = nP.Tee4();
+    var junction2 = nP.Tee4();
+    var fourPortBridge = nP.nodal(
+      ['X1', junction1, 11, 1, 10, 2, 'X1.2 right'],
+      ['R1', r1, 2, 3, 'R1.1 right'],
+      ['X2', junction2, 21, 3, 20, 6, 'X2.3 right corner down'],
+      ['R2', r3, 10, 20, 'R2.1 up corner right'],
+      ['C1', c1, 11, 12, 'C1.1 down'],
+      ['S1', short, 12, 'down'],
+      ['C2', c2, 21, 22, 'C2.1 down'],
+      ['S2', short, 22, 'down'],
+      ['out', 1, 6]
+    );
+    var fourPortJunctionsDrawing = nP.schematic(fourPortBridge, {
+      mount: '#four-port-junctions'
+    });
+    var fourPortJunctionsDrawingDetected = fourPortJunctionsDrawing.detected;
+    nP.log(fourPortJunctionsDrawingDetected, {mount: '#four-port-junctions-detected'});
+
+    // Repeated bridged sections in one nodal network
+    var r5 = nP.R(10);
+    var repeatedBridge = nP.nodal(
+      ['T1', tee1, 10, 2, 1, 'T1.3 right'],
+      ['R1', r1, 2, 3, 'R1.1 right'],
+      ['T2', tee2, 11, 3, 4, 'T2.2 right'],
+      ['R2', r2, 4, 5, 'R2.1 right'],
+      ['T3', tee3, 12, 6, 5, 'T3.1 right corner down'],
+      ['R3', r3, 10, 12, 'R3.1 up corner right'],
+      ['R4', r4, 11, 13, 'R4.1 down'],
+      ['S1', short, 13, 'down'],
+      ['R5', r5, 6, 201, 'R5.1 right'],
+      ['T4', tee1, 110, 202, 201, 'T4.3 right'],
+      ['R6', r1, 202, 203, 'R6.1 right'],
+      ['T5', tee2, 111, 203, 204, 'T5.2 right'],
+      ['R7', r2, 204, 205, 'R7.1 right'],
+      ['T6', tee3, 112, 206, 205, 'T6.1 right corner down'],
+      ['R8', r3, 110, 112, 'R8.1 up corner right'],
+      ['R9', r4, 111, 113, 'R9.1 down'],
+      ['S2', short, 113, 'down'],
+      ['out', 1, 206]
+    );
+    var repeatedBridgesDrawing = nP.schematic(repeatedBridge, {
+      mount: '#repeated-bridges'
+    });
+    var repeatedBridgesDrawingDetected = repeatedBridgesDrawing.detected;
+    nP.log(repeatedBridgesDrawingDetected, {mount: '#repeated-bridges-detected'});
+
+    // Microstrip bridged arrangement
+    var mtee1 = nP.mtee();
+    var mtee2 = nP.mtee();
+    var mtee3 = nP.mtee();
+    var mainLine1 = nP.mlin({length: 0.005});
+    var mainLine2 = nP.mlin({length: 0.005});
+    var bridgeLine = nP.mlin({length: 0.015});
+    var shuntLine = nP.mlin({length: 0.002});
+    var groundVia = nP.mvgnd();
+    var microstripBridge = nP.nodal(
+      ['T1', mtee1, 10, 2, 1, 'T1.3 right'],
+      ['TL1', mainLine1, 2, 3, 'TL1.1 right'],
+      ['T2', mtee2, 11, 3, 4, 'T2.2 right'],
+      ['TL2', mainLine2, 4, 5, 'TL2.1 right'],
+      ['T3', mtee3, 12, 6, 5, 'T3.1 right corner down'],
+      ['TL3', bridgeLine, 10, 12, 'TL3.1 up corner right'],
+      ['TL4', shuntLine, 11, 13, 'TL4.1 down'],
+      ['S1', groundVia, 13, 'down'],
+      ['out', 1, 6]
+    );
+    var microstripBridgeDrawing = nP.schematic(microstripBridge, {
+      mount: '#microstrip-bridge'
+    });
+    var microstripBridgeDrawingDetected = microstripBridgeDrawing.detected;
+    nP.log(microstripBridgeDrawingDetected, {mount: '#microstrip-bridge-detected'});
+  </script>
+</body>
+</html>

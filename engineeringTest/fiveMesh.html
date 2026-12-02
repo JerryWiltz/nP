@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Modified: 2026-12-02 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Five-mesh resistor network</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <script>
+        nP.global.fList = [1e9];
+
+        var r1 = nP.R(5670);
+        var r2 = nP.R(842);
+        var r3 = nP.R(1017);
+        var r4 = nP.R(5732);
+        var r5 = nP.R(4821);
+        var r6 = nP.R(837);
+        var r7 = nP.R(986);
+        var r8 = nP.R(949);
+        var r9 = nP.R(3492);
+        var v1 = nP.V(59.76);
+        var v2 = nP.V(42.1);
+        var v3 = nP.V(38.9);
+
+        var tee = nP.Tee();
+        var tee4 = nP.Tee4();
+        var ground = nP.Short();
+
+        var network = nP.nodal(
+            ['T1', tee, 4, 1, 2, 'T1.2 right'],
+            ['R1', r1, 2, 3, 'R1.1 right'],
+            ['V1', v1, 4, 5, 'V1.1 down'],
+            ['T2', tee, 9, 6, 5, 'T2.3 down'],
+            ['R2', r2, 9, 12, 'R2.1 right'],
+            ['V2', v2, 6, 7, 'V2.1 down'],
+            ['T3', tee, 10, 8, 7, 'T3.3 down'],
+            ['R3', r3, 10, 13, 'R3.1 right'],
+            ['V3', v3, 8, 14, 'V3.2 left corner up'],
+            ['T4', tee, 15, 12, 20, 'T4.2 right'],
+            ['R4', r4, 20, 22, 'R4.1 right'],
+            ['T5', tee, 22, 3, 25, 'T5.2 right corner down'],
+            ['R5', r5, 15, 16, 'R5.1 down'],
+            ['X1', tee4, 13, 16, 17, 18, 'X1.1 right'],
+            ['R6', r6, 17, 23, 'R6.1 right'],
+            ['T6', tee, 23, 26, 27, 'T6.2 down'],
+            ['R7', r7, 25, 26, 'R7.1 down'],
+            ['R8', r8, 27, 21, 'R8.2 right corner up'],
+            ['R9', r9, 18, 19, 'R9.1 down'],
+            ['X2', tee4, 19, 21, 0, 14, 'X2.1 down'],
+            ['S1', ground, 0, 'down'],
+            ['out', 1],
+            { analysis: { dc: true } }
+        );
+
+        var drawing = nP.schematic(network);
+
+        var resistorTable = network.out('resistorOhms', 'v12', 'i1mA');
+        nP.lineTable({
+            inputTable: [resistorTable],
+            title: 'Resistor values, DC voltages and currents', metricPrefix: 'none'
+        });
+
+        var reflection = network.out('s11mag', { units: { frequency: 'GHz' } });
+        nP.lineTable({ inputTable: [reflection], title: 'One-port |S11| at 1 GHz', metricPrefix: 'none' });
+    </script>
+</body>
+
+</html>

@@ -1,14 +1,13 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # DC operating-point output
 
-Both `network.solveDC()` and an automatically solved `network.operatingPoint`
-provide `.out(...selectors, options)`. The method reads the existing solved state;
-it does not solve again, change RF bias or modify templates. DC uses table rows
+Use `network.out(...selectors, options)` after requesting `analysis.dc` or
+when construction solves the operating point automatically. It reads the existing solved state.
+Reading a table leaves RF bias and the component templates as they were. DC uses table rows
 for components/nodes, rather than an artificial frequency/time coordinate.
 
 ```js
-var dc = network.operatingPoint;
-var bias = dc.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
+var bias = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
 nP.lineTable({inputTable: [bias], metricPrefix: 'none'});
 ```
 
@@ -25,6 +24,7 @@ and `undetermined` observations stay unchanged. See [output units](outputUnits.m
 | `v1`, `v2`, ... `v9`, or `v(12)` | Absolute voltage at that numbered component terminal. |
 | `v12`, `v21`, or `v(12,3)` | First terminal voltage minus second terminal voltage. Parentheses disambiguate multi-digit terminal numbers. |
 | `i1`, `i2`, ... | Current entering that numbered terminal. |
+| `resistorOhms` | Nominal resistance of an `nP.R()` placement, in Ω. |
 | `vbe`, `vce`, `vcb`, `ib`, `ic`, `ie`, etc. | The selected device's existing solved qPoint fields. |
 | `voltage` | Node voltage, or a node-pair difference, selected through options. |
 | `bulkResistance` | Solved charge-storage PIN bulk resistance, in Ω. |
@@ -46,6 +46,12 @@ Incompatible dimensions and duplicate resulting column names reject.
 
 ## Component identity and placement
 
+`network.out('resistorOhms', 'v12', 'i1mA')` gives one row per
+`nP.R()` placement, labeled by its path. Add `{component: r1, label: 'R1'}`
+to select a single resistor and name its row. The nominal resistance comes
+from the constructor value, including for zero-ohm resistors. Use
+`{units: {resistance: 'kohm'}}` for kilo-ohms.
+
 `component: q1` selects the captured immutable model belonging to the original
 component variable, independent of component-row order. A different object
 constructed with identical parameter values is not that placement. Existing
@@ -65,10 +71,9 @@ names a selected row; for a group it prefixes each placement identity.
 ## Node observations and undetermined values
 
 ```js
-var dc = network.solveDC();
-var nodeVoltage = dc.out('voltage', {node: 'rail'});
-var drop = dc.out('voltagemV', {nodes: ['detector', 'reference'], label: 'DC difference'});
-var nested = dc.out('voltage', {node: 3, path: 'p1'});
+var nodeVoltage = network.out('voltage', {node: 'rail'});
+var drop = network.out('voltagemV', {nodes: ['detector', 'reference'], label: 'DC difference'});
+var nested = network.out('voltage', {node: 3, path: 'p1'});
 ```
 
 `node` selects one user node. `nodes: [positive, negative]` selects a differential

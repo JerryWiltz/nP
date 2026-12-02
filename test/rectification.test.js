@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -15,18 +15,18 @@ function close(a, b, relative = 1e-8, absolute = 1e-15) {
 
 test('passive detector solves RF-off bias and has square-law output without mutating its template', () => {
     setup();
-    const network = singleDetector(), before = structuredClone({spars: network.spars, dc: network.solveDC()});
-    const low = network.rectify(options()), high = network.rectify(options(-60));
+    const network = singleDetector(), before = structuredClone({spars: network.spars, dc: nP.cascade(network, {analysis: {dc: true}}).analysis.dc});
+    const low = nP.cascade(network, {analysis: {detection: options()}}).analysis.detection, high = nP.cascade(network, {analysis: {detection: options(-60)}}).analysis.detection;
     assert.equal(low.baselineVoltage, 0);
     assert.ok(low.deltaVoltage > 0);
     close(high.deltaVoltage / low.deltaVoltage, 10);
     close(high.sensitivityVoltsPerWatt, low.sensitivityVoltsPerWatt);
     assert.ok(Math.abs(low.operatingPoint.components.find(row => row.qPoint).qPoint.vd) < 1e-12);
-    assert.deepEqual(structuredClone({spars: network.spars, dc: network.solveDC()}), before);
+    assert.deepEqual(structuredClone({spars: network.spars, dc: nP.cascade(network, {analysis: {dc: true}}).analysis.dc}), before);
     assert.ok(Object.isFrozen(low.sources[0]));
-    const off = network.rectify(options(-Infinity));
+    const off = nP.cascade(network, {analysis: {detection: options(-Infinity)}}).analysis.detection;
     assert.equal(off.deltaVoltage, 0); assert.equal(off.sensitivityVoltsPerWatt, null);
-    const reversed = network.rectify({...options(), outputNodes: ['ground', 'load']});
+    const reversed = nP.cascade(network, {analysis: {detection: {...options(), outputNodes: ['ground', 'load']}}}).analysis.detection;
     close(reversed.deltaVoltage, -low.deltaVoltage);
 });
 
@@ -37,7 +37,7 @@ test('ideal diode detector agrees with independently derived RMS square-law load
     const diode = nP.D({model: record, temperature, qPoint: {vd: 0}});
     const t = nP.Tee(), choke = nP.L(1e-6), ground = nP.Short(), r = nP.R(load);
     const network = nP.nodal([t, 1, 2, 3], [choke, 1, 4], [ground, 4], [diode, 3, 5], [r, 5, 6], [ground, 6], ['out', 2]);
-    const result = network.rectify({frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: [5, 6]});
+    const result = nP.cascade(network, {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: [5, 6]}}}).analysis.detection;
     // Independent resistor/choke admittance solution; no nP RF/current helpers.
     const vt = 1.380649e-23 * temperature / 1.602176634e-19;
     const g = is / (n * vt), second = is / (n * vt) ** 2;
@@ -52,7 +52,7 @@ test('common bias and reference diode respond together; row order and supplied r
     setup();
     const opt = {...options(), outputNodes: ['detector', 'reference']};
     for (const temperature of [273.15, 300.15, 338.15]) {
-        const network = differentialDetector('SMS7630', temperature), result = network.rectify(opt);
+        const network = differentialDetector('SMS7630', temperature), result = nP.cascade(network, {analysis: {detection: opt}}).analysis.detection;
         close(result.baselineVoltage, 0, 0, 1e-10);
         assert.ok(result.deltaVoltage > 0);
         assert.equal(result.sources.length, 2);
@@ -60,7 +60,7 @@ test('common bias and reference diode respond together; row order and supplied r
         const reference = result.dcResponse.nodes.find(row => row.node === 'reference' && row.path === '');
         assert.ok(Math.abs(reference.deltaVoltage) > 1e-12);
         const record = nP.D({model: 'SMS7630'}).model;
-        const supplied = differentialDetector(record, temperature, true).rectify(opt);
+        const supplied = nP.cascade(differentialDetector(record, temperature, true), {analysis: {detection: opt}}).analysis.detection;
         close(supplied.deltaVoltage, result.deltaVoltage);
     }
 });
@@ -69,7 +69,7 @@ test('nested cascade retains DC/RF paths and differential output namespaces', ()
     setup();
     const d = nP.D({model: 'SMS7630'}), r = nP.R(1e4), branch = nP.cascade(d, r), t = nP.Tee(), g = nP.Short(), l = nP.L(1e-6);
     const network = nP.nodal([t, 1, 2, 3], [l, 1, 4], [g, 4], [branch, 3, 5], [g, 5], ['out', 2]);
-    const result = network.rectify({...options(), outputNodes: [2, 3], outputPath: 'p4'});
+    const result = nP.cascade(network, {analysis: {detection: {...options(), outputNodes: [2, 3], outputPath: 'p4'}}}).analysis.detection;
     assert.ok(result.deltaVoltage > 0);
     assert.equal(result.sources[0].path, 'p4/p1');
 });
@@ -81,8 +81,8 @@ test('weak detector output agrees with independent full-diode ngspice transient 
         const single = reference.kind === 'single';
         const network = single ? singleDetector('SMS7630', reference.temperature, reference.loadOhms) :
             differentialDetector('SMS7630', reference.temperature);
-        const result = network.rectify({frequencyHz: reference.frequencyHz, inputPowerDbm: reference.inputPowerDbm,
-            outputNodes: single ? ['load', 'ground'] : ['detector', 'reference']});
+        const result = nP.cascade(network, {analysis: {detection: {frequencyHz: reference.frequencyHz, inputPowerDbm: reference.inputPowerDbm,
+            outputNodes: single ? ['load', 'ground'] : ['detector', 'reference']}}}).analysis.detection;
         const expected = single ? reference.detectormean : reference.differentialmean;
         close(result.deltaVoltage, expected, rectificationRelativeTolerance);
         const early = single ? reference.detectorearly : reference.differentialearly;
@@ -93,11 +93,11 @@ test('weak detector output agrees with independent full-diode ngspice transient 
 test('a linear resistor generates no detected DC and invalid reference impedance rejects', () => {
     setup();
     const r = nP.R(50);
-    const result = r.rectify({...options(), outputNodes: [1, 2]});
+    const result = nP.cascade(r, {analysis: {detection: {...options(), outputNodes: [1, 2]}}}).analysis.detection;
     assert.equal(result.deltaVoltage, 0);
     assert.equal(result.sources.length, 0);
     r.setglobal({...r.global, Ro: 0});
-    assert.throws(() => r.rectify({...options(), outputNodes: [1, 2]}), /positive finite reference impedance/);
+    assert.throws(() => nP.cascade(r, {analysis: {detection: {...options(), outputNodes: [1, 2]}}}).analysis.detection, /positive finite reference impedance/);
 });
 
 test('rectification rejects unsupported analyses, undefined measurements and excessive drive', () => {
@@ -105,18 +105,18 @@ test('rectification rejects unsupported analyses, undefined measurements and exc
     const network = singleDetector();
     for (const override of [{frequencyHz: 2e9}, {inputPort: 2}, {inputPowerDbm: NaN},
         {inputPowerDbm: 4000}, {inputPowerDbm: -4000}, {outputNodes: ['load']}, {outputNodes: ['absent', 'ground']}, {typo: 1}]) {
-        assert.throws(() => network.rectify({...options(), ...override}));
+        assert.throws(() => nP.cascade(network, {analysis: {detection: {...options(), ...override}}}).analysis.detection);
     }
-    assert.throws(() => network.rectify(options(-20)), /weak-signal/);
+    assert.throws(() => nP.cascade(network, {analysis: {detection: options(-20)}}).analysis.detection, /weak-signal/);
     const npn = nP.NPN();
-    assert.throws(() => npn.rectify({...options(), outputNodes: [1, 2]}), /no rectification adapter/);
+    assert.throws(() => nP.cascade(npn, {analysis: {detection: {...options(), outputNodes: [1, 2]}}}).analysis.detection, /no detection adapter/);
     const missing = nP.Amp();
-    assert.throws(() => missing.rectify({...options(), outputNodes: [1, 2]}), /physical DC model/);
+    assert.throws(() => nP.cascade(missing, {analysis: {detection: {...options(), outputNodes: [1, 2]}}}).analysis.detection, /physical DC model/);
     const floating = nP.C();
-    assert.throws(() => floating.rectify({...options(), outputNodes: [1, 2]}), /undetermined/);
+    assert.throws(() => nP.cascade(floating, {analysis: {detection: {...options(), outputNodes: [1, 2]}}}).analysis.detection, /undetermined/);
     const tx = nP.mod({mode: 'VNA-frequency', fList: [1e9]});
     const driven = nP.nodal([network, 'rf'], ['out', 'rf'], {signal: tx});
-    assert.throws(() => driven.rectify({...options(), outputPath: 'p1'}), /without attached/);
+    assert.throws(() => nP.cascade(driven, {analysis: {detection: {...options(), outputPath: 'p1'}}}).analysis.detection, /without attached/);
 });
 
 test('power sweeps preserve scalar results, bias, polarity and caller-owned settings', () => {
@@ -125,32 +125,32 @@ test('power sweeps preserve scalar results, bias, polarity and caller-owned sett
         [differentialDetector(), ['detector', 'reference']]]) {
         const inputPowerDbm = [-60, -90, -70];
         const opt = {...options(), outputNodes, inputPowerDbm};
-        const before = structuredClone(network.solveDC());
-        const sweep = network.rectify(opt);
+        const before = structuredClone(nP.cascade(network, {analysis: {dc: true}}).analysis.dc);
+        const sweep = nP.cascade(network, {analysis: {detection: opt}}).analysis.detection;
         assert.equal(sweep.kind, 'weak-signal-rectification-sweep');
         assert.deepEqual(sweep.inputPowerDbm, inputPowerDbm);
         inputPowerDbm[0] = -80;
         assert.equal(sweep.inputPowerDbm[0], -60);
         for (const result of sweep.results) {
-            const scalar = network.rectify({...opt, inputPowerDbm: result.inputPowerDbm});
+            const scalar = nP.cascade(network, {analysis: {detection: {...opt, inputPowerDbm: result.inputPowerDbm}}}).analysis.detection;
             assert.deepEqual(result, scalar);
             assert.strictEqual(result.operatingPoint, sweep.results[0].operatingPoint);
             assert.ok(Object.isFrozen(result.sources[0]));
         }
-        assert.deepEqual(network.solveDC(), before);
+        assert.deepEqual(nP.cascade(network, {analysis: {dc: true}}).analysis.dc, before);
         assert.ok(Object.isFrozen(sweep.results));
         assert.doesNotThrow(() => structuredClone(sweep));
-        const reverse = network.rectify({...opt, outputNodes: [...outputNodes].reverse()});
-        close(reverse.results[0].deltaVoltage, -network.rectify({...opt, inputPowerDbm: inputPowerDbm[0]}).deltaVoltage);
+        const reverse = nP.cascade(network, {analysis: {detection: {...opt, outputNodes: [...outputNodes].reverse()}}}).analysis.detection;
+        close(reverse.results[0].deltaVoltage, -nP.cascade(network, {analysis: {detection: {...opt, inputPowerDbm: inputPowerDbm[0]}}}).analysis.detection.deltaVoltage);
     }
 });
 
 test('power ranges include both endpoints; output tables convert units without changing results', () => {
     setup();
     const network = singleDetector();
-    const sweep = network.rectify(options({start: -90, stop: -60, points: 7}));
+    const sweep = nP.cascade(network, {analysis: {detection: options({start: -90, stop: -60, points: 7})}}).analysis.detection;
     assert.deepEqual(sweep.inputPowerDbm, [-90, -85, -80, -75, -70, -65, -60]);
-    const descending = network.rectify(options({start: -60, stop: -90, points: 7}));
+    const descending = nP.cascade(network, {analysis: {detection: options({start: -60, stop: -90, points: 7})}}).analysis.detection;
     assert.deepEqual(descending.inputPowerDbm, [...sweep.inputPowerDbm].reverse());
     const table = sweep.out('deltaVoltageuV', {label: 'Single diode'});
     assert.deepEqual(table[0], ['Input (dBm)', 'Single diode (µV)']);
@@ -176,7 +176,7 @@ test('power ranges include both endpoints; output tables convert units without c
     const multi = sweep.out('voltage', 'deltaVoltagemV', 'sensitivityVoltsPerWatt', {label: 'Detector'});
     assert.equal(multi[0][1], 'Detector: DC output (V)');
     assert.equal(multi[1][3], scalar.sensitivityVoltsPerWatt);
-    assert.equal(network.rectify(options([-70])).results.length, 1);
+    assert.equal(nP.cascade(network, {analysis: {detection: options([-70])}}).analysis.detection.results.length, 1);
 });
 
 test('invalid sweep settings, excessive points of drive and invalid table selectors reject', () => {
@@ -186,10 +186,10 @@ test('invalid sweep settings, excessive points of drive and invalid table select
         {start: -90, stop: -60, points: 1}, {start: -90, stop: -60, points: 2.5},
         {start: -90, stop: -60, points: 3, step: 5}, {start: -70, stop: -70, points: 2},
         {start: -Infinity, stop: -60, points: 2}, 'sweep']) {
-        assert.throws(() => network.rectify(options(power)));
+        assert.throws(() => nP.cascade(network, {analysis: {detection: options(power)}}).analysis.detection);
     }
-    assert.throws(() => network.rectify(options([-90, -20])), /weak-signal/);
-    const sweep = network.rectify(options([-70, -Infinity]));
+    assert.throws(() => nP.cascade(network, {analysis: {detection: options([-90, -20])}}).analysis.detection, /weak-signal/);
+    const sweep = nP.cascade(network, {analysis: {detection: options([-70, -Infinity])}}).analysis.detection;
     assert.equal(sweep.results[1].deltaVoltage, 0);
     assert.throws(() => sweep.out('deltaVoltage'), /finite powers/);
     const result = sweep.results[0];

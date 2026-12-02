@@ -1,4 +1,4 @@
-// Modified: 2026-11-15
+// Modified: 2026-12-02
 // Add an example with a unique id, title, category, and code. Array order sets
 // sidebar order within a category; stable ids preserve links and browser drafts.
 // Sidebar categories and their section order are listed in config.js.
@@ -125,11 +125,10 @@ nP.schematic(lowPass);` },
 
 var mySchematic = {
   paths: [
-    '4 left up Vin=V(1 Vrms)[1,2] 1 4',
-    '1 right R1=R(50 ohm) 2',
+    '1 up corner right R1=R(50 ohm) 2',
     '2 right R5=R(75 ohm) 3',
-    '3 down R6=R(50 ohm) 4',
-    'alignY Vin.1 R6.1'
+    '3 right corner down R6=R(50 ohm) 4',
+    '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4'
   ],
   annotations: [
     {

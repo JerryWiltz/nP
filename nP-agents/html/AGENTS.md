@@ -1,5 +1,5 @@
 # nP HTML code-writing agent
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-02 -->
 
 ## Read this complete file first
 
@@ -209,7 +209,61 @@ S-parameters and positive real forward gain. Do not invent measured data.
 
 ## Network construction and terminal rules
 
+### Request analyses when building the network
+
+Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
+take an optional trailing options object. A packed list of nodal rows is also
+accepted as `nP.nodal(rows, options)`; include the final `['out', ...]` row.
+For example, set `var options = {analysis: {dc: true, noise: true}};` and pass
+it when building a supported two-port. S-parameters are always computed and
+can be displayed with `network.out('s21dB')`.
+
+Use `network.out(...selectors, options)` for all network tables. Each call
+returns one table. Combine frequency-based RF, noise and intermodulation
+measurements in the same call. Read DC and detection in their own calls.
+
+- `dc: true` solves the operating point. For a resistor use
+  `network.out('v12', 'i1mA', {component: r1})`. The same call works with an
+  automatically solved operating point.
+- `noise: true` requests whole-network noise figure and output noise density.
+  Read them with `network.out('NF', 'noiseFloor')`.
+- `intermodulation: true` requests network IM2/IM3, second harmonics and output
+  intercepts. Set `global.twoTone` before creating parts. Use
+  `network.out('NF', 's21mag', 'ip3')` for a combined RF table, where `NF` is
+  noise figure in dB and `ip3` is lower-product output IP3 in dBm. Use
+  `network.out('intermodulation')` for the requested set of product columns.
+  To select that set, use `intermodulation: {products: ['IM3lower', 'OIP3lower']}`.
+- `detection: {frequencyHz: 1e9, inputPowerDbm: {start: -90, stop: -60, points: 7},
+  inputPort: 1, outputNodes: [positive, negative]}` requests weak-signal diode
+  detection. Input power may also be a scalar or an array. Use
+  `network.out('deltaVoltageuV')` for the RF-induced voltage or
+  `network.out('detectedVoltage')` for the total DC output in volts.
+  Choose node labels in the network's DC topology and use `outputPath` for
+  nested nodes. In a two-stage cascade, root nodes 1, 2 and 3 are the
+  input, stage junction and output.
+
+Noise and intermodulation default to input port 1 and output port 2. Use
+`{inputPort, outputPort}` on the corresponding request to select other ports.
+Noise also accepts `source`, `terminations` and `referenceTemperature`.
+The trailing options may also carry the existing `signal` and `inputPort`
+settings. Detection uses its own CW excitation and requires a network without an
+attached modulation signal.
+
 Use `nP.nodal(...)` for explicit wiring, branches and multiport networks.
+Use `['R1', r1, 1, 2]` to set the schematic designator for that occurrence
+in current bundles. Preserve numbered terminal order. Read values from the
+original component object. Named rows also work inside shape groups. Use unique
+names made of letters, digits, underscores and hyphens, starting with a letter
+or underscore. Keep `out` for the external-port row. Unnamed rows receive
+designators in netlist order, skipping explicit names.
+
+For explicit layout from a nodal network, put a drawing direction after its
+nodes, for example `['R1', r1, 1, 2, 'right']` or
+`['T1', tee, 4, 2, 3, 'T1.2 right corner down']`. Directions are right, left, up and
+down. Write `corner` between perpendicular directions. A terminal reference resolves an ambiguous approach; mirror may follow
+the direction words. After ['out', ...] and before analysis options, put
+alignment rows such as `['R1', 'T1.2', 'alignY']`. A bare designator aligns
+the symbol center, and .2 selects terminal 2. Draw the named network directly.
 Use `nP.cascade(first, second, ...)` for two-port stages in signal-flow order.
 `first.cas(second)` connects two two-ports and returns a new nPort. Name that
 result before another `.cas()` call. A completed network may be used as a
@@ -347,8 +401,8 @@ resistance changes bias. A series capacitor in the only return removes it.
 Measurement ports and Ro create no DC sources/loads. Explicit Load() represents
 its captured reference resistance to ground.
 
-- `network.solveDC()` explicitly solves supported linear, NPN/PNP and diode networks,
-  returning data while preserving existing RF. Write it when DC output is requested.
+- Request `{analysis: {dc: true}}` when building a network and read
+  `network.out('i1mA', {component: r1})` for a supported DC model.
 - A supported complete network with explicit V() and nonlinear devices instead
   automatically solves DC before composing RF, refining a simple initial estimate
   with damped Newton iteration. Each device's solved state rebuilds its RF
@@ -558,7 +612,7 @@ The geometry matches Zener artwork; the symbol identity and file are independent
 reference is plot-derived at 16.7 mA reverse current, 300 K, 2–40 GHz, not a
 calibrated noise source. Set a matching frequency grid before all components.
 There is no DC I-V, off-state fit, bias/temperature interpolation or deterministic
-nonlinear current/charge fit. solveDC and IM requests reject missing models;
+nonlinear current/charge fit. DC and IM requests reject missing models;
 external bias cannot rebuild this fixed-Q device. qPoint has negative id and
 vd:null because voltage is unknown. Do not substitute an ordinary D Zener.
 
@@ -607,8 +661,8 @@ XTI=3,TNOM=300.15,NBV=1,KF=0,AF=1 are generic defaults, not fitted data.
 No explicit package L/C, fitted breakdown temperature coefficient, self-heating
 or avalanche excess-noise model is supplied. Classical shot/thermal noise and
 direct weak IM are available; no large-signal clipping, quadratic remixing or
-rectified bias-shift calculation within the IM path. The separate rectify()
-method below supplies a weak DC correction in capable runtimes. A model symbol
+rectified bias-shift calculation within the IM path. The detection
+analysis below supplies a weak DC correction in capable runtimes. A model symbol
 never changes the equations.
 
 A supplied Zener works without registration, rebuilding or fetching URLs:
@@ -695,8 +749,9 @@ requested model.
 ### Weak-signal RF-to-DC detection
 
 Current standalone bundles provide
-`network.rectify({frequencyHz,inputPowerDbm,inputPort:1,outputNodes:[positive,negative],outputPath:''})`.
-Verify the supplied runtime exposes rectify; older bundles and the pinned
+`{analysis: {detection: {frequencyHz, inputPowerDbm, inputPort: 1,
+outputNodes: [positive, negative], outputPath: ''}}}`. Read tables with `network.out('deltaVoltageuV')`.
+Verify the supplied runtime supports the analysis option; older bundles and the pinned
 Obsidian worker may not. Do not emulate this API with a diode I-V lookup or
 AM demodulation when it is absent.
 
@@ -705,7 +760,7 @@ is available source dBm; `-Infinity` means RF off. inputPort is one-based and
 defaults to 1. The source and all unused external RF ports are matched to captured
 Ro. They add no DC source/load. Explicitly include DC returns, loads, bias and
 RF bypass/isolation components. outputNodes are positive/negative wire labels
-in outputPath (root default ''); nested namespaces use solveDC placement IDs.
+in outputPath (root default ''); nested namespaces use DC placement IDs.
 Numbers and strings are different node labels. Internal nodes can be measured
 without adding an external RF output port or its matched RF load.
 
@@ -716,18 +771,17 @@ work. Lists preserve order. A sweep returns immutable inputPowerDbm and results
 arrays, one full scalar result per power, with a shared RF-off bias solution.
 A failing weak-signal point rejects the entire call.
 
-Scalar and sweep results provide .out(...selectors, {label}). Always specify
+Use network.out(...selectors, {label}) for scalar and sweep results. Always specify
 at least one measurement, for example .out('deltaVoltageuV'). Empty and label-only
-calls reject in current capable bundles. Select baselineVoltage, deltaVoltage or voltage in V; append mV
+calls reject in current capable bundles. Select baselineVoltage, deltaVoltage or detectedVoltage in V; append mV
 or uV for millivolts or microvolts (for example deltaVoltageuV). Also supported:
 sensitivityVoltsPerWatt (V/W). Optional nonempty label names a single trace or
 prefixes multiple trace names. The fresh table starts with Input (dBm) and
 measurement headers with units. Use metricPrefix:'none' in chart/table calls.
 Do not write loops, push table rows or multiply voltages to produce a detector
-power plot. Use named analysis results and their .out() tables. Tables require
+power plot. Assign the network.out() table to a named variable. Tables require
 finite powers/results; inspect RF-off scalar fields directly. Methods are not
-included in JSON/structured clones. Older rectify-capable bundles may lack
-sweeps/.out; verify the supplied runtime before using this newer API.
+included in JSON/structured clones. Verify that the supplied runtime supports the requested analysis.
 
 The method independently solves RF-off DC, including passive zero-bias circuits,
 and rebuilds each D() placement at that bias. It calculates loaded junction RMS
@@ -743,7 +797,7 @@ operatingPoint (RF-off nodes/placements), sources (per-placement junctionRmsVolt
 currentAmps equivalent generated current, junctionBiasShiftVolts and junctionRatio),
 and dcResponse. Its node deltaVoltage and component terminalVoltages/currents are
 increments, not totals. RF-off output polarity and finite DC return matter.
-Existing template Q, spars, ivTable and ordinary solveDC semantics stay unchanged.
+Existing template Q, spars, ivTable and RF-off DC analysis stay unchanged.
 
 Named/supplied D() records share the same rectification path. Other nonlinear
 families, missing physical DC models and attached mod()/signal data reject.
@@ -782,7 +836,7 @@ var response = network.out('s21dB', {units: {frequency: 'GHz'}});
 nP.lineChart({inputTable: [response], metricPrefix: 'none'});
 ```
 
-Other examples: dc.out('ic',{component:q1,units:{current:'mA'}}),
+Other examples: network.out('ic',{component:q1,units:{current:'mA'}}),
 curves.out('ic',{units:{current:'mA'}}),
 source.out('waveform',{units:{time:'us',voltage:'mV'}}), and
 spectrum.out('dBV',{units:{frequency:'MHz',voltage:'mV'}}).
@@ -870,19 +924,17 @@ this reader; do not write a conversion/helper wrapper or silently upgrade a pin.
 
 ### DC measurement tables in current standalone bundles
 
-Both network.solveDC() and the automatic network.operatingPoint result expose
-.out(...selectors, options). Verify this reader in older/pinned runtimes before
-using it; the pinned Obsidian bundle may still expose raw data only. Do not
-manufacture an HTML/npjs compatibility helper when the reader is absent.
+Use network.out(...selectors, options) for requested DC analysis or an
+automatic operating point. Verify support in older bundles. The pinned Obsidian
+worker lacks this network DC table API.
 
-Use a named DC result, then a named table, then the built-in table renderer:
+Use a named output table before passing it to the table renderer:
 
 ```js
-var dc = network.operatingPoint;
-var biasTable = dc.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
+var biasTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
 ```
 
-Use network.solveDC() for an explicit solve; reading .out does not solve again
+Request DC with analysis.dc set to true. Reading .out does not solve again
 or change device bias. component:q1 selects the original component's captured
 model, independent of row ordering. If that template is placed more than once,
 select component:'p6' or a nested placement path such as 'p1/p3'; ambiguity is
@@ -902,10 +954,14 @@ Generic terminal selectors: v1 through v9 are absolute terminal voltage;
 v12/v21 mean first minus second terminal; v(12) or v(12,3) disambiguate
 multi-digit ports. i1/i2/... are entering terminal currents. All port numbering
 uses the constructor's public order. For a resistor use
-var resistorTable = dc.out('v12','i1mA',{component:r1,label:'R1'});
+var resistorTable = network.out('resistorOhms', 'v12', 'i1mA');
+resistorOhms includes the nominal resistance of each nP.R() placement, in ohms.
+Use {component: r1, label: 'R1'} for a single resistor. A reused component
+can be selected by placement path. Other component types are outside this
+selector's scope.
 
-Node observations: dc.out('voltage',{node:'rail'}) for one absolute voltage;
-dc.out('voltagemV',{nodes:['detector','reference']}) for a difference. path:''
+Node observations: network.out('voltage',{node:'rail'}) for one absolute voltage;
+network.out('voltagemV',{nodes:['detector','reference']}) for a difference. path:''
 is the root node namespace; another string selects a nested namespace. Numeric
 and string node IDs stay distinct. The label 'g' does not select an implicit
 ground. Differential measurements use the retained observation equations, so
@@ -1034,17 +1090,51 @@ parasitics; obtain data when needed.
 
 ## Schematic-description object and grammar
 
-A plain drawing object contains `paths` (strings) and optional `annotations`
+A plain drawing object contains `paths` and optional `annotations`
 (records). Name it before `var drawing = nP.schematic(description)`.
 For an analyzed network use `var drawing = nP.schematic(network)`.
+In bundles supporting comma-form paths, use
+`'T1, Tee 10 1 2, T1.2 right mirror'`. List nodes in terminal order. Append
+`['out', 1, 2]` in `paths` to number ports by position and infer their label
+sides at open wires. Use port annotations instead for explicit sides, port
+numbers or reference nodes. Older bundles may require route-first strings.
+When requested, use `{showBox: true}` in a supporting bundle to outline
+component, straight wire and corner boxes in thin blue on a nodal or paths drawing.
+
+In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
+port1: 'south'}]})` points port 1 of a single placement of the original
+`Tee()` or `Tee4()` in the nodal rows. Directions are north, east, south and
+west. Use a direction only where the drawing needs it. A fixed shape must
+accommodate it. Use `shapes: ['generic']` for automatic layout if needed.
+
+For a straight two-terminal part such as a resistor or V() source, use
+`axes: [{component: r1, axis: 'horizontal'}, {component: v1, axis: 'vertical'}]`
+in the same schematic options. Each original component must occur once in the
+nodal rows. The renderer chooses which way the part faces along that axis and
+preserves its numbered terminals and source polarity.
 
 A two-terminal path is `'start direction instance=symbol(caption) end'`, e.g.
 `'10 right L1=L(5 nH) 20'`. Captions are display text, not constructor calls
 or calculated values. Declare each instance once using a bundled canonical
-symbol. Directions right/left/up/down may be consecutive for wire turns.
+symbol. Use right, left, up and down for straight wire runs.
 Rotation follows the approached terminal; trailing `mirror` reflects across
 the approach axis while retaining terminal numbers. Do not invent rotate90
 or coordinate-based fields.
+
+Write `corner` between perpendicular directions. `up corner right` draws
+one corner. A single direction draws a straight wire. A route that cannot
+meet the terminals, alignment or clearance reports a path error.
+Distinct nodes that share a straight run or touch end to end on the same
+line produce a path error. Revise the declared route to clear the conflict.
+Drawing objects and hinted networks place symbols and wires first. Captions, arrows, and other
+annotations are then placed around that geometry. Circled node numbers have
+priority over component captions. They share a baseline where each number
+can stay near its own wire dot. Crowded component captions can move into
+nearby open space. An unaligned one-terminal
+part reached through one corner uses the shortest clear pair of straight legs.
+A series branch leaving a junction through one corner also stays near the
+junction. The engine tries a 40-unit first leg, then longer legs if needed
+for clearance. Explicit alignments still apply.
 
 Explicit terminal mapping follows the symbol/caption: in
 `'1 right T1=Tee[1,2,3] 10 1 2'`, terminals 1/2/3 map to nodes 10/1/2.
@@ -1052,9 +1142,10 @@ The leading node identifies the approached terminal (here 2). Supply every
 terminal once; preserve polarity. One-port endings omit the final node:
 `'11 down S1=Short'`. Shared node numbers connect drawing terminals; drawing
 syntax is distinct from paired-label RF nodal rows. Open paths are valid;
-do not add an unsolicited return, supply or load. `alignX T1.1 T2.1` and
-`alignY Vin.1 R6.1` are optional path strings aligning terminal coordinates,
-not electrical joins.
+do not add an unsolicited return, supply or load. In supporting bundles, put
+the alignment verb last in a row such as `['T1.1', 'T2.1', 'alignX']`.
+Bare designators align symbol centers. Older bundles use verb-first terminal
+strings such as `'alignY Vin.1 R6.1'`.
 
 This description depicts the same connectivity as the RC syntax fragment
 above. Include it only if that drawing is requested:
@@ -1130,7 +1221,7 @@ With an explicit V supply, nodal/cascade solve the external bias network first
 and rebuild RF, active noise and weak nonlinear data for each JFET placement.
 Read the immutable network.operatingPoint and component qPoint; do not invent
 a second netlist or reuse a template's original qPoint as the solved result.
-An unpowered explicit solveDC() finds the unpowered state. Without a supply,
+An unpowered explicit DC analysis request finds the unpowered state. Without a supply,
 RF retains the selected fixed Q point. External C opens and L shorts only
 for DC; bypass capacitance retains its RF impedance. V is RF-open, so include
 an actual supply bypass when a return is needed.
@@ -1254,7 +1345,7 @@ ggs/ggd, cgs/cgd and rd/rs. Do not treat it as a full external Y matrix.
 
 Networks containing V() solve DC first and rebuild each device placement's
 RF/noise/weak nonlinear data; inspect network.operatingPoint. With no supply,
-RF retains the selected Q point and solveDC() is an explicit snapshot. Current
+RF retains the selected Q point and analysis.dc is a snapshot. Current
 curves, contacts, RF and nonlinear sources share one model. Classical
 channel/contact thermal noise is approximate; KF=0. Gate shot/induced noise,
 measured NF, package L/C, trapping, dispersion, avalanche, self-heating,
@@ -1297,9 +1388,18 @@ A drawing returns `.svg` (DOM), `.svgText` (self-contained SVG), `.graph`,
 Invalid input may return an error and null SVG without throwing. Do not alter
 the circuit to force a picture or present a partial drawing as success.
 
-Network shape guidance is optional: series, ladder, bridgedT,
+Network shape guidance is optional: series, ladder, mesh, bridgedT,
 edgeCoupledFilter, branchline, powerDivider, powerCombiner, commonEmitter, commonSource;
 generic fallback. Shapes affect geometry, not connectivity/matching.
+In renderers with current ladder detection, a tee-led branch may connect directly
+to a one-port termination such as `Short()`; no two-port shunt component is
+required. Current ladder boards also recognize a one-port main path that ends at
+a one-port termination and has at least one terminated tee branch. The complete
+network must still match.
+Current standalone renderers detect nodal networks with at least two independent
+loops as `mesh`, or accept `nP.schematic(network, {shapes: ['mesh']})`. Internal
+mesh placement ignores external port count and location; external leads route
+after internal connections.
 Current bundles detect commonEmitter automatically or accept
 `var drawing = nP.schematic(network, {shapes: ['commonEmitter']});`.
 It covers one NPN/PNP, Tee4 base junction, two divider resistors, collector
@@ -1393,7 +1493,7 @@ includes gm/gds, ggs/ggd, cgs/cgd and rg/rd/rs; it is not the full terminal Y.
 V()-driven nodal/cascade networks solve external bias before RF/noise/weak
 nonlinear rebuilding; inspect network.operatingPoint. Reused templates keep
 independent placement biases. Without a supply, RF uses the selected Q point
-and solveDC() is a separate snapshot. Use the existing commonSource layout.
+and analysis.dc is a snapshot. Use the existing commonSource layout.
 
 A minimal fixed-Q HEMT result, when supported by the supplied bundle:
 
@@ -1449,8 +1549,11 @@ one-port boards: their interface is from:[1],to:[], so explicit sections use
 from:inputNode,to:[]. Boundaries accept string/finite-number labels; numeric
 and string IDs remain distinct. Two-port boards still require their output.
 
-Numeric R/L/C captions use engineering units such as 10 kΩ, 1 µH and 100 pF
-at the selected significantDigits. Named/wide node IDs use measured rounded
+Current standalone schematics center the designator above its value, for
+example R1 above 5.67K. Inductors and capacitors retain units such as 1 µH
+and 100 pF. In current standalone builds, drawing objects and hinted networks
+place annotations in the same spatial order and use significantDigits for
+numeric R/L/C captions. Named/wide node IDs use measured rounded
 enclosures; ordinary short numeric IDs keep circles. These presentation rules
 preserve the analysis and node identities. Verify availability in the supplied
 bundle.

@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import {dcResultSnapshot, validateDcNode} from './dcModel';
 import {dcLinearValue} from './dcLinearSystem';
 import {outputTable, unitColumn} from '../../np-global/src/outputUnits';
@@ -19,6 +19,7 @@ const units = {
 
 function baseMeasurement(name) {
     if (name === 'voltage') return {kind: 'node', dimension: 'voltage', title: name};
+    if (name === 'resistorOhms') return {kind: 'resistor', dimension: 'resistance', title: 'R'};
     if (Object.hasOwn(pointFields, name)) return {kind: 'point', field: name, dimension: pointFields[name], title: name};
     let match = /^i([1-9]\d*)$/.exec(name);
     if (match) return {kind: 'current', ports: [Number(match[1])], dimension: 'current', title: name};
@@ -29,16 +30,26 @@ function baseMeasurement(name) {
     return null;
 }
 
-function measurement(selector) {
-    if (typeof selector !== 'string') throw new TypeError('dc.out() selectors must be strings.');
+function dcSelection(selector) {
+    if (typeof selector !== 'string') return {};
     let selected = baseMeasurement(selector), unit;
     if (!selected) for (const suffix of ['kohm', 'ohm', 'mV', 'uV', 'V', 'mA', 'uA', 'A', 'K']) {
         if (!selector.endsWith(suffix)) continue;
         selected = baseMeasurement(selector.slice(0, -suffix.length));
         if (selected) { unit = suffix; break; }
     }
+    return {selected, unit};
+}
+
+export function isDcSelector(selector) {
+    return Boolean(dcSelection(selector).selected);
+}
+
+function measurement(selector) {
+    if (typeof selector !== 'string') throw new TypeError('dc.out() selectors must be strings.');
+    const selection = dcSelection(selector), {selected} = selection;
     if (!selected) throw new RangeError('Unknown dc.out() selector: ' + selector + '.');
-    unit = unit || Object.keys(units[selected.dimension])[0];
+    const unit = selection.unit || Object.keys(units[selected.dimension])[0];
     if (!Object.hasOwn(units[selected.dimension], unit)) throw new RangeError('dc.out() selector ' + selector + ' has incompatible units.');
     return {...selected, unit, scale: units[selected.dimension][unit], heading: selected.title + ' (' +
         unit.replace('u', 'µ').replace('kohm', 'kΩ').replace('ohm', 'Ω') + ')'};
@@ -58,7 +69,11 @@ function optionsFor(selectors) {
 function selectedComponents(result, context, options, columns) {
     if (options.node !== undefined || options.nodes !== undefined || options.path !== undefined) throw new TypeError('dc.out() node options require the voltage selector.');
     if (options.component === undefined) {
-        const records = columns.some(column => column.kind === 'point') ? result.components.filter(record => record.qPoint) : result.components;
+        const resistorsOnly = columns.some(column => column.kind === 'resistor');
+        const pointsOnly = columns.some(column => column.kind === 'point');
+        const records = result.components.filter(record =>
+            (!resistorsOnly || record.constructorName === 'R') && (!pointsOnly || record.qPoint));
+        if (!records.length && resistorsOnly) throw new RangeError('dc.out() has no nP.R() placements for the requested measurements.');
         if (!records.length) throw new RangeError('dc.out() has no components with the requested operating-point data.');
         return records;
     }
@@ -89,6 +104,10 @@ function componentValue(record, context, column) {
         return record.qPoint[column.field];
     }
     const part = context.assembly.components.find(entry => entry.path === record.path);
+    if (column.kind === 'resistor') {
+        if (record.constructorName !== 'R') throw new RangeError('dc.out() resistorOhms requires an nP.R() component.');
+        return part.model.definition.parameters.resistance;
+    }
     if (column.ports.some(port => !Number.isSafeInteger(port) || port > part.nodes.length)) throw new RangeError('dc.out() selected terminal is outside ' + record.constructorName + ' at ' + (record.path || '(root)') + '.');
     if (column.kind === 'current') return record.terminalCurrents[column.ports[0] - 1];
     return voltageValue(context, column.ports.map(port => part.nodes[port - 1]));

@@ -9,14 +9,16 @@ import {nodalConnections} from './nodalConnections';
 import {dcConnection} from '../dcModel';
 import {rfConnection} from '../operatingPointHandoff';
 import {prepareDcBias, retainDcBias} from '../dcBias';
+import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
-// Modified: 2026-11-24
+// Modified: 2026-11-28
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
-export function nodal( ... componentConnections) { // componentConnections = [[nPort1, n1, n2 ...], ... ['out', n1, n2, ...] ]
+export function nodal( ... componentConnections) {
 	var normalized = nodalConnections(componentConnections);
+	var requests = analysisRequests(normalized.signalOptions);
 	var rows = normalized.connections, parts = rows.slice(0, -1).map(function (row) { return row[0]; });
 	validateNetworkComponents(parts, 'nodal()');
 	var description = dcConnection('nodal', rows.slice(0, -1).map(function (row) {
@@ -28,7 +30,8 @@ export function nodal( ... componentConnections) { // componentConnections = [[n
 	});
 	var network = nodalNetwork(normalized);
 	network._dcModel = description;
-	return retainDcBias(network, prepared);
+	retainDcBias(network, prepared);
+	return retainNetworkAnalysis(network, requests);
 }
 
 function rebuildNodal(normalized, components) {
@@ -182,16 +185,20 @@ function nodalNetwork(normalized) {
 	);
 	network._schematic = {
 		kind: 'nodal',
-		components: componentConnections.slice(0, m).map(function (entry) {
-			return {part: entry[0]._schematic, nodes: entry.slice(1)};
+		components: componentConnections.slice(0, m).map(function (entry, index) {
+			var {name, approach} = normalized.placements[index];
+			return {part: entry[0]._schematic, nodes: entry.slice(1),
+				...(name === undefined ? {} : {designator: name}), ...(approach ? {approach} : {})};
 		}),
 		externalNodes: componentConnections[m].slice(1),
+		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),
 		...(normalized.groups.length ? {groups: normalized.groups} : {})
 	};
 	network._dcModel = dcConnection('nodal', componentConnections.slice(0, m).map(function (entry) {
 		return {part: entry[0], nodes: entry.slice(1)};
 	}), componentConnections[m].slice(1), normalized.groups, network.global);
-	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }), groups: normalized.groups};
+	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
+		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe));
 	return applyInputSignal(network, signalOptions);

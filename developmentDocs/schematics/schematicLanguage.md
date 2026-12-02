@@ -1,11 +1,41 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-02 -->
 # Schematic authoring language
 
-This note describes the drawing-input language for `nP.schematic()`. Its audience is an engineer creating an SVG for a note, article, book, or presentation. The engineer describes components, connections, directions, and annotations; the renderer supplies the symbol placements, interconnect boxes, and finished SVG.
+This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers runnable syntax. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the proposed syntax from the design discussions.
 
-**Status:** the first drawing-input implementation accepts the paths, values, terminal lists, directions, mirrors, alignments and annotations described below. It returns `svgText` and provides Save SVG alongside the existing controls. The existing nPort and signal-path routes remain available. Numerical source-behavior constructors and a multi-network collection signature remain future work. The authoring harness and its tested scope are described below; the earlier audit of 42 nPort examples is not a claim that all 42 have already been translated and visually verified as authoring inputs.
+See [Schematic system](schematicSystem.md) for the renderer and [Schematic shape vocabulary](schematicShapeVocabulary.md) for reusable circuit arrangements.
 
-For the existing renderer and its data structures, see [Schematic system](schematicSystem.md). For reusable engineering layout intent applied to nPort networks, see [Schematic shape vocabulary](schematicShapeVocabulary.md). An authoring object describes a particular drawing; a runtime shape board describes a reusable layout pattern. Those are separate concepts.
+## The box
+
+The nPort analyzers use node lists to determine how a circuit is connected. The node list alone gives no component positions or wire routes. Drawing the intended schematic requires layout information alongside the node list.
+
+Think of the drawing surface as a chessboard. Its squares are called **boxes**. Each box holds one piece of the drawing: a component symbol, a straight wire, a corner, a junction, or an external port. The boxes themselves are invisible in the finished drawing.
+
+Wires meet at the edges of neighboring boxes. A component box connects through the leads of its symbol. A corner box joins two adjacent edges. A junction box joins three or more wire segments at a dot. A port box marks where the circuit connects to the outside.
+
+## Traversing the box: the verbs
+
+`right`, `left`, `up`, and `down` describe how a wire travels from box to box. Read them in order toward the destination. A change in direction makes a corner. The final direction into a component sets its approach and rotates the symbol to meet the wire at the selected terminal.
+
+`mirror` reflects the symbol across the line of approach. The wire still enters at the same terminal. `alignX` puts the specified points in the same column. `alignY` puts them in the same row. The layout rotates and reflects the symbols first, then uses the resulting terminal positions to solve the routing and alignment constraints together. If the constraints conflict, the layout reports an error.
+
+Every turn in a path uses `corner`. The [explicit-route rules](#explicit-wires-and-corners) explain how the layout calculates wire lengths and corner positions.
+
+## Populating the box: the nouns
+
+- A **component** has a symbol, a reference designator, and numbered **terminals**. The designator identifies the placement. Terminal numbers follow the component's public terminal order.
+- A **node** identifies an electrical connection. One node can span several straight wire and corner boxes. A **junction** is where wires on that node meet at a dot. A node number can also label a straight wire.
+- An **external port** connects the network to the outside. Its port number and its node number serve different purposes. A proposed port symbol occupies its own box and consists of a short line with an arrowhead at one end.
+
+## Describing the movements from box to box: the sentences
+
+A sentence gives a starting point, a direction of travel, and a destination. Read it as you would trace the wire. A component along the way contributes its own terminals to the connection.
+
+```text
+11 right R1=R 6
+```
+
+Start at node 11, move right into resistor R1, and continue to node 6. In the current drawing syntax, `R1` is the designator and `R` selects the resistor symbol. The proposal below uses the name of an already-defined resistor in place of the symbol name.
 
 ## Start with a complete example
 
@@ -22,15 +52,15 @@ The first example is a figure for an S-parameter introduction. An ideal 1 V RMS 
         └────────────────────┘
 ```
 
-The following copy-and-edit authoring template runs with the rebuilt browser bundle. The same example is in [schematicAuthoring.html](../../dev/schematicAuthoring.html).
+The paths start with node 1, the wire from Vin's positive terminal to R1. The numbered marker identifies the whole wire and sits on a straight segment. From Vin's terminal the wire goes up, then turns right into R1. Follow the circuit through the source resistor, DUT, and load to node 4. The final component line follows the return into Vin and closes the loop at node 1. The same example is in [schematicAuthoring.html](../../dev/schematicAuthoring.html).
 
 ```js
 var mySchematic = {
   paths: [
-    '4 left up Vin=V(1 Vrms)[1,2] 1 4',
-    '1 right R1=R(50 ohm) 2',
+    '1 up corner right R1=R(50 ohm) 2',
     '2 right R5=R(75 ohm) 3',
-    '3 down R6=R(50 ohm) 4',
+    '3 right corner down R6=R(50 ohm) 4',
+    '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4',
 
     'alignY Vin.1 R6.1'
   ],
@@ -64,16 +94,16 @@ For the DUT, port 1 is node 2 relative to node 4, and port 2 is node 3 relative 
 
 Suggested caption: **Figure 1. A 75-ohm series resistor measured between a 50-ohm source and a 50-ohm load. Vin is the ideal source voltage.**
 
-## Input contract and the two schematic routes
+## Current schematic inputs
 
 | Property | Required? | Contents |
 | --- | --- | --- |
-| `paths` | Yes | An array of component/path strings and optional alignment instructions |
+| `paths` | Yes | Component/path strings, optional alignment instructions and one optional `out` row |
 | `annotations` | No | An array of labels, arrows, enclosing rectangles, and port descriptions |
 
 Use a named description object, followed by a separate call and assignment, as in the worked example. `mySchematicSVG` names the returned schematic API object; that variable name does not make the result a raw SVG string.
 
-The two input routes are:
+The two basic signatures are:
 
 ```js
 // Drawing-input route
@@ -85,13 +115,34 @@ var networkDrawing = nP.schematic(network, options);
 
 Drawing input requires no `global.fList`, `tList`, source waveform, nPort construction, or electrical simulation. A token such as `R1=R` looks up canonical artwork; it does not execute `nP.R()`. Parenthesized content supplies display text rather than constructor arguments.
 
-The nPort route continues to read the network's actual connection metadata. An upstream cascade or nodal network used as a part retains its network boundary and appears as a block in the enclosing network's drawing. Multiple supplied networks should retain their individual boundaries; the exact collection signature has not been settled.
+| Input to `nP.schematic()` | Layout source |
+| --- | --- |
+| Drawing object with `paths` and optional `annotations` | The author supplies the wiring and direction statements. |
+| `nodal()` network with direction or alignment hints | The renderer reads the existing connections and hints and uses the same path layout engine. |
+| `nodal()` network without hints | The renderer uses shape groups, an explicit shape option, or automatic layout. |
+| `cascade()` network | Two-port stages run from left to right in cascade order. |
 
-Both routes should feed the shared drawing graph and SVG rendering facilities, preserving the existing nPort API. The authoring parser and layout operations should work from data without DOM, clipboard, canvas, or electrical-analysis dependencies; browser mounting and toolbar actions remain a separate stage.
+In a hinted nodal network, each direction string follows the component's node list. An approach such as `T1.2 right corner down` identifies the entry terminal and its one turn. The drawing preserves the specified turns and uses a straight wire for a single direction. Both `paths` and hinted nodal networks accept alignment rows with the verb last. In these rows, a designator by itself refers to the symbol center and a designator with a terminal number refers to that terminal. In `nodal()`, place alignments after the `out` row.
+
+The nPort route reads the network's actual connection metadata. A nodal stage in a cascade appears as a block at its network boundary. Cascades assign designators automatically. Named nodal rows preserve the supplied designators, with one designator per component placement. A collection of independently supplied networks remains a separate API decision.
+
+The inputs share the drawing graph and SVG facilities. The authoring parser and layout work on data. Browser mounting and toolbar actions happen after the drawing is built.
 
 ## Ordinary component lines
 
-The preferred authoring form puts one component on each line:
+Use one line per component to put its layout hint in the same position as a named `nodal()` row.
+
+```js
+paths: [
+  'T1, Tee 10 1 2, T1.2 right mirror',
+  'S1, Short 10, S1.1 up',
+  ['out', 1, 2]
+]
+```
+
+The commas separate the designator, the symbol with its terminal nodes, and the approach hint. The nodes follow terminal order. Name the entry terminal in the hint when it differs from terminal 1. Parentheses on a symbol name supply display text. The `out` row gives port numbers in node-list order. Open end wires determine which side the port labels appear on. Use port annotations in place of the `out` row to choose a port number, side, or reference node explicitly.
+
+The original route-first sentences can still put one component on a line:
 
 ```text
 startingNode direction instanceName=symbolName endingNode
@@ -103,7 +154,7 @@ For example:
 [
   '1 right R1=R 2',
   '2 right R5=R 3',
-  '3 down R6=R 4'
+  '3 right corner down R6=R 4'
 ]
 ```
 
@@ -117,10 +168,10 @@ A compound symbol remains one component instance:
 
 The existing `seSeRL` artwork contains a resistor followed by an inductor. Its internal R-L connection is part of that symbol, not another numbered external node.
 
-Longer two-terminal paths are also intended to be allowed. Directions persist within one path string until changed:
+One path string can place several two-terminal components. An omitted continuation direction follows the previous component's exit lead:
 
 ```js
-'1 right R1=R 2 R5=R 3 down R6=R 4'
+'1 right R1=R 2 R5=R 3 right corner down R6=R 4'
 ```
 
 Each separate component line supplies its own approach directions. One component per line makes review, terminal assignment, and component-specific options easier.
@@ -140,7 +191,7 @@ The general ordering is:
 name=symbol(optional display text)[optional terminal list]
 ```
 
-Everything inside parentheses is display content. It is not evaluated as JavaScript, converted into S-parameters, or used to solve the circuit. The parser must preserve spaces within it. Instance names and captions produce labels such as `R5 = 75 Ω`. ASCII input such as `ohm`, `Vrms`, and `*` can be typeset using engineering notation; the exact typography substitutions still need definition.
+Everything inside parentheses is display content. It is not evaluated as JavaScript, converted into S-parameters, or used to solve the circuit. The parser preserves spaces within it. The renderer centers the instance name above the value. A resistor caption of `5670 ohm` displays as `5.67K` below the designator. An instance without a value uses one line.
 
 The value is optional. A source control expression identifies what the drawing illustrates; numerical source behavior will be defined separately.
 
@@ -174,7 +225,7 @@ These are independent examples, not rows of one circuit:
 The same full form handles polarity and terminal order on a two-terminal source:
 
 ```js
-'4 left up Vin=V(1 Vrms)[1,2] 1 4'
+'4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4'
 ```
 
 The leading node 4 approaches terminal 2; terminal 1 is node 1. Passing through Vin reaches node 1, so the path closes there. Ending at node 4 instead would assign both source terminals to the same node. Direction alone must never silently reverse an explicit terminal assignment or voltage polarity.
@@ -183,7 +234,11 @@ The leading node 4 approaches terminal 2; terminal 1 is node 1. Passing through 
 
 The direction words are `right`, `left`, `up`, and `down`.
 
-Consecutive direction words create interconnect turns. In `4 left up Vin=V[1,2] 1 4`, the return route travels left and then turns upward to approach Vin. The last direction before a component is its approach direction.
+Put `corner` between perpendicular directions. In `4 down corner left corner up Vin=V[1,2] 1 4`, the return route travels down, left, then up to approach Vin. The last direction before a component is its approach direction.
+
+Drawing objects and hinted networks validate the resulting route against the declared direction sequence before drawing it. Each `corner` produces one turn. If straight segments from different nodes overlap or touch end to end on the same line, the path error identifies the two wires so the author can revise the directions.
+
+A series branch that leaves a junction through one corner can move as a unit along the direction of its first leg. The engine tries the minimum 40-unit leg first, then tests longer legs for symbol and wire clearance. The second leg, the downstream wire lengths, and the alignments across the direction of movement are preserved. An explicit alignment to the rest of the circuit in the direction of movement fixes the branch's position.
 
 The interpreter rotates the complete canonical symbol in 90-degree steps so that the assigned approach terminal accepts that path direction. Numbered terminals and polarity marks stay attached to their original geometry. For a coupled line, its canonical terminal offsets can make the following connection step upward or downward; the symbol is not stretched or renumbered to erase that offset.
 
@@ -222,11 +277,11 @@ Each instance is declared once. `R1=R` and `R2=R` draw two separate components u
 
 Component-terminal references such as `T1.1` are available for alignment and annotation targeting. Ordinary electrical path connections continue to use node numbers, as in `10 down C1=C 11`.
 
-The parser first collects declarations and then resolves connections and constraints. Moving Vin's declaration to the first line must retain the described circuit. Line order does not change electrical node identities or override the specified directions and alignments.
+List the paths in the order you would trace the circuit from its input or source. The parser collects the declarations and then resolves the connections by node number.
 
 ## The box model behind the drawing
 
-The board is the layout template. Each component and each interconnect piece occupies a box. The engineer describes electrical connections and directions; the interpreter supplies these boxes.
+The interpreter turns the engineer's electrical connections and directions into component and interconnect boxes.
 
 - A component's canonical body and pins belong to its component box.
 - Straight interconnect boxes run horizontally or vertically.
@@ -246,6 +301,8 @@ Vin's box → wire box (●1) → corner box → unmarked wire box → R1's box
 All three interconnect boxes belong to electrical node 1. A node identity can occupy several geometry boxes; it is not a single grid coordinate.
 
 ### Numbered markers
+
+The following describes the current marker placement. The proposed rule fixes the marker to the first wire of the run.
 
 Each electrical node receives one numbered marker. On a cornered connection, prefer the straight wire immediately before its first corner in the route direction. Place the dot near that wire's midpoint, snapped to the grid, and move it along the wire to clear terminals and crossings. If the entire incoming lead is unusable, use another clear straight segment of the same node. Branch selection uses a stable route order. Straight connections retain their midpoint markers.
 
@@ -274,11 +331,11 @@ To obtain Figure 1, remove R2's branch and replace R3/R7 with a continuous lower
 Automatic spacing measures canonical symbol dimensions, wires, and required clearance. It should accommodate unequal arm lengths and multiple component counts without asking the engineer to enter pixel coordinates. Explicit alignment instructions can express required relationships:
 
 ```js
-'alignX T1.1 T2.1'
-'alignY Vin.1 R6.1'
+['T1.1', 'T2.1', 'alignX']
+['Vin.1', 'R6.1', 'alignY']
 ```
 
-`alignX` assigns the same horizontal coordinate; `alignY` assigns the same height. These references address component terminals, not the location of a node dot. Node numbers cannot serve as unique alignment coordinates because a node can span an extended route.
+`alignX` assigns the same horizontal coordinate. `alignY` assigns the same height. The row takes component centers or terminals. The earlier verb-first string form remains available for terminal references.
 
 Different electrical node identities remain separate at a wire crossing. Render a visible gap rather than a junction dot. Shared node identities represent one electrical connection. Drawing a crossing or corner must never create a new electrical node number.
 
@@ -335,7 +392,128 @@ This identifies port 1 as node 2 relative to node 4. A port annotation adds no e
 
 ### Placement defaults
 
-Component names and values belong above horizontal symbols or beside vertical ones. Voltage labels and arrows belong beside their target wires. Rectangles derive their bounds from their target geometry and padding. Optional label/arrow `position` values are `above`, `below`, `left`, and `right`; placement remains grid aligned and avoids collisions. External-port `side` guides port-label placement. Related annotations on the same wire row or column are placed as groups: voltage labels, current arrows, port labels, and circled node numbers keep common baselines. Collision avoidance moves the whole group when a symbol, caption, wire, or enclosure border blocks one member. Grouping uses annotation roles and geometry, not names such as V1 or I2. Ordinary annotations require no coordinates.
+Circled node numbers have first choice of space near their wire dots. Drawing objects and hinted networks use the same top-to-bottom, left-to-right order for number and caption placement. The engine then places component captions in clear space around the numbers and enclosure borders. When captions crowd each other, it checks nearby positions for more space between them. The two caption lines share a center, and clearance uses the full height and the width of the wider line. Numeric resistor, inductor and capacitor captions follow the same `significantDigits` setting for both inputs.
+
+Component names and values belong above horizontal symbols or beside vertical ones. Voltage labels and arrows belong beside their target wires. Rectangles derive their bounds from their target geometry and padding. Optional label/arrow `position` values are `above`, `below`, `left`, and `right`; placement remains grid aligned and avoids collisions. External-port `side` guides port-label placement. Related voltage labels, current arrows, and port labels keep common baselines. Circled node numbers share a baseline when every member can stay within one placement step of its nearest clear position. A crowded group can split so each number stays near its own dot. Grouping uses annotation roles and geometry. Ordinary annotations require no coordinates.
+
+## Explicit wires and corners
+
+Drawing objects and hinted networks use the same rules. Symbol placement and routing come first. Each straight segment starts with a minimum of 40 drawing units. For a one-corner connection to a one-terminal part with no authored alignment, the engine searches for the shortest pair of legs that clears the symbols and wires already placed. Rotated and mirrored connections use the same rule. Caption length, node labels, arrows, port labels and enclosures affect annotation placement after the wiring is fixed.
+
+A **node wire** is one straight horizontal or vertical SVG line. Successive wires within a run meet at a corner. A symbol separates the runs connected to its terminals. Between two connected symbol terminals there must be at least one node wire. A continuous, unbranched run with **N wires has N − 1 corners**. Its wires and corners belong to the same electrical node.
+
+Write `corner` between perpendicular directions. In `1 up corner right R1=R(50 ohm) 2`, node 1 runs up, turns once, then runs right into R1. A single direction is one straight wire. If two approach statements share the same node, their first wires must meet along a straight line.
+
+Paths preserve the written turns or report a path error. The engine supplies lengths and positions. `1 right R1=R(50 ohm) 2` reports a conflict with Vin's upward-facing terminal.
+
+Placing the node marker strictly on the first wire in the written direction remains a proposal. The current behavior is described under [Numbered markers](#numbered-markers).
+
+## Proposed shared schematic and analysis input
+
+The proposed object has three fields. Define the electrical components first.
+
+| Field | Contents |
+| --- | --- |
+| `components` | Required. Named nPort objects created by the constructors. Several placements can reuse the same object. |
+| `paths` | Required. Sentences that place components, wire their terminals, place external ports, and constrain the drawing. |
+| `annotations` | Optional. Node labels, explanatory arrows, and enclosing rectangles. |
+
+In a sentence such as `11 right R1=r1 6`, `R1` is the schematic designator and `r1` is the name in `components`. The constructor supplies the electrical model and symbol. The paths supply the connections once, for both drawing and analysis. A two-terminal part defaults to entry terminal 1 and exit terminal 2.
+
+### Complete proposed object
+
+This example records the proposed syntax, including all seven layout verbs. The inline port statements, component bindings, and additional path statements still require implementation. The transistor serves to illustrate terminal wiring. The directions illustrate the statements and should be checked against symbol geometry under the explicit-route rules.
+
+```js
+nP.global.fList = [1e9];
+
+var r1 = nP.R(75);
+var r2 = nP.R(50);
+var tee = nP.Tee();
+var q1 = nP.NPN();
+var ground = nP.Short();
+
+var drawing = {
+    components: {r1, r2, tee, q1, ground},
+
+    paths: [
+        'port 67 right 11',
+        '11 right R1=r1 6',
+        '6 right T1=tee[2,3] 7 mirror',
+        '7 right corner down port 45',
+
+        'T1.1 up 9',
+        '9 up R2=r2 10',
+        '10 up corner left bend B1',
+        'B1 down Q1=q1[1]',
+        'cross 10 6',
+
+        'Q1.2 right 12',
+        '12 right port 3',
+        'Q1.3 down 0',
+        '0 down S1=ground',
+
+        'alignX T1.1 R2.1',
+        'alignY R1.2 T1.2',
+        'portOrder 67 45 3'
+    ],
+
+    annotations: [
+        {type: 'label', node: 11, label: 'Input', position: 'above'},
+        {type: 'arrow', node: 10, toward: 'R2.2', label: 'Branch current', position: 'left'},
+        {type: 'rectangle', around: 'R1', style: 'dashed', padding: 20}
+    ]
+};
+```
+
+| Sentence | Engineering meaning |
+| --- | --- |
+| `port 67 right 11` | Place the external port box to the left of node 11. The direction runs from the port toward the circuit. |
+| `7 right corner down port 45` | Start at node 7 and place the external port after the rightward and downward run. The path supplies the port placement. |
+| `6 right T1=tee[2,3] 7 mirror` | Enter the tee at terminal 2 and leave at terminal 3. Reflect the tee across the approach line. |
+| `T1.1 up 9` | Route a branch from the tee's common terminal to node 9. Spell out the terminal even when only one remains free. The same convention can address multiple branches on a four- or five-terminal tee. |
+| `10 up corner left bend B1` | Route wire 10 to a named bend box. The continuation from B1 remains on node 10. |
+| `B1 down Q1=q1[1]` | Place the transistor by approaching terminal 1. Its other terminals get their own sentences. |
+| `cross 10 6` | Request a crossing between wires 10 and 6 with no junction dot. Each wire retains its own electrical connection. |
+| `Q1.3 down 0` and `0 down S1=ground` | Draw node 0 as the wire from the emitter to the ground symbol. The short supplies the ground connection. |
+| `portOrder 67 45 3` | Assign solver positions 1, 2, and 3 to the given labels. Transmission from the port labeled 67 to the port labeled 45 is `s21`. |
+
+The annotation fields carry over from the current drawing syntax:
+
+| Annotation `type` | Required fields | Optional fields |
+| --- | --- | --- |
+| `label` | `node`, `label` | `position` |
+| `arrow` | `node`, `toward`, `label` | `position` |
+| `rectangle` | `around` | `style`, `padding`, `extendTo` |
+
+For a rectangle, `style` is `solid`, `dotted`, or `dashed`. Use a positive multiple of 10 drawing units for `padding`. To extend the enclosure to the bottom wire of a node, supply its `node` and set `segment` to `bottom` in `extendTo`.
+
+The intended calls are `nP.schematic(drawing)` and `nP.nodal(drawing)`. The latter would turn the paths into component rows in public terminal order and an `out` row in solver port order. The current analyzer already accepts that electrical information in the original 2018-style call:
+
+```js
+var network = nP.nodal(
+    [r1, 11, 6],
+    ['out', 11, 6]
+);
+```
+
+This is enough for the two-port S-parameters of the single series resistor. In the five-mesh conversion check, reconstructing the current component and node rows from the drawing gave the same one-port `|S11|` of 0.98644779 at 1 GHz and the same DC voltage and current for each resistor. Generated DC placement labels depended on row order, so the comparison used resistor identity.
+
+A compound nPort can occupy one placement and remain one electrical row. Displaying its internal components would require their topology and designators. Building the internals as separate electrical parts has different costs. Three series parts add two internal node labels. Three parallel branches between two external leads require two four-terminal junctions and six branch connection labels in the current `nodal()` format.
+
+### Port returns and remaining syntax decisions
+
+Ordinary S-parameter ports use the signal nodes. For a DC port voltage defined against a particular return node, the proposed forms are `port 67 return 0 right 11` and `7 right port 45 return 0`. A return declaration identifies a reference and draws no extra wire. A DC circuit with its own sources and ground connection can already obtain its reference from a wired `Short()` without adding `return` to each external port.
+
+The default solver ordering for arbitrary port labels is still open. The proposal also needs a rule to identify a specific crossing if two wires cross more than once, and a form for using a named bend as an alignment target. Wire and bend placement should remain independent of the electrical node list.
+
+## Checking a schematic against a sketch
+
+A sketch describes both the connections and their placement. Record the symbols that share a row or column, the terminals where branches leave, and the turns along each run. `right corner down corner right` records two corners on one node. Alignment captures which features have to line up. An obstructed explicit run reports a conflict if the layout cannot preserve its directions.
+
+Check the finished drawing against the original sketch at two levels. First compare the overall arrangement. Then trace each wire from terminal to terminal in both drawings and compare its turns, crossings, and junction dots. A connectivity or analysis check alone cannot verify that the drawing follows the sketch. If the requested route and the rendered route differ, identify the difference before handing back the drawing. This check applies whether the engineer or an agent writes the paths.
+
+In the five-mesh exercise, the drawing improved once the paths recorded the corner sequences and the intended rows and columns. The earlier render looked plausible on its own while differing visibly from the reference sketch. A successful render needs to pass the comparison with the supplied sketch as well as the electrical check.
 
 ## Canonical sources and separate source behavior
 
@@ -396,7 +574,7 @@ The object can contain the information these cases need. This is a coverage/desi
 
 The authoring registry includes symbols with bundled runtime geometry. The canonical-only `lpfGen`, `PN`, `waveform`, `bitErrorRate`, `FFT` and `invFFT` drawings still need runtime bounds/lead descriptors before they can be selected by this input mode. Their existing numerical APIs are unchanged. Adding those descriptors is a symbol-data extension, not a new drawing-language matcher.
 
-`schematicInputLayout.js` determines quarter-turn poses from canonical lead directions, builds per-axis equalities and minimum-separation constraints, and invokes `schematicInputConstraints.js` to solve them. Clearance between component boxes is resolved with the same constraints. Stable instance-name order makes the result independent of declaration order. Each electrical connection is routed according to its approach directions; the existing general grid router can add obstacle-avoidance turns when a preferred route crosses component artwork. Existing wire/corner box generation and final node-marker selection are reused. Raw multi-terminal wire nodes use a common junction point. Impossible constraints produce errors; this is not a proof that every physically drawable arrangement can already be laid out.
+`schematicInputLayout.js` determines quarter-turn poses from canonical lead directions, builds per-axis equalities and minimum-separation constraints, and invokes `schematicInputConstraints.js` to solve them. Clearance between component boxes is resolved with the same constraints. Stable instance-name order keeps placement deterministic once the approaches are resolved. Drawing objects and hinted networks use the same router. It may vary straight segment lengths to clear artwork while preserving the specified turns. Existing wire/corner box generation and final node-marker selection are reused. Raw multi-terminal wire nodes use a common junction point. Incompatible placement or clearance constraints produce path errors.
 
 `schematic.js` shares graph finalization, topology, SVG and browser controls between the input routes. `schematicInputAnnotations.js` adds labels, arrows and rectangles and clears text away from enclosing boundaries. Arrow targets may name a component or a terminal, for example `toward: 'T1.1'`. Rectangle `segment: 'bottom'` uses the lowest horizontal height on its target node. Node numbers, port labels, voltage labels and arrows are jointly placed in aligned groups around the fixed component captions and rectangle borders; annotations do not alter electrical connections. Port annotations on an existing wire share the finalized marker position; ports at open ends retain their endpoint position. Drawing input uses its own directions/mirror/alignment and rejects nPort-only shape/block-view/whole-drawing-flip options.
 

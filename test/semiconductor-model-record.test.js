@@ -1,4 +1,4 @@
-// Modified: 2026-11-21
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -88,7 +88,7 @@ for (const [type, name] of cases) {
                 const direct = biasedNetwork(type, supplied), reference = biasedNetwork(type, named);
                 assert.equal(direct.operatingPoint.converged, true);
                 assert.deepEqual(direct.operatingPoint, reference.operatingPoint);
-                assert.deepEqual(direct.solveDC(), reference.solveDC());
+                assert.deepEqual(nP.cascade(direct, {analysis: {dc: true}}).analysis.dc, nP.cascade(reference, {analysis: {dc: true}}).analysis.dc);
                 assert.deepEqual(direct.spars, reference.spars);
                 assert.deepEqual(direct.noise, reference.noise);
                 assert.deepEqual(direct.out(...selectors), reference.out(...selectors));

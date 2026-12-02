@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # DC constructor audit
 
-This source-inspected inventory supports the [shared DC analysis contract](../analysis/dcAnalysis.md). Electrical constructors attach validated immutable `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` preserve their component connections and child DC models. `nPort.solveDC()` implements the linear reductions/equations below. NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and both diode adapters implement nonlinear solving and automatic DC-before-RF handoff for networks with explicit `V()` supplies. Missing physical DC laws and unsupported definitions are reported with placement paths before assembly. Existing I–V methods and 0 Hz S rows remain separate from network DC solving.
+This source-inspected inventory supports the [shared DC analysis contract](../analysis/dcAnalysis.md). Electrical constructors attach validated immutable `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` preserve their component connections and child DC models. DC request implements the linear reductions/equations below. NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and both diode adapters implement nonlinear solving and automatic DC-before-RF handoff for networks with explicit `V()` supplies. Missing physical DC laws and unsupported definitions are reported with placement paths before assembly. Existing I–V methods and 0 Hz S rows remain separate from network DC solving.
 
 Explicit and automatic operating-point results expose a non-enumerable `.out()`
 reader for device, terminal and node measurements, units and table labels.
@@ -133,7 +133,7 @@ The legacy diode keeps its existing flat custom-parameter options.
 | `D` | 2 | Nonlinear | Anode/cathode = 1/2. Selected SPICE-style junction law and RS: 1N4148, Skyworks SMS7621/SMS7630 Schottky records, SMV1231-079LF varactor or archived BZX384-B4V7 Zener. Zener reverse breakdown reuses BV/IBV/NBV and the common per-placement handoff. The varactor package LS shorts and CP opens; supplied package values stay in the immutable record. The 1N4148 leakage resistor is outside the RS-plus-junction branch; Schottky cards specify no extra resistor. Retain supported temperature/breakdown behavior. |
 | `diode1N4148` | 2 | Nonlinear | Reuse legacy current law/parameters: leakage inside the junction branch, series resistance and its own breakdown continuation. The reusable legacyDiode.js evaluator serves DC and RF without substituting the D() card or noise treatment. |
 | `PIN` | 2 | Nonlinear | Default charge-storage reference: automatic bias, two PN junctions, five-section steady storage reduction, conductivity modulation, independent DC/RF/noise/IM handoff. Older SMP1307-011LF selected-region Libra-style equivalent: Anode/cathode 1/2. Forward DC: PN junction and RS plus constant VI drop; reverse DC: PN junction plus RS+RR. The region is selected before solving; RF rebuild checks its solved bias domain. Each placement retains an immutable record and independent current/RF resistance. No automatic region switching or transient storage model. |
-| `NoiseDiode` | 2 | Needs model | Anode/cathode = 1/2. Fixed-bias avalanche RF/noise reference; no DC I-V law is supplied. Named and supplied records retain an immutable `requiresModel` definition. `solveDC()` rejects it with an actionable request for validated DC data; no bias voltage or per-placement RF rebuild is invented. |
+| `NoiseDiode` | 2 | Needs model | Anode/cathode = 1/2. Fixed-bias avalanche RF/noise reference; no DC I-V law is supplied. Named and supplied records retain an immutable `requiresModel` definition. DC analysis rejects it with an actionable request for validated DC data; no bias voltage or per-placement RF rebuild is invented. |
 
 ## Composition and synthesis
 
@@ -152,7 +152,7 @@ Sources: `src/np-nport/src/combining/`, `src/np-nport/src/filters/` and `src/np-
 
 ## Numerical sources
 
-`V()` is implemented in `src/np-nport/src/sources/V.js` as a floating two-port nPort with an immutable DC voltage-source definition. The other source drawings below still lack numerical constructors. `solveDC()` stamps the voltage constraint and source-current unknown. NPN/PNP, NJF/PJF, NMOS/PMOS, D() and diode1N4148() nonlinear solving and RF rebuilding are implemented.
+`V()` is implemented in `src/np-nport/src/sources/V.js` as a floating two-port nPort with an immutable DC voltage-source definition. The other source drawings below still lack numerical constructors. DC analysis stamps the voltage constraint and source-current unknown. NPN/PNP, NJF/PJF, NMOS/PMOS, D() and diode1N4148() nonlinear solving and RF rebuilding are implemented.
 
 | Constructor | Ports | Class | DC and incremental RF behavior |
 | --- | --- | --- | --- |
@@ -170,15 +170,15 @@ These drawing names are absent from the numerical n-port export list. Their impl
 
 ## Completion rules
 
-Descriptors are implemented/tested for every electrical row, including actionable requirements for behavior absent from current inputs. New constructors must supply the same contract and update this inventory and its coverage tests. Recognizing `requiresModel` does not establish a physical DC law. `solveDC()` reports every missing or unsupported nonlinear model before solving; never skip an unsupported component because it lies outside a guessed bias path.
+Descriptors are implemented/tested for every electrical row, including actionable requirements for behavior absent from current inputs. New constructors must supply the same contract and update this inventory and its coverage tests. Recognizing `requiresModel` does not establish a physical DC law. DC analysis reports every missing or unsupported nonlinear model before solving; never skip an unsupported component because it lies outside a guessed bias path.
 
 Check coverage against actual exports whenever constructors change. Verify reductions against hand calculations, declared model limits or independent simulator references. Check terminal order/signs for series junctions, transformers and coupled lines: a finite matrix alone does not establish correct DC topology.
 
 ## Weak RF-to-DC response
 
-`rectify()` is an nPort method rather than another electrical constructor. It
+The `analysis.detection` request uses the existing network topology. It
 uses the same immutable descriptors and retained placements, solves RF-off DC
 even without V(), then solves a second-order increment from D() junction
-currents. Existing solveDC and automatic supply-bias behavior are unchanged.
+currents. DC analysis and automatic supply bias use the same circuit models.
 Other nonlinear families and requiresModel leaves reject; external RF ports
 add no DC loads. See [rectification](../analysis/rectification.md).

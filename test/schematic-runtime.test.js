@@ -1,4 +1,4 @@
-// Modified: 2026-11-25
+// Modified: 2026-12-01
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -39,7 +39,7 @@ test('a nodal block can keep four numbered terminals on four different sides', (
 test('a cascaded resistor pair and right bend retains its parts and renders one SVG', () => {
     nP.global.fList = [2e9];
     const r1 = nP.R(25);
-    const r2 = nP.R(50);
+    const r2 = nP.R(5670);
     const bend = nP.mbend();
     const circuit = r1.cas(r2).cas(bend);
 
@@ -51,8 +51,14 @@ test('a cascaded resistor pair and right bend retains its parts and renders one 
 
     assert.equal(document.documentElement.tagName, 'svg');
     assert.equal(document.getElementsByTagName('parsererror').length, 0);
-    assert.ok(text.includes('R1 = 25 Ω'));
-    assert.ok(text.includes('R2 = 50 Ω'));
+    const caption = Array.from(document.getElementsByTagName('text'))
+        .find(element => element.getAttribute('aria-label') === 'R2 = 5.67 kΩ');
+    assert.equal(caption.getAttribute('text-anchor'), 'middle');
+    const [designator, value] = Array.from(caption.getElementsByTagName('tspan'));
+    assert.equal(designator.textContent, 'R2');
+    assert.equal(value.textContent, '5.67K');
+    assert.equal(designator.getAttribute('x'), value.getAttribute('x'));
+    assert.ok(Number(designator.getAttribute('y')) < Number(value.getAttribute('y')));
     assert.ok(text.includes('MB1'));
     assert.ok(text.includes('Port 1'));
     assert.ok(text.includes('Port 2'));
@@ -77,7 +83,7 @@ test('a cascaded resistor pair and right bend retains its parts and renders one 
     const topology = schematicTopology(circuit);
     assert.deepEqual(topology.parts, [
         {id: 'R1', type: 'resistor', value: 25},
-        {id: 'R2', type: 'resistor', value: 50},
+        {id: 'R2', type: 'resistor', value: 5670},
         {id: 'MB1', type: 'microstrip-right-bend', value: null}
     ]);
     assert.deepEqual(topology.connections, [

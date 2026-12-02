@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-11-27 -->
 # MESFET model and analysis contract
 
 `MESFET()` implements the N-channel SPICE level-1 Statz/MES1 primitive. Its
@@ -160,7 +160,7 @@ and source stepping when necessary. RD/RS and gate leakage remain in the
 assembly. Handoff records `{path, intrinsicVgs, intrinsicVgd, vs}` rebuild each
 placement's RF/noise/nonlinear data using its captured context. Reused input
 objects and curve settings remain unchanged. Without a V supply, RF retains
-the selected fixed Q point; `.solveDC()` is explicit and returns a snapshot.
+the selected fixed Q point; `analysis.dc` is explicit and returns a snapshot.
 
 Noise uses independent contact thermal sources and classical MES1 channel
 noise `4*k*T*(2/3)*abs(gm)` plus its KF term (zero in both supplied records). Gate shot

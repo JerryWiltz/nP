@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Modified: 2026-12-02 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Divider-biased NPN amplifier</title>
+    <script src="../../dist/nP.js"></script>
+</head>
+<body>
+    <script>
+        var g = nP.global();
+        g.Ro = 50;
+        g.Temp = 293;
+        var frequencies = g.fGen(1e6, 100e6, 51);
+        g.fList = frequencies;
+
+        var q1 = nP.NPN({model: '2N3904'});
+        var v1 = nP.V(12);
+        var r1 = nP.R(100e3);
+        var r2 = nP.R(22e3);
+        var r3 = nP.R(2.2e3);
+        var r4 = nP.R(1e3);
+        var c1 = nP.C(10e-9);
+        var c2 = nP.C(10e-9);
+        var c3 = nP.C(10e-9);
+        var c4 = nP.C(10e-9);
+        var t1 = nP.Tee4();
+        var t2 = nP.Tee();
+        var t3 = nP.Tee();
+        var t4 = nP.Tee();
+        var t5 = nP.Tee();
+        var short1 = nP.Short();
+
+        // Connections transcribed from Downloads/npn2.jpg.
+        var amplifier = nP.nodal(
+            ['C1', c1, 1, 2, 'C1.1 right'],
+            ['T1', t1, 9, 2, 21, 3, 'T1.2 right'],
+            ['Q1', q1, 3, 20, 11, 'Q1.1 right'],
+            ['R1', r1, 21, 6, 'R1.1 up'],
+            ['R2', r2, 9, 10, 'R2.1 down'],
+            ['S1', short1, 10, 'down'],
+            ['T2', t2, 18, 6, 8, 'T2.2 up corner right'],
+            ['T3', t3, 16, 7, 8, 'T3.3 right'],
+            ['V1', v1, 7, 17, 'V1.1 right'],
+            ['S2', short1, 17, 'right'],
+            ['C2', c2, 16, 22, 'C2.1 up'],
+            ['S3', short1, 22, 'up'],
+            ['R3', r3, 18, 19, 'R3.1 down'],
+            ['T4', t4, 4, 20, 19, 'T4.3 down'],
+            ['C4', c4, 4, 5, 'C4.1 right'],
+            ['T5', t5, 11, 14, 12, 'T5.1 down'],
+            ['R4', r4, 12, 13, 'R4.1 left corner down'],
+            ['S4', short1, 13, 'down'],
+            ['C3', c3, 14, 15, 'C3.1 right corner down'],
+            ['S5', short1, 15, 'down'],
+            ['out', 1, 5],
+            ['Q1.1', 'R4.1', 'alignX'],
+            ['S4', 'S5', 'alignY']
+        );
+
+        var response = amplifier.out('s11dB', 's21dB');
+        var transistorPoint = amplifier.out('vbe', 'vce', 'icmA', {component: q1, label: 'Q1'});
+
+        var drawing = nP.schematic(amplifier);
+        nP.lineTable({inputTable: [transistorPoint], metricPrefix: 'none'});
+        nP.lineChart({inputTable: [response], title: 'Divider-biased NPN amplifier', metricPrefix: 'mega'});
+    </script>
+</body>
+</html>

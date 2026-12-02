@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -31,6 +31,7 @@
         var c2 = nP.C(100e-12);
         var r1 = nP.R(10000);
         var ground = nP.Short();
+        var inputPowers = {start: -90, stop: -60, points: 7};
         var detector = nP.nodal(
             [c1, 'rf', 'input'],
             [t1, 'choke', 'input', 'anode'],
@@ -42,7 +43,9 @@
             [ground, 'ground'],
             [c2, 'bypass', 'capGround'],
             [ground, 'capGround'],
-            ['out', 'rf']
+            ['out', 'rf'],
+            {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
+                outputNodes: ['load', 'ground']}}}
         );
         var singleDrawing = nP.schematic(detector, {mount: '#singleSchematic'});
 
@@ -89,18 +92,15 @@
             [ground, 'ground2'],
             [c5, 'bypass2', 'capGround2'],
             [ground, 'capGround2'],
-            ['out', 'rf']
+            ['out', 'rf'],
+            {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
+                outputNodes: ['detector', 'reference']}}}
         );
         var differentialDrawing = nP.schematic(differentialDetector, {mount: '#differentialSchematic'});
 
-        var inputPowers = {start: -90, stop: -60, points: 7};
-        var single = detector.rectify({frequencyHz: 1e9, inputPowerDbm: inputPowers,
-            outputNodes: ['load', 'ground']});
-        var differential = differentialDetector.rectify({frequencyHz: 1e9, inputPowerDbm: inputPowers,
-            outputNodes: ['detector', 'reference']});
-        var singleOutput = single.out('deltaVoltageuV', {label: 'Single diode'});
-        var differentialOutput = differential.out('deltaVoltageuV', {label: 'Differential'});
-        var differentialSensitivity = differential.out('sensitivityVoltsPerWatt');
+        var singleOutput = detector.out('deltaVoltageuV', {label: 'Single diode'});
+        var differentialOutput = differentialDetector.out('deltaVoltageuV', {label: 'Differential'});
+        var differentialSensitivity = differentialDetector.out('sensitivityVoltsPerWatt');
         nP.lineChart({inputTable: [singleOutput, differentialOutput], title: 'RF-induced DC output', metricPrefix: 'none',
             xAxisTitle: 'Available RF input (dBm)', yAxisTitle: 'DC change (µV)'});
         nP.lineTable({inputTable: [singleOutput, differentialOutput], metricPrefix: 'none', columnWidth: 180});

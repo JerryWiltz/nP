@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # Automatic NPN bias and RF
 
 Open `npnBias.html` using the local `../dist/nP.js` bundle. It builds a 2N3904
@@ -11,7 +11,7 @@ The two RF ports are nodes 6 and 7; the sweep is 1–100 MHz at 50 ohms and 293 
 The constructor supplies no final Q point. `nodal()` automatically solves the
 DC network, refines the initial estimate with the nonlinear transistor model,
 then rebuilds the device and combines its RF response. The page reads
-`amplifier.operatingPoint`; it does not call `solveDC()` separately.
+`amplifier.operatingPoint`; bias is solved during network construction.
 
 The table displays the solved transistor at placement p6, including finite
 base-current loading. Expected results at the stated settings are:

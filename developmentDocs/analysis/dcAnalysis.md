@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # Shared circuit description and DC operating-point analysis
 
-This is the contract for circuit-derived bias in nP. The shared immutable DC descriptors and topology preservation within `nodal()`, `cas()` and `cascade()` are implemented. These existing composition APIs are the public network entry points. `network.solveDC()` solves linear, NPN/PNP and diode nonlinear DC models without a second netlist. Networks containing an explicit `V()` supply and nonlinear devices automatically solve DC before RF combination; supported transistor and diode states pass through the internal RF handoff. The result is exposed as `network.operatingPoint`. Standalone constructors and RF-only networks retain their selected fixed Q points. Both D() and diode1N4148() retain their own device equations, temperatures and leakage placement. Missing physical DC laws remain explicit errors.
+This is the contract for circuit-derived bias in nP. The shared immutable DC descriptors and topology preservation within `nodal()`, `cas()` and `cascade()` are implemented. These existing composition APIs are the public network entry points. `analysis.dc` solves linear, NPN/PNP and diode nonlinear DC models without a second netlist. Networks containing an explicit `V()` supply and nonlinear devices automatically solve DC before RF combination; supported transistor and diode states pass through the internal RF handoff. The result is exposed as `network.operatingPoint`. Standalone constructors and RF-only networks retain their selected fixed Q points. Both D() and diode1N4148() retain their own device equations, temperatures and leakage placement. Missing physical DC laws remain explicit errors.
 
 The [constructor audit](../components/dcConstructorAudit.md) covers every export from `src/np-nport/src/index.js`, plus `nPort.cas()`, custom nPorts and the source symbols that need numerical constructors. The [constructor catalog](../components/constructorCatalog.md) describes the current public API.
 
@@ -122,7 +122,7 @@ This supports explicitly supplied algebraic DC models; it does not authorize arb
 
 The supply convention is through incremental S at 0 Hz and an open at every positive frequency: `s11 = s22 = 1`, `s12 = s21 = 0`. Terminating a tee branch with `V()` then leaves an ideal through connection between the other two tee ports. Removing that tee/V/short branch and reconnecting its through path leaves all four positive-frequency S-parameters unchanged. An external bypass capacitor still supplies its own RF impedance. This convention represents an ideal DC feed isolated from RF, rather than the incremental short of a conventional ideal voltage supply. The source adds zero noise through explicit covariance rows.
 
-The through 0 Hz S row alone does not generate a DC voltage. The nonzero excitation is the separate DC constraint, stamped by `solveDC()` along with a source-current unknown. `nodal()` propagates incremental S/noise after automatic DC bias solving in networks with supplies and nonlinear devices. Purely linear networks can use the explicit `.solveDC()` method. Neither path inserts a supply voltage into `.signal`.
+The through 0 Hz S row alone does not generate a DC voltage. The nonzero excitation is the separate DC constraint, stamped by `solveDC()` along with a source-current unknown. `nodal()` propagates incremental S/noise after automatic DC bias solving in networks with supplies and nonlinear devices. Purely linear networks can use the explicit `analysis.dc` method. Neither path inserts a supply voltage into `.signal`.
 
 | Planned primitive | DC contract |
 | --- | --- |
@@ -137,12 +137,12 @@ Separate DC values from RF excitation and internal impedance. A conventional ide
 
 ## Implemented linear solve
 
-Call `network.solveDC()` with no arguments on an existing nPort. The method returns a new deeply frozen result with serializable data and a non-enumerable `.out()` reader. It reads only validated DC descriptors; it never reads S entries, uses `Ro` as a measurement load, changes global settings, modifies RF/noise/signal data or overwrites transistor/diode `.dc` curve settings. `reference: 'g'` denotes the common reference of explicit grounded models, not a user node named `0` or `'g'`.
+Request `{analysis: {dc: true}}` when calling `nodal()` or `cascade()`. The `network.analysis.dc` property contains a new deeply frozen result with serializable data and a non-enumerable `.out()` reader. It reads only validated DC descriptors; it never reads S entries, uses `Ro` as a measurement load, changes global settings, modifies RF/noise/signal data or overwrites transistor/diode `.dc` curve settings. `reference: 'g'` denotes the common reference of explicit grounded models, not a user node named `0` or `'g'`.
 
 Explicit and automatically solved results share
-`dc.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'})` for device tables and
-`dc.out('v12', 'i1mA', {component: r1})` for terminal measurements. Node selection
-uses `dc.out('voltage', {node: 3})` or `{nodes: [positive, negative], path: ''}`.
+`network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'})` for device tables and
+`network.out('v12', 'i1mA', {component: r1})` for terminal measurements. Node selection
+uses `network.out('voltage', {node: 3})` or `{nodes: [positive, negative], path: ''}`.
 Units, labels and fresh table rows belong to the reader; raw data, solve timing
 and placement bias handoff remain unchanged. Undetermined values display as text
 while raw nulls remain intact. JSON/structured clones carry data without methods.
@@ -165,7 +165,7 @@ The solver assembles real modified nodal equations with branch-current unknowns.
 
 Voltages are volts; currents are amperes entering the numbered terminal. Element current enters the first listed element terminal. A delivering positive voltage source normally has a negative port-1 current. Absolute voltages without a reference are `null` with `floating-node` diagnostics. Uniquely determined differences and currents are still returned. Nonunique currents in ideal loops or parallel identical voltage sources are `null`, with `indeterminate-current` diagnostics; they are never silently divided equally. Capacitor currents remain exactly zero even if their voltages are undetermined.
 
-`DC_UNSUPPORTED_MODELS` errors include all missing or unsupported nonlinear placements in a frozen `issues` array with paths, constructor names and reasons. Unsupported devices are not skipped when isolated from a guessed bias path. `DC_INCONSISTENT` identifies incompatible ideal voltage constraints, including a shorted nonzero source. `DC_NUMERICAL_FAILURE` reports nonfinite equations/results or failed residual checks. There are no public tolerance/override options yet; arguments to `solveDC()` are rejected.
+`DC_UNSUPPORTED_MODELS` errors include all missing or unsupported nonlinear placements in a frozen `issues` array with paths, constructor names and reasons. Unsupported devices are not skipped when isolated from a guessed bias path. `DC_INCONSISTENT` identifies incompatible ideal voltage constraints, including a shorted nonzero source. `DC_NUMERICAL_FAILURE` reports nonfinite equations/results or failed residual checks. The DC request takes no solver tolerance or override options.
 
 Row/column equilibration is numerical scaling, not a physical approximation. Rank uses a dimension-scaled machine-epsilon threshold. Acceptance checks each KCL equation against `1e-12 A + 1e-9 * sum(abs(terms))`, and other equations against `1e-9 + 1e-9 * (abs(rhs) + sum(abs(terms)))` in their declared units. Dense elimination targets small and moderate networks; poorly conditioned systems outside its supported numerical range fail explicitly.
 
@@ -199,7 +199,7 @@ Nonlinear results include `components[].qPoint` with signed IB/IC, outward IE, t
 
 `dcBias.js` selects automatic bias only when a complete network contains both an explicit voltage-source descriptor and nonlinear devices. It runs before RF combination in `nodal()` and `cas()`/`cascade()`. It rebuilds each affected placement through the handoff and stores the solved plain-data result in `network.operatingPoint`. A larger enclosing network recomputes bias from its complete graph; it does not freeze a nested subcircuit at its earlier operating point. Caller-owned templates, `.dc` curves and global settings remain intact. Captured RF excitations propagate through the rebuilt response.
 
-Purely linear supply networks retain explicit `.solveDC()` analysis, including the resistorDC harness. Fixed-Q RF networks without a DC supply retain their original behavior. Calling `.solveDC()` explicitly on an unpowered transistor solves its zero-source DC network rather than treating the constructor Q point as a hidden source. Unspecified physical DC laws and unsupported device families are reported before automatic RF analysis; they are never omitted or silently treated as their fixed-Q RF model.
+Purely linear supply networks retain explicit `analysis.dc` analysis, including the resistorDC harness. Fixed-Q RF networks without a DC supply retain their original behavior. Calling `analysis.dc` explicitly on an unpowered transistor solves its zero-source DC network rather than treating the constructor Q point as a hidden source. Unspecified physical DC laws and unsupported device families are reported before automatic RF analysis; they are never omitted or silently treated as their fixed-Q RF model.
 
 ### Diode equations and reconstruction
 
@@ -318,8 +318,8 @@ See [PIN model equations and limitations](../semiconductors/pinModels.md).
 
 ## RF-induced DC output
 
-`solveDC()` remains an RF-off static analysis. Current standalone networks also
-provide `rectify({frequencyHz,inputPowerDbm,outputNodes:[positive,negative]})`
+The `analysis.dc` request reports the RF-off operating point. Current standalone networks also
+accept `analysis.detection` with frequency, power and output nodes
 for weak single-CW detection with D() devices. It independently establishes
 RF-off bias, including passive zero-bias networks, and solves a second-order
 DC increment with the actual loads and shared bias network.

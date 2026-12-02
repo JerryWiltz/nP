@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-11-27 -->
 # Schottky detector analysis
 
 Open `schottkyDetector.html` after `npm run build`. It compares a zero-bias
@@ -18,11 +18,11 @@ coordinates or routing overrides. Named node labels use measured enclosures,
 and numeric R/L/C captions use engineering units.
 
 The plot/table report RF-induced DC changes in µV versus available input dBm.
-The `inputPowerDbm: {start: -90, stop: -60, points: 7}` sweep belongs to
-`rectify()`. Named `.out('deltaVoltageuV', {label: ...})` tables go directly to
+The `inputPowerDbm: {start: -90, stop: -60, points: 7}` sweep is set in
+`analysis.detection` when constructing each network. Named `.out('deltaVoltageuV', {label: ...})` tables go directly to
 the chart/table helpers; the HTML contains no sweep loop, table assembly or
 voltage conversion. A separate output table reports differential sensitivity.
-`rectify()` solves RF-off bias, loaded junction RF voltage and a second-order
+Detection solves RF-off bias, loaded junction RF voltage and a second-order
 DC correction. The returned source records expose generated junction currents and shifts.
 The reference diode is not artificially held fixed or RF-isolated by the solver.
 The single-diode input choke supplies a physical DC return; measurement ports
@@ -32,4 +32,4 @@ This is weak-signal square-law detection. Excessive drive rejects; no high-power
 peak detection, charging transient, detector noise or full temperature
 compensation is implied. Full method, result fields, source convention and
 independent reference decks are in
-[the rectification note](../developmentDocs/analysis/rectification.md).
+[the detection note](../developmentDocs/analysis/rectification.md).

@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-30
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -112,7 +112,7 @@ test('four-terminal MOSFET descriptions retain independent body nodes and reject
         assert.equal(graph.components.length, 1); // No invented termination or tie component.
         // Existing description layout cannot close a net back onto the same component.
         assert.throws(() => schematicGraph({paths: [`11 right M1=${name}[1,2,3,4] 11 22 33 33`]}),
-            /direction or clearance constraints cannot be satisfied/);
+            /Path line 1: wire 33 must leave M1\.3 going down and enter M1\.4 going left/);
     }
     assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS4[1,2,3] 1 2 3']}));
     assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS[1,2,3,4] 1 2 3 4']}));

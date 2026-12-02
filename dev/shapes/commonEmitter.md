@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # Divider-biased common-emitter amplifier
 
 Open `commonEmitter.html` through a local server after `npm run build`.
@@ -33,5 +33,5 @@ capacitors and either separate emitter R/C branches, `sePaRC()`, or an
 unbypassed emitter resistor. Supply bypass is optional. Other bias topologies
 remain outside this board's coverage.
 
-The DC table uses `operatingPoint.out('vbe', 'vce', 'icmA',
+The DC table uses `amplifier.out('vbe', 'vce', 'icmA',
 {component: q1, label: 'Q1'})` and the built-in table renderer.

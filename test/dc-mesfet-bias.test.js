@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -50,7 +50,7 @@ for (const name of ['MESFET']) {
         const q = nP[name](), before = JSON.stringify(q);
         const network = nP.nodal([q, 1, 2, 3], [nP.Short(), 3], ['out', 1, 2]);
         assert.equal(network.operatingPoint, undefined);
-        const dc = q.solveDC(), point = dc.components[0].qPoint;
+        const dc = nP.cascade(q, {analysis: {dc: true}}).analysis.dc, point = dc.components[0].qPoint;
         close(point.id, 0, 1e-12); close(point.vgs, 0, 1e-8); close(point.vds, 0, 1e-8);
         assert.equal(point.vs, null); assert.equal(point.vg, null); assert.equal(point.vd, null);
         assert.equal(JSON.stringify(q), before);

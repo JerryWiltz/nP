@@ -1,10 +1,12 @@
-// Modified: 2026-11-08
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicTopology, schematicSvg} from '../src/np-chart/src/schematic';
 import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
 import {C0} from '../src/np-nport/src/physicalConstants';
+import {componentLeadDirections} from '../src/np-chart/src/schematicCaptions';
+import {schematicSymbols} from '../src/np-chart/src/schematicSymbols';
 
 function connectedNetwork({transformer = false, microstrip = false, reversed = false,
     extended = false, surrounding = false} = {}) {
@@ -206,6 +208,19 @@ for (const count of [3, 4]) {
         assert.deepEqual(graph.crossings, []);
     });
 }
+
+test('direct junction directions are preserved while composing separate tracks', () => {
+    const splitter = nP.Tee(), combiner = nP.Tee(), upper = nP.R(50), lower = nP.C(1e-12);
+    const circuit = nP.nodal([splitter, 1, 2, 3], [upper, 2, 4], [lower, 3, 5],
+        [combiner, 6, 4, 5], ['out', 1, 6]);
+    const shapes = [{name: 'series', from: 2, to: 4}, {name: 'series', from: 3, to: 5}];
+    const graph = schematicGraph(circuit, {shapes,
+        junctions: [{component: splitter, port1: 'west'}, {component: combiner, port1: 'east'}]});
+    const junctions = graph.components.filter(part => part.symbol === 'tee');
+    assert.deepEqual(junctions.map(part => componentLeadDirections(part, schematicSymbols.tee)[0]),
+        [[-1, 0], [1, 0]]);
+    assertConnected(graph);
+});
 
 test('measured divider and combiner boards accommodate independently shaped amplifier paths', () => {
     const {circuit, shapes} = connectedNetwork();

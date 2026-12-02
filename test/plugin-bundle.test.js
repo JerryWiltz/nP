@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-30
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -63,8 +63,9 @@ async function exerciseWorkerApi() {
     const junctionGraph = nP.schematicGraph(junction);
     const junctionSvg = nP.schematicSvg(junction, {shapes: ['powerCombiner']});
     const authored = {
-        paths: ['4 left up Vin=V(1 Vrms)[1,2] 1 4', '1 right R1=R(50 ohm) 2',
-            '2 right R5=R(75 ohm) 3', '3 down R6=R(50 ohm) 4', 'alignY Vin.1 R6.1'],
+        paths: ['1 up corner right R1=R(50 ohm) 2', '2 right R5=R(75 ohm) 3',
+            '3 right corner down R6=R(50 ohm) 4', '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4',
+            'alignY Vin.1 R6.1'],
         annotations: [
             {type: 'rectangle', around: 'R5', extendTo: {node: 4, segment: 'bottom'}, style: 'dotted', padding: 20},
             {type: 'arrow', node: 2, toward: 'R5', label: 'I1', position: 'below'},
@@ -90,7 +91,7 @@ async function exerciseWorkerApi() {
         [nP.C(1e-9), 5, 7],
         ['out', 6, 7]
     );
-    const dcOperatingPoint = dcNetwork.solveDC();
+    const dcOperatingPoint = nP.cascade(dcNetwork, {analysis: {dc: true}}).analysis.dc;
     const biased = nP.nodal(
         [nP.C(1e-9), 100, 10],
         [nP.Tee4(), 11, 10, 12, 13],
@@ -177,7 +178,7 @@ async function exerciseWorkerApi() {
         );
         const four = nP[name]({body: 'external', fList: [1e6], temperature: 310});
         const fourShort = nP.Short({fList: [1e6]});
-        const unpowered = nP.nodal([four, 1, 2, 3, 4], [fourShort, 1], [fourShort, 3], [fourShort, 4], ['out', 2]).solveDC();
+        const unpowered = nP.nodal([four, 1, 2, 3, 4], [fourShort, 1], [fourShort, 3], [fourShort, 4], ['out', 2], {analysis: {dc: true}}).analysis.dc;
         mosfetNetworks.push({point: network.operatingPoint.components[2].qPoint,
             residual: network.operatingPoint.residuals.maxNormalizedResidual, rf: network.out('s21dB', 'NF21dB'),
             fixed, unchanged: template.bias.vgs, graph: nP.schematicGraph(network), svg: nP.schematicSvg(network),

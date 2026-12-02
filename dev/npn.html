@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -28,15 +28,16 @@
         var ce = nP.nodal(
             [q1, 1, 2, 3],
             [short, 3],
-            ['out', 1, 2]
+            ['out', 1, 2],
+            {analysis: {noise: true, intermodulation: {products: ['OIP2sum', 'OIP3lower']}}}
         );
         var curvesData = q1.ivTable();
         var curves = curvesData.out('icmA');
         var fixedBias = q1.bias;
         var response = ce.out('s11dB', 's21dB');
         var stability = ce.out('K', 'deltaMag');
-        var noise = ce.out('NF21dB');
-        var intercepts = ce.out('OIP2sum21dBm', 'OIP3lower21dBm');
+        var noise = ce.out('NF');
+        var intercepts = ce.out('intermodulation');
 
         nP.lineChart({inputTable: [curves], title: '2N3904 common emitter: stepped IB',
             metricPrefix: 'none', xAxisTitle: 'VCE (V)', yAxisTitle: 'IC (mA)'});

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-10-19 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 
 <head>
@@ -14,33 +14,40 @@
         nP.global.Ro = 50;
         nP.global.Temp = 290;
 
+        var options = {analysis: {noise: true}};
         var attenuator = nP.Attn(3, 290);
 
         var defaultAmp = nP.Amp();
         var defaultViaNodal = nP.nodal(
             [defaultAmp, 1, 2],
             [attenuator, 2, 3],
-            ['out', 1, 3]
+            ['out', 1, 3],
+            options
         );
-        var defaultViaCascade = nP.cascade(defaultAmp, attenuator);
+        var defaultViaCascade = nP.cascade(defaultAmp, attenuator, options);
 
         nP.log('Amp() via nodal');
-        nP.log(defaultViaNodal.out('NF21dB', 'noiseFloor'));
+        var defaultViaNodalNoise = defaultViaNodal.out('NF', 'noiseFloor');
+        nP.log(defaultViaNodalNoise);
         nP.log('Amp() via cascade');
-        nP.log(defaultViaCascade.out('NF21dB', 'noiseFloor'));
+        var defaultViaCascadeNoise = defaultViaCascade.out('NF', 'noiseFloor');
+        nP.log(defaultViaCascadeNoise);
 
         var positionalAmp = nP.Amp(20, 4);
         var positionalViaNodal = nP.nodal(
             [positionalAmp, 1, 2],
             [attenuator, 2, 3],
-            ['out', 1, 3]
+            ['out', 1, 3],
+            options
         );
-        var positionalViaCascade = nP.cascade(positionalAmp, attenuator);
+        var positionalViaCascade = nP.cascade(positionalAmp, attenuator, options);
 
         nP.log('Amp(20, 4) via nodal');
-        nP.log(positionalViaNodal.out('NF21dB', 'noiseFloor'));
+        var positionalViaNodalNoise = positionalViaNodal.out('NF', 'noiseFloor');
+        nP.log(positionalViaNodalNoise);
         nP.log('Amp(20, 4) via cascade');
-        nP.log(positionalViaCascade.out('NF21dB', 'noiseFloor'));
+        var positionalViaCascadeNoise = positionalViaCascade.out('NF', 'noiseFloor');
+        nP.log(positionalViaCascadeNoise);
 
         var objectAmp = nP.Amp({
             spars: [
@@ -55,14 +62,17 @@
         var objectViaNodal = nP.nodal(
             [objectAmp, 1, 2],
             [attenuator, 2, 3],
-            ['out', 1, 3]
+            ['out', 1, 3],
+            options
         );
-        var objectViaCascade = nP.cascade(objectAmp, attenuator);
+        var objectViaCascade = nP.cascade(objectAmp, attenuator, options);
 
         nP.log('Amp({...}) via nodal');
-        nP.log(objectViaNodal.out('NF21dB', 'noiseFloor'));
+        var objectViaNodalNoise = objectViaNodal.out('NF', 'noiseFloor');
+        nP.log(objectViaNodalNoise);
         nP.log('Amp({...}) via cascade');
-        nP.log(objectViaCascade.out('NF21dB', 'noiseFloor'));
+        var objectViaCascadeNoise = objectViaCascade.out('NF', 'noiseFloor');
+        nP.log(objectViaCascadeNoise);
     </script>
 </body>
 

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-28 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -22,7 +22,61 @@ If `nP.global.twoTone` is set, constructors also create S and noise rows at the 
 
 Frequency lists may include 0 Hz for digital waveform analysis. Ideal RLC branches use their exact DC circuit limits: a series capacitor opens, a shunt inductor shorts, and a series inductor or shunt capacitor becomes a through connection. Composite branches preserve any resistor that remains in the DC path. `mstep()` and `mbend()` become through connections, and `mcross()` becomes an ideal four-port junction. Their singular impedance or admittance metadata at 0 Hz is recorded as `null`. `mcross()` also uses that junction limit just above DC while its parasitic effects are below one part per million; the full admittance reduction loses precision there. The current `mlin()` and `mclin()` models produce lossless DC transmission even with finite conductor resistivity; they need a separate DC resistance model before their 0 Hz insertion loss can be treated as physical. `Shift90()` remains a frequency-independent phase fixture and should not be used as a physical DC path in a real-waveform analysis.
 
-Electrical constructors attach immutable internal `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` retain their component connections and DC models for `network.solveDC()`. The [shared DC analysis contract](../analysis/dcAnalysis.md) and [constructor-by-constructor DC audit](dcConstructorAudit.md) describe model coverage, topology preservation, missing-model requirements and the planned initial-estimate/nonlinear-refinement workflow. The linear, NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and diode nonlinear network DC solvers are implemented. A network containing `V()` and nonlinear devices automatically solves DC and rebuilds device RF/noise/nonlinear data before RF combination. Its solved result is `network.operatingPoint`. Both diode adapters preserve their own model laws; standalone fixed-Q APIs retain their behavior. New electrical constructors must supply the same descriptor contract and pass export-coverage tests.
+### Request analyses when building the network
+
+Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
+take an optional trailing options object. A packed list of nodal rows is also
+accepted as `nP.nodal(rows, options)`; include the final `['out', ...]` row.
+A component row can be `[r1, 1, 2]` or `['R1', r1, 1, 2]`. The optional
+first string is a unique schematic designator for that occurrence. It does
+not participate in electrical analysis. Named rows also work inside shape
+groups. Designators start with a letter or underscore and may contain letters,
+digits, underscores, and hyphens. The name `out` is reserved.
+
+A direction string may follow the electrical nodes, as in
+`['R1', r1, 1, 2, 'right']` or `['T1', t1, 4, 2, 3, 'T1.2 right down']`.
+Alignment rows follow `out` and precede the options object, for example
+`['R1', 'T1.2', 'alignY']`. The normalizer keeps these drawing instructions
+with the schematic metadata. They use the same renderer as the standalone
+`paths` input and leave the electrical results unchanged.
+
+For example, set `var options = {analysis: {dc: true, noise: true}};` and pass
+it when building a supported two-port. S-parameters are always computed and
+can be displayed with `network.out('s21dB')`.
+
+Use `network.out(...selectors, options)` for all network tables. Each call
+returns one table. Combine frequency-based RF, noise and intermodulation
+measurements in the same call. Read DC and detection in their own calls.
+
+- `dc: true` solves the operating point. For a resistor use
+  `network.out('resistorOhms', 'v12', 'i1mA', {component: r1})`. Omit
+  `component` for all `nP.R()` placements. The same call works with an
+  automatically solved operating point.
+- `noise: true` requests whole-network noise figure and output noise density.
+  Read them with `network.out('NF', 'noiseFloor')`.
+- `intermodulation: true` requests network IM2/IM3, second harmonics and output
+  intercepts. Set `global.twoTone` before creating parts. Use
+  `network.out('NF', 's21mag', 'ip3')` for a combined RF table, where `NF` is
+  noise figure in dB and `ip3` is lower-product output IP3 in dBm. Use
+  `network.out('intermodulation')` for the requested set of product columns.
+  To select that set, use `intermodulation: {products: ['IM3lower', 'OIP3lower']}`.
+- `detection: {frequencyHz: 1e9, inputPowerDbm: {start: -90, stop: -60, points: 7},
+  inputPort: 1, outputNodes: [positive, negative]}` requests weak-signal diode
+  detection. Input power may also be a scalar or an array. Use
+  `network.out('deltaVoltageuV')` for the RF-induced voltage or
+  `network.out('detectedVoltage')` for the total DC output in volts.
+  Choose node labels in the network's DC topology and use `outputPath` for
+  nested nodes. In a two-stage cascade, root nodes 1, 2 and 3 are the
+  input, stage junction and output.
+
+Noise and intermodulation default to input port 1 and output port 2. Use
+`{inputPort, outputPort}` on the corresponding request to select other ports.
+Noise also accepts `source`, `terminations` and `referenceTemperature`.
+The trailing options may also carry the existing `signal` and `inputPort`
+settings. Detection uses its own CW excitation and requires a network without an
+attached modulation signal.
+
+Electrical constructors attach immutable internal `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` retain their component connections and DC models for `analysis.dc`. The [shared DC analysis contract](../analysis/dcAnalysis.md) and [constructor-by-constructor DC audit](dcConstructorAudit.md) describe model coverage, topology preservation, missing-model requirements and the planned initial-estimate/nonlinear-refinement workflow. The linear, NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and diode nonlinear network DC solvers are implemented. A network containing `V()` and nonlinear devices automatically solves DC and rebuilds device RF/noise/nonlinear data before RF combination. Its solved result is `network.operatingPoint`. Both diode adapters preserve their own model laws; standalone fixed-Q APIs retain their behavior. New electrical constructors must supply the same descriptor contract and pass export-coverage tests.
 
 Every n-port constructor uses `nP.global.fList` by default. For an independent frequency grid, pass `{fList: frequencies}`. Constructors that already take an options object accept `fList` in that object. Positional constructors accept it in a final options object after their existing arguments. No-argument fixtures accept the options object as their first argument. `lpfGen()` accepts it after the filter array. The default for every optional `fList` is the current `nP.global.fList` when the component is created.
 
@@ -450,13 +504,13 @@ At 0 Hz the source's incremental S entries are `[s11, s12, s21, s22] = [0, 1, 1,
 
 `.source` reports `{type: 'voltage', voltage, positivePort: 1, negativePort: 2, rfModel: 'open', noiseModel: 'noiseless'}`. The immutable `_dcModel` separately records `V1 - V2 = voltage`; neither port is grounded internally. The source uses the canonical `voltage-source` symbol with the same terminal polarity.
 
-The through S row is only an incremental model: the example above reports `s11Re = -1` at 0 Hz and `1` at 1 MHz. Call `rail.solveDC()` explicitly to solve the 1 V rail. `V()` does not add an RF/FFT signal. DC source constraints and the resulting resistor currents are separate from S-parameters.
+The through S row is only an incremental model: the example above reports `s11Re = -1` at 0 Hz and `1` at 1 MHz. To solve the 1 V rail, request `{analysis: {dc: true}}` in the construction call. `V()` does not add an RF/FFT signal. DC source constraints and the resulting resistor currents are separate from S-parameters.
 
 ## DC operating point
 
-### `nPort.solveDC()`
+### DC request
 
-Call `.solveDC()` on a component or completed `nodal()`, `cas()` or `cascade()` network. It takes no arguments and returns a new immutable plain-data result for a supported linear, NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT or diode nonlinear DC model. Capacitors open, inductors short, and physical/resolved resistances remain. RF measurement ports add no DC loads. Missing physical DC models and unsupported definitions produce errors listing their placement paths. Networks containing `V()` and nonlinear devices run this DC solve automatically before RF combination and expose the result as `.operatingPoint`. Purely linear networks retain explicit `.solveDC()` analysis.
+Request `{analysis: {dc: true}}` from `nodal()` or `cascade()`. For a single component, use `nP.cascade(part, options)`. Use `network.out()` to read tables for a supported linear, NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT or diode nonlinear DC model. Capacitors open, inductors short, and physical/resolved resistances remain. RF measurement ports add no DC loads. Missing physical DC models and unsupported definitions produce errors listing their placement paths. Networks containing `V()` and nonlinear devices run this DC solve automatically before RF combination and expose the result as `.operatingPoint`. Purely linear networks retain explicit `analysis.dc` analysis.
 
 ```js
 // resistorDC: nodes 6 and 7 are the two RF ports.
@@ -484,8 +538,7 @@ var network = nP.nodal(
     ['out', 6, 7]
 );
 var rf = network.out('s11dB', 's21dB', 's12dB', 's22dB');
-var dc = network.solveDC();
-var resistorCurrent = dc.out('i1mA', {component: r1, label: 'R1'}); // table: 5.714285714 mA
+var resistorCurrent = network.out('i1mA', {component: r1, label: 'R1'}); // table: 5.714285714 mA
 // dc.nodes: node 2 = 1 V, node 3 = 0.714285714 V, node 5 = 0.285714286 V.
 // dc.ports: nodes 6 and 7 have voltage null and DC current 0.
 ```
@@ -496,7 +549,7 @@ var resistorCurrent = dc.out('i1mA', {component: r1, label: 'R1'}); // table: 5.
 
 `dc.converged` is true after residual checks. Nonlinear results include `components[].qPoint`, placement-specific `operatingPoints`, `initialEstimate` and `convergence` history. `dc.residuals` reports KCL/scaled equation residuals, `dc.linearSystem` reports rank/unknown count, and `dc.model` retains the immutable construction model. All results support structured cloning. Missing or unsupported nonlinear models throw `DC_UNSUPPORTED_MODELS` with an `issues` array; unsupported numerical ranges or failed residual checks throw `DC_NUMERICAL_FAILURE`.
 
-An explicit `.solveDC()` call returns data while preserving the original RF/noise/signal data and `.dc` curve settings. During automatic analysis, `nodal()`/`cas()` first solve the complete DC network, rebuild independent transistor instances, and then combine their RF response. Original constructor templates remain intact. A failed solve stops RF construction. `DC_NONCONVERGENCE` reports failed nonlinear refinement; `DC_FLOATING_BIAS` reports an undetermined transistor bias. The [engineering contract](../analysis/dcAnalysis.md#implemented-linear-solve) describes reference rules, solver tolerances and numerical limits.
+An explicit `analysis.dc` call returns data while preserving the original RF/noise/signal data and `.dc` curve settings. During automatic analysis, `nodal()`/`cas()` first solve the complete DC network, rebuild independent transistor instances, and then combine their RF response. Original constructor templates remain intact. A failed solve stops RF construction. `DC_NONCONVERGENCE` reports failed nonlinear refinement; `DC_FLOATING_BIAS` reports an undetermined transistor bias. The [engineering contract](../analysis/dcAnalysis.md#implemented-linear-solve) describes reference rules, solver tolerances and numerical limits.
 
 Both returned and automatic `operatingPoint` results provide
 `.out(...selectors, options)`. Select device qPoint fields (`vgs`, `vds`, `ic`,
@@ -1644,7 +1697,7 @@ Here, `stage` is the single attenuator used in the earlier data examples. `chain
 The final options object supports a common `units` map on measurement tables:
 `network.out('s21dB',{units:{frequency:'GHz'}})`,
 `source.out('waveform',{units:{time:'us',voltage:'mV'}})`,
-`dc.out('ic',{component:q1,units:{current:'mA'}})` and
+`network.out('ic',{component:q1,units:{current:'mA'}})` and
 `curves.out('ic',{units:{current:'mA'}})`. Existing calls and selector suffixes
 remain compatible; explicit units override a suffix for the same quantity.
 FFT supports axis units and calibrated voltage through its `dBV` selector;
@@ -1759,7 +1812,8 @@ By default, the source and all terminations are matched. The source and unused-p
 
 ### Weak-signal RF-to-DC analysis
 
-`network.rectify({frequencyHz,inputPowerDbm,inputPort:1,outputNodes:[positive,negative],outputPath:''})`
+`{analysis: {detection: {frequencyHz, inputPowerDbm, inputPort: 1,
+outputNodes: [positive, negative], outputPath: ''}}}`. The detection request
 solves RF-off DC, junction RF voltages and a second-order DC correction on the
 retained network. It supports named/supplied `D()` records; other nonlinear
 families reject. Source power is available dBm into matched RF ports at captured
@@ -1773,9 +1827,9 @@ mod()/signal, compression, charging transient or detector-noise analysis.
 linear endpoint-inclusive sweep (distinct finite endpoints, integer count >=2;
 either direction). Sweeps solve RF-off bias once and return immutable
 `inputPowerDbm` and `results` arrays; each entry has the scalar result fields.
-Scalar and sweep results support `.out(...selectors, {label})`, returning a
+Use `network.out(...selectors, {label})` for scalar and sweep results, returning a
 fresh table with input dBm followed by selected measurements. Select
-`baselineVoltage`, `deltaVoltage`, `voltage` in V, any of these with
+`baselineVoltage`, `deltaVoltage`, `detectedVoltage` in V, any of these with
 `mV`/`uV` suffixes, or `sensitivityVoltsPerWatt` in V/W. The optional label names
 a trace; multiple selectors prefix their measurement names. Use
 `metricPrefix:'none'` for charts/tables. RF-off values remain inspectable as
@@ -2049,7 +2103,7 @@ with the same values produce the same filter without altering caller data.
 
 ## Network composition
 
-These functions create n-port objects from existing n-port objects. They have no default arguments. They preserve internal DC models and placement identity alongside RF data; `solveDC()` reuses these connections without requiring another netlist.
+These functions create n-port objects from existing n-port objects. They have no default arguments. They preserve internal DC models and placement identity alongside RF data; DC analysis reuses these connections without requiring another netlist.
 
 ### `cascade`
 

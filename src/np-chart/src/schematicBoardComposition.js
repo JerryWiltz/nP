@@ -1,7 +1,7 @@
-// Modified: 2026-11-22
+// Modified: 2026-11-27
 // Compose measured boards and direct junction symbols through their electrical boundaries.
 import {automaticRoute, recordBoardRoute, graphWireBoxes} from './schematicBoardGraph';
-import {terminalLeadPoint} from './schematicTerminalGeometry';
+import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 
 function compositionError(message) {
     throw new RangeError(`Schematic board composition: ${message}`);
@@ -261,6 +261,7 @@ function placeDirectItem(item, geometry, grid) {
     let best = null, bestCost = Infinity;
     for (const mirrorX of [false, true]) for (const angle of [0, 90, 180, 270]) {
         const part = geometry.preview(entry, 1, [0, 0], angle, false, mirrorX);
+        if (!matchesTerminalOrientation(entry, leadDirection(entry, part, 1, geometry))) continue;
         let cost = part.ports.reduce((sum, port) => {
             const direction = leadDirection(entry, part, port.port, geometry);
             const input = item.from.includes(port.node);
@@ -273,6 +274,7 @@ function placeDirectItem(item, geometry, grid) {
         }
         if (cost < bestCost) { best = part; bestCost = cost; }
     }
+    if (!best) compositionError('a direct component cannot satisfy its orientation constraint.');
     const placement = geometry.placement(entry, 1, [0, 0], best.rotation, best.mirrorY, best.mirrorX);
     placement.boardTile = {kind: 'component', role: 'junction', id: 'component'};
     // Canonical top-to-bottom geometry gives direct junctions their track order.

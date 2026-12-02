@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # nPort object
 
 An **nPort object** represents an electrical component or an assembled circuit at a set of analysis frequencies. Constructors such as `nP.R()` and `nP.Tee()` return nPorts. So do `nP.nodal()`, `nP.cascade()`, and an nPort's `.cas()` method. The base `nPort` constructor is internal; use these public functions to create one.
@@ -29,7 +29,25 @@ Changing `nP.global` after construction does not recalculate an existing nPort. 
 
 ## Read results with `.out()`
 
-Call `.out(...selectors)` to turn the nPort's complex data into a numeric table. The first row contains column names; each later row starts with frequency in hertz.
+Call `.out(...selectors)` to read one measurement table. RF tables begin
+with a header and have one row per frequency in hertz.
+
+```js
+var rf = network.out('NF', 's21mag', 'ip3');
+var bias = network.out('i1mA', {component: r1});
+var detector = network.out('deltaVoltageuV');
+```
+
+The RF table combines noise figure in dB, transmission magnitude and
+lower-product output IP3 in dBm. `NF`, `noiseFloor` and `ip3` use the
+configured analysis ports, which default to input 1 and output 2. Set
+`global.twoTone` before constructing the parts for IP3.
+
+Use separate calls for DC and detection. DC tables read the requested or
+automatic operating point and have one row per component or node. Detection
+tables read the construction-time detection analysis and have one row per
+input power. `detectedVoltage` selects total detector output including bias,
+while `deltaVoltage` selects the RF-induced change.
 
 An optional final [units map](./output-units.md) selects display units, for
 example `.out('s21dB', {units: {frequency: 'GHz'}})`. Without it, existing units

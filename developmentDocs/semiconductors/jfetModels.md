@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-11-27 -->
 # JFET models
 
 `NJF(options)` and `PJF(options)` return floating three-terminal nPorts in **gate,
@@ -81,7 +81,7 @@ the actual nonlinear laws. Gate leakage remains part of the refined solution.
 Networks containing `V()` solve DC before RF composition. Each placement hands
 `{path, intrinsicVgs, intrinsicVgd, vs}` to its captured builder. The builder
 recalculates RF, active covariance and nonlinear data without modifying templates
-or curves. Mixed JFET/BJT/diode circuits solve together. An explicit `.solveDC()`
+or curves. Mixed JFET/BJT/diode circuits solve together. An explicit `analysis.dc`
 on an unpowered device solves its unpowered state; the constructor Q point is
 not a hidden supply. Without an explicit supply, RF retains the chosen fixed Q.
 

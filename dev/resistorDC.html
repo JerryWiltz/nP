@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -54,10 +54,10 @@
             [r3, 10, 11],
             [short, 11],
             [c2, 5, 7],
-            ['out', 6, 7]
+            ['out', 6, 7],
+            {analysis: {dc: true}}
         );
-        var dc = withSupply.solveDC();
-        var dcCurrent = dc.out('i1mA', {component: r1, label: 'R1'});
+        var dcCurrent = withSupply.out('i1mA', {component: r1, label: 'R1'});
         var withSupplyOut = withSupply.out('s11dB', 's21dB', 's12dB', 's22dB', {label: 'With supply'});
         nP.lineTable({inputTable: [dcCurrent], mount: '#dcCurrent', metricPrefix: 'none'});
         nP.lineChart({

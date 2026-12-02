@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 
 <head>
@@ -114,7 +114,7 @@
             if (!dc || !dc.converged || dc.method !== 'nonlinear') {
                 throw new Error('Expected an automatically solved nonlinear operating point.');
             }
-            var biasTable = dc.out('ibuA', 'icmA', 'iemA', 'vb', 'vc', 've', 'vbe', 'vce',
+            var biasTable = amplifier.out('ibuA', 'icmA', 'iemA', 'vb', 'vc', 've', 'vbe', 'vce',
                 {component: q1, label: 'Q1'});
             var response = amplifier.out('s11dB', 's21dB', 's12dB', 's22dB');
 

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-11-27 -->
 # Avalanche noise diode and plot fits
 
 `NoiseDiode()` is a floating two-port: **1 anode, 2 cathode**. It implements
@@ -24,7 +24,7 @@ record. There is no bias interpolation, temperature scaling or extrapolation.
 
 `qPoint` reports `{id: -0.0167, vd: null, temperature: 300}`. No DC voltage is
 invented: Table 1 and Figure 4 give conflicting voltages. The immutable DC
-descriptor is `requiresModel`; `solveDC()` rejects absent DC conduction data.
+descriptor is `requiresModel`; a DC request rejects absent DC conduction data.
 This device cannot participate in external-bias handoff. An RF-only composition
 does not establish a valid DC bias. Deterministic IM requests reject the absent
 nonlinear current/charge fit, including through composed networks.

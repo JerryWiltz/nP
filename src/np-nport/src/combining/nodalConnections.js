@@ -1,13 +1,45 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-02
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
+import {parseAlignmentRow, parseDrawingHint} from '../../../schematicDirections';
 
-function connectionRow(row) {
-    if (!Array.isArray(row) || row.length < 2 || row[0] === 'out' ||
-        !row[0] || !Array.isArray(row[0].spars)) {
-        throw new TypeError('nodal() needs component rows [nPort, node, ...]; shape groups contain only component rows.');
+function drawingSuffix(value, name, portCount) {
+    return parseDrawingHint(value, name, portCount, (message, kind) => {
+        if (kind === 'terminal') throw new RangeError('nodal() ' + message);
+        const context = kind === 'direction' ? 'drawing hint' + (name ? ' for ' + name : '') + ': ' : '';
+        throw new TypeError('nodal() ' + context + message);
+    });
+}
+
+function connectionRow(row, placements, usedDesignators) {
+    const name = typeof row?.[0] === 'string' ? row[0] : undefined;
+    const offset = name === undefined ? 0 : 1;
+    if (!Array.isArray(row) || row.length < offset + 2 || name === 'out' ||
+        !Array.isArray(row[offset]?.spars)) {
+        throw new TypeError('nodal() needs [nPort, node, ...] or [designator, nPort, node, ...]; shape groups contain only component rows.');
     }
-    return row.slice();
+    if (name !== undefined) {
+        if (!/^[A-Za-z_][\w-]*$/.test(name)) {
+            throw new TypeError('nodal() invalid designator ' + JSON.stringify(name) + '.');
+        }
+        if (usedDesignators.has(name)) throw new RangeError('nodal() duplicate designator ' + JSON.stringify(name) + '.');
+        usedDesignators.add(name);
+    }
+    const nodesEnd = offset + 1 + Math.sqrt((row[offset].spars[0]?.length ?? 1) - 1);
+    const hasDirection = row.length === nodesEnd + 1 && typeof row.at(-1) === 'string';
+    const approach = hasDirection ? drawingSuffix(row.at(-1), name, nodesEnd - offset - 1) : undefined;
+    placements.push({name, approach});
+    return row.slice(offset, hasDirection ? -1 : undefined);
+}
+
+function popAlignments(args) {
+    const alignments = [];
+    const fail = message => { throw new TypeError('nodal() ' + message); };
+    for (let rule = parseAlignmentRow(args.at(-1), fail); rule; rule = parseAlignmentRow(args.at(-1), fail)) {
+        alignments.unshift(rule);
+        args.pop();
+    }
+    return alignments;
 }
 
 function validateConnectionLabels(connections) {
@@ -34,17 +66,19 @@ function validateConnectionLabels(connections) {
 }
 
 export function nodalConnections(input) {
-    const args = input.slice(), connections = [], groups = [];
-    let signalOptions;
-    if (args.length > 1 && !Array.isArray(args.at(-1)) &&
-        Array.isArray(args.at(-2)) && args.at(-2)[0] === 'out') signalOptions = args.pop();
+    const packed = input.length <= 2 && Array.isArray(input[0]) &&
+        input[0].some(row => Array.isArray(row) && row[0] === 'out');
+    const args = packed ? [...input[0], ...input.slice(1)] : input.slice();
+    const connections = [], groups = [], placements = [], usedDesignators = new Set();
+    const signalOptions = args.length > 1 && !Array.isArray(args.at(-1)) ? args.pop() : undefined;
+    const alignments = popAlignments(args);
     const output = args.pop();
     if (!Array.isArray(output) || output[0] !== 'out' || output.length < 2) {
-        throw new TypeError('nodal() needs a final ["out", node, ...] row, optionally followed by signal options.');
+        throw new TypeError('nodal() needs an ["out", node, ...] row, optionally followed by alignments and network options.');
     }
     for (const argument of args) {
         if (Array.isArray(argument)) {
-            connections.push(connectionRow(argument));
+            connections.push(connectionRow(argument, placements, usedDesignators));
             continue;
         }
         if (!argument || typeof argument !== 'object' || !Object.keys(argument).length) {
@@ -57,7 +91,7 @@ export function nodalConnections(input) {
             const components = [];
             for (const row of rows) {
                 components.push(connections.length);
-                connections.push(connectionRow(row));
+                connections.push(connectionRow(row, placements, usedDesignators));
             }
             groups.push({name, components});
         }
@@ -65,5 +99,5 @@ export function nodalConnections(input) {
     if (!connections.length) throw new TypeError('nodal() requires at least one component row.');
     connections.push(output.slice());
     validateConnectionLabels(connections);
-    return {connections, groups, signalOptions};
+    return {connections, groups, placements, alignments, signalOptions};
 }

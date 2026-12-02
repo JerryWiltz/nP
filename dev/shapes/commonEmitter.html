@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -58,8 +58,7 @@
         );
 
         var response = amplifier.out('s11dB', 's21dB');
-        var operatingPoint = amplifier.operatingPoint;
-        var transistorPoint = operatingPoint.out('vbe', 'vce', 'icmA', {component: q1, label: 'Q1'});
+        var transistorPoint = amplifier.out('vbe', 'vce', 'icmA', {component: q1, label: 'Q1'});
 
         var drawing = nP.schematic(amplifier);
         nP.lineTable({inputTable: [transistorPoint], metricPrefix: 'none'});

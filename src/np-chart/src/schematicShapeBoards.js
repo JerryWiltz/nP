@@ -1,4 +1,4 @@
-// Modified: 2026-11-25
+// Modified: 2026-11-26
 // Declarative board settings consumed by the schematic layout interpreter.
 
 function twoTerminalSlot(name, symbols) {
@@ -339,12 +339,43 @@ function differentialDetectorBoard(supplyBypass) {
 const diodeDetectorVariants = [true, false].map(diodeDetectorBoard);
 const differentialDetectorVariants = [true, false].map(differentialDetectorBoard);
 
+function onePortLadderBoard() {
+    return {
+        name: 'ladder', version: 1, layout: 'ladder', variant: 'one-port',
+        match: {externalPortCount: 1, coverAllComponents: true,
+            paths: [{bind: 'mainParts', from: {externalPort: 1}, through: {portCounts: [2, 3]},
+                until: {portCount: 1}, minimum: 1}],
+            attachments: [{bind: 'branches', on: 'mainParts', from: 'unusedPorts',
+                through: {portCount: 2}, until: {portCount: 1}, minimum: 0, minimumBranches: 1}]},
+        board: {grid: 10, from: {externalPort: 1}, origin: [40, 100], direction: 'right',
+            wireBoxLength: 80,
+            tiles: [{kind: 'wire', slot: 'input'},
+                {kind: 'component', source: 'mainParts', role: 'mainPart', repeat: 'oneOrMore',
+                    between: {kind: 'wire', slot: 'between'}}],
+            attachments: [{source: 'branches', direction: 'down', tiles: [
+                {kind: 'wire', slot: 'entry'},
+                {kind: 'component', source: 'parts', role: 'shuntPart', repeat: 'zeroOrMore',
+                    between: {kind: 'wire', slot: 'between'}},
+                {kind: 'wire', slot: 'termination'},
+                {kind: 'component', source: 'termination', role: 'termination', repeat: 'one'}
+            ]}]
+        }
+    };
+}
+
 export const schematicShapeBoards = {
     diodeDetector: {...diodeDetectorVariants[0], detect: true, interface: {from: [1], to: []}, alternatives: diodeDetectorVariants.slice(1)},
     differentialDetector: {...differentialDetectorVariants[0], detect: true, interface: {from: [1], to: []}, alternatives: differentialDetectorVariants.slice(1)},
     commonSource: {...commonSourceVariants[0], detect: true, interface: {from: [1], to: [2]}, alternatives: commonSourceVariants.slice(1)},
     commonEmitter: {...commonEmitterVariants[0], detect: true, interface: {from: [1], to: [2]},
         alternatives: commonEmitterVariants.slice(1)},
+    mesh: {
+        name: 'mesh', version: 1, layout: 'mesh', automatic: true, match: {},
+        board: {automatic: true, flow: 'right', branches: 'down', loopArrangement: 'rectangular',
+            grid: 10, origin: [160, 120], componentGap: 240, branchGap: 200,
+            wireBoxLength: 60, externalPortLead: 160, cornerSize: 10,
+            clearance: 20, routingMargin: 800, bendCost: 20, allowCrossings: true}
+    },
     generic: {
         name: 'generic',
         version: 1,
@@ -417,7 +448,7 @@ export const schematicShapeBoards = {
                 through: {portCounts: [2, 3]}, minimum: 1}],
             attachments: [{bind: 'branches', on: 'mainParts', from: 'unusedPorts',
                 through: {portCount: 2}, until: {portCount: 1},
-                minimum: 1, minimumBranches: 1}]
+                minimum: 0, minimumBranches: 1}]
         },
         board: {
             grid: 10,
@@ -433,14 +464,15 @@ export const schematicShapeBoards = {
                 tiles: [
                     {kind: 'wire', slot: 'entry'},
                     {kind: 'component', source: 'parts', role: 'shuntPart',
-                        repeat: 'oneOrMore', between: {kind: 'wire', slot: 'between'}},
+                        repeat: 'zeroOrMore', between: {kind: 'wire', slot: 'between'}},
                     {kind: 'wire', slot: 'termination'},
                     {kind: 'component', source: 'termination', role: 'termination', repeat: 'one'}
                 ]}],
             origin: [40, 100],
             direction: 'right',
             wireBoxLength: 80,
-        }
+        },
+        alternatives: [onePortLadderBoard()]
     },
     edgeCoupledFilter: {
         name: 'edgeCoupledFilter',

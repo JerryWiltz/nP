@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -34,8 +34,7 @@
             [c2, 7, 101],
             ['out', 100, 101]
         );
-        var dc = network.operatingPoint;
-        var bias = dc.out('vd', 'idmA', {component: d1, label: 'D1'});
+        var bias = network.out('vd', 'idmA', {component: d1, label: 'D1'});
         var current = d1.ivTable({vd: {start: -4.8, stop: -4.4, points: 81}});
         var currentMa = current.out('idmA');
         var response = network.out('s11dB', 's21dB');

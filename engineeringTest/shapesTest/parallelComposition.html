@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- Modified: 2026-12-02 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Parallel and nested shape composition</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
+    section { margin: 2rem 0 3rem; }
+  </style>
+</head>
+<body>
+  <h1>Parallel and nested shape composition</h1>
+  <p>The drawing directions and alignments come from the nodal rows.</p>
+  <section>
+    <h2>Two resistor paths between ideal tees</h2>
+    <div id="parallel"></div>
+  </section>
+  <section>
+    <h2>Series and ladder paths between ideal tees</h2>
+    <div id="different-paths"></div>
+  </section>
+  <section>
+    <h2>Nested splitter, two amplifiers and a ladder feeding Tee4</h2>
+    <div id="nested"></div>
+  </section>
+  <section>
+    <h2>Three paths ending at separate output ports</h2>
+    <div id="separate-outputs"></div>
+  </section>
+  <section id="wilkinson-three-way">
+    <h2>Three-way Wilkinson divider at 2 GHz</h2>
+    <p>Three 86.60 Ω quarter-wave microstrip arms feed the outputs. Three 150 Ω resistors connect the outputs in a delta.</p>
+    <div id="wilkinson-drawing"></div>
+    <div id="wilkinson-results"></div>
+  </section>
+  <script>
+    // Two resistor paths between ideal tees
+    var g = nP.global;
+    g.fList = [2e9];
+    var inputTee = nP.Tee();
+    var outputTee = nP.Tee();
+    var r1 = nP.R(50);
+    var r2 = nP.R(75);
+    var parallel = nP.nodal(
+      ['T1', inputTee, 1, 10, 20, 'T1.3 left corner up'],
+      ['R1', r1, 10, 30, 'R1.1 up corner right'],
+      ['R2', r2, 20, 40, 'R2.2 down corner left'],
+      ['T2', outputTee, 2, 40, 30, 'T2.3 right corner down'],
+      ['out', 1, 2]
+    );
+    nP.schematic(parallel, {
+      mount: '#parallel'
+    });
+
+    // Series and ladder on separate tracks
+    var shuntTee = nP.Tee();
+    var c1 = nP.C(1e-12);
+    var short1 = nP.Short();
+    var differentPaths = nP.nodal(
+      ['T1', inputTee, 1, 10, 20, 'T1.1 right'],
+      ['R1', r1, 10, 30, 'R1.1 up corner right'],
+      ['T2', shuntTee, 21, 20, 22, 'T2.2 down corner right'],
+      ['C1', c1, 21, 23, 'C1.1 down'],
+      ['S1', short1, 23, 'down'],
+      ['R2', r2, 22, 40, 'R2.2 down corner left'],
+      ['T3', outputTee, 2, 40, 30, 'T3.3 right corner down'],
+      ['out', 1, 2]
+    );
+    nP.schematic(differentPaths, {
+      mount: '#different-paths'
+    });
+
+    // Nested splitter with two amplifiers and a third, ladder track
+    var nestedTee = nP.Tee();
+    var outputTee4 = nP.Tee4();
+    var amp1 = nP.Amp(10);
+    var amp2 = nP.Amp(15);
+    var nested = nP.nodal(
+      ['T1', inputTee, 1, 10, 20, 'T1.1 right'],
+      ['T2', nestedTee, 10, 11, 12, 'T2.1 up corner right'],
+      ['A1', amp1, 11, 30, 'A1.1 up corner right'],
+      ['A2', amp2, 12, 40, 'A2.1 down corner right'],
+      ['T3', shuntTee, 21, 20, 22, 'T3.2 down corner right'],
+      ['C1', c1, 21, 23, 'C1.1 down'],
+      ['S1', short1, 23, 'down'],
+      ['R1', r2, 22, 50, 'R1.2 down corner left'],
+      ['X1', outputTee4, 2, 50, 40, 30, 'X1.4 right corner down'],
+      ['out', 1, 2]
+    );
+    nP.schematic(nested, {
+      mount: '#nested'
+    });
+
+    // Three separate outputs: splitting does not require recombination
+    var threeOutputs = nP.nodal(
+      ['T1', inputTee, 1, 10, 20, 'T1.1 right'],
+      ['T2', nestedTee, 10, 11, 12, 'T2.1 up corner right'],
+      ['R1', r1, 11, 30, 'R1.1 up corner right'],
+      ['R2', r2, 12, 40, 'R2.1 down corner right'],
+      ['R3', r1, 20, 50, 'R3.1 down corner right'],
+      ['out', 1, 30, 40, 50]
+    );
+    nP.schematic(threeOutputs, {
+      mount: '#separate-outputs'
+    });
+
+    // Three-way Wilkinson with delta isolation resistors
+    g.Ro = 50;
+    var tee4 = nP.Tee4();
+    // Width and quarter-wave length for 50 × sqrt(3) ohms at 2 GHz on the default substrate.
+    var arm = nP.mlin({width: 0.000139457, length: 0.015057264});
+    var isolation = nP.R(150);
+    var wilkinson = nP.nodal(
+      ['X1', tee4, 1, 10, 11, 12, 'X1.1 right'],
+      ['TL1', arm, 10, 20, 'TL1.1 up corner right'],
+      ['TL2', arm, 11, 21, 'TL2.1 right'],
+      ['TL3', arm, 12, 22, 'TL3.1 down corner right'],
+      ['X2', tee4, 30, 20, 32, 2, 'X2.2 right'],
+      ['X3', tee4, 34, 21, 31, 3, 'X3.2 right'],
+      ['X4', tee4, 33, 22, 35, 4, 'X4.1 right corner down corner left corner up'],
+      ['R1', isolation, 30, 31, 'R1.1 down'],
+      ['R2', isolation, 34, 35, 'R2.1 down'],
+      ['R3', isolation, 32, 33, 'R3.1 up corner right'],
+      ['out', 1, 2, 3, 4],
+      ['TL1.1', 'TL2.1', 'TL3.1', 'alignX']
+    );
+    var wilkinsonDrawing = nP.schematic(wilkinson, {
+      mount: '#wilkinson-drawing',
+      showBox: true
+    });
+    var wilkinsonResults = wilkinson.out('s11dB', 's21dB', 's31dB', 's41dB', 's23dB', 's24dB', 's34dB');
+    nP.lineTable({
+      inputTable: [wilkinsonResults],
+      mount: '#wilkinson-results'
+    });
+  </script>
+</body>
+</html>

@@ -1,7 +1,86 @@
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-12-02 -->
 # Schematics
 
 `nP.schematic(network)` draws an RF network using its component symbols and electrical connections. You can draw a component, a network returned by `nP.nodal()` or `nP.cascade()`, or a transmitter–circuit–receiver path. Each call adds a drawing to the page; in the REPL, it appears in Output.
+
+A named nodal row such as `['R17', r1, 2, 3]` keeps the designator `R17`
+in every layout. The resistor value still comes from `r1`. The renderer
+assigns designators to unnamed rows in netlist order, skipping names already
+supplied by named rows. Drawing descriptions use the designators in their
+`paths` entries.
+
+## Put directions and alignments in a nodal network
+
+Append a direction string after the component's node numbers and put alignment
+rows after `['out', ...]`. Draw the same network you use for analysis.
+
+```js
+nP.global.fList = [1e9];
+var r1 = nP.R(50);
+var tee = nP.Tee();
+var short = nP.Short();
+
+var network = nP.nodal(
+    ['R1', r1, 1, 2, 'right'],
+    ['T1', tee, 4, 2, 3, 'T1.2 right'],
+    ['S1', short, 4, 'down'],
+    ['out', 1, 3],
+    ['R1', 'T1', 'alignY']
+);
+var drawing = nP.schematic(network);
+```
+
+Use `right`, `left`, `up`, or `down`. Put `corner` between perpendicular
+directions, as in `'T5.2 right corner down'`. Append `mirror` to reflect a
+symbol across its approach.
+The renderer can infer the terminal at network port 1 or from a single established
+incoming connection for a multiport part. Qualify the direction with
+`designator.terminal` when the choice is ambiguous. Two-terminal rows with a
+plain direction default to terminal 1 when they are away from network port 1.
+An omitted direction follows an earlier connected run where available.
+
+Alignment references such as `T1` use the symbol center, while `T1.2` uses
+terminal 2. Hinted networks use the same layout rules as `paths`. The renderer
+places symbols and routes wires before placing captions and labels. A single
+direction requires a straight wire. For drawings that use named or automatic
+shapes, use ordinary rows without drawing instructions.
+
+## Point a junction in a specific direction
+
+Use `junctions` when a drawing needs a particular junction orientation. In
+this example, `t1` is the original `Tee()` or `Tee4()` object used once in
+`network`'s `nodal()` connections.
+
+```js
+var drawing = nP.schematic(network, {
+  junctions: [{component: t1, port1: 'south'}]
+});
+```
+
+`north`, `east`, `south` and `west` refer to the direction port 1 leaves the
+symbol in the finished drawing. The layout engine chooses the remaining
+orientation and routes the numbered terminals without changing the circuit.
+On a fixed shape, the direction must agree with the shape's geometry. Use
+`shapes: ['generic']` for automatic placement when a fixed shape conflicts.
+
+## Set a resistor or source axis
+
+Use `axes` for straight two-terminal parts such as resistors and voltage
+sources. It can be used in the same call as `junctions`.
+
+```js
+var drawing = nP.schematic(network, {
+  axes: [
+    {component: r1, axis: 'horizontal'},
+    {component: v1, axis: 'vertical'}
+  ]
+});
+```
+
+The axis sets whether the terminals are side by side or above and below.
+The renderer chooses which way the part faces along that axis, keeping the
+numbered terminal connections and source polarity. Pass the original component
+object used once in the `nodal()` connections.
 
 ## Draw from a schematic description
 
@@ -11,19 +90,24 @@ For a note, article or presentation, pass a drawing description instead of const
 // Draw two resistors without an RF calculation
 var mySchematic = {
   paths: [
-    '45 right R1=R(50 ohm) 37',
-    '37 right R2=R(75 ohm) 1'
-  ],
-  annotations: [
-    {type: 'port', number: 1, node: 45, side: 'left'},
-    {type: 'port', number: 2, node: 1, side: 'right'}
+    'R1, R(50 ohm) 45 37, R1.1 right',
+    'R2, R(75 ohm) 37 1, R2.1 right',
+    ['out', 45, 1]
   ]
 };
 
 var mySchematicSVG = nP.schematic(mySchematic);
 ```
 
-Each line names its starting node, approach direction, component instance and canonical symbol, and ending node. Values in parentheses are display text. Shared node numbers join the paths; they need not match the external port numbers. A source or closed loop is optional. Multiport symbols use full terminal lists, for example `'1 right T1=Tee[1,2,3] 10 1 2'`; a mirrored part adds `mirror` at the end of its line. Alignment instructions such as `'alignY Vin.1 R6.1'` use actual component terminals.
+The three fields give the designator, symbol and nodes, and drawing hint. List one node per terminal in terminal order. For example, `'T1, Tee 10 1 2, T1.2 right mirror'` puts node 10 on terminal 1 and approaches terminal 2. A hint with only directions approaches terminal 1. Values in parentheses are display text. Shared node numbers join the paths.
+
+The `out` row numbers ports in order, just like `nodal()`. Here port 1 is at node 45 and port 2 is at node 1. At an open end, the renderer derives the label side from the wire direction. Use port annotations instead of the `out` row when you need explicit port numbers, reference nodes, or label sides. Other annotations work with either form.
+
+Existing path sentences such as `'1 right T1=Tee[1,2,3] 10 1 2 mirror'` also work. Use the same alignment row in `paths` and `nodal()`, for example `['Vin.1', 'R6.1', 'alignY']`. Bare designators select symbol centers. Older verb-first strings such as `'alignY Vin.1 R6.1'` still work for terminals.
+
+Write `corner` between perpendicular wire directions, as in `'11 up corner right R1=R 6'`. A single direction draws a straight wire. Each `corner` specifies exactly one turn. Drawing objects and hinted networks report a path error if a route conflicts with a terminal, alignment, or obstacle, or if distinct wires overlap or touch along the same straight line.
+
+For drawing objects and hinted networks, the engine places symbols and wires first. Unaligned one-terminal parts on a one-corner route are placed close to the connected symbol, starting with 40 drawing units per straight segment. When a series branch leaves a junction through one corner, the engine tries the shortest clear first leg, starting at 40 drawing units. It moves the branch together and respects explicit alignments. Circled node numbers have first choice of label space near their wire dots. They share a baseline where there is room near each dot. The engine places component captions, port labels and arrows afterward.
 
 The [Schematic authoring example](./repl#example-schematic-authoring) shows a voltage source, source/load resistors and a series-resistor DUT, with a dotted enclosure, voltage labels, inward current arrows and reference-node port annotations. This is drawing input; selecting `V` source artwork does not run a voltage-source model. The returned `.svgText` and **Save SVG** button provide self-contained vector artwork for Inkscape. The existing nPort workflow below remains available.
 
@@ -84,7 +168,7 @@ Three kinds of information work together:
 - **Network connections** specify which terminals are electrically joined. These remain authoritative throughout the drawing process.
 - **Shapes** guide the placement of those parts and their connecting wires into a recognizable schematic.
 
-For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with tee-led shunt branches drawn downward to their terminations. Its series and shunt arms can each contain several components. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
+For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with tee-led shunt branches drawn downward to their terminations. Its series and shunt arms can each contain several components; a tee branch may also connect directly to a one-port termination such as `nP.Short()`. The ladder shape also supports a one-port form: the main path ends at a one-port termination, while a tee branch is separately terminated. `mesh` arranges a nodal network with multiple independent loops from its internal junctions and component connections. Its internal placement is independent of external port count and location. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
 
 You can begin with **`nP.schematic(network)`**. The renderer recognizes supported whole-network shapes automatically and uses a generic drawing when it cannot find a complete match. For a larger network containing several recognizable sections, your knowledge of where those sections begin and end becomes valuable. The current detector cannot automatically divide every flat netlist into the sections an engineer has in mind. Supplying shape groups gives it that information and makes a familiar layout more dependable. The groups affect the drawing while preserving the electrical analysis.
 
@@ -232,7 +316,7 @@ nP.schematic(differentialDetector, {shapes: ['differentialDetector']});
 ```
 
 Both have one external RF input. Measure DC at internal node labels with
-`rectify()`; an extra RF output would add another RF termination.
+`analysis.detection`; an extra RF output would add another RF termination.
 
 `diodeDetector` matches an input Tee with a grounded L or R return, a diode and
 an output Tee feeding separate grounded load-resistor and bypass-capacitor
@@ -258,6 +342,10 @@ These newer shapes may be absent from older/pinned bundles.
 ## Returned API, labels and controls
 
 The return object contains `{svg, graph, topology, detected, error}`. `svg` is the displayed SVG element; `graph` contains drawing geometry and `topology` summarizes electrical connections. The detected object has the same form as the existing shape options and can be reused. On failure, the function displays an inline error and returns null drawing properties with an `Error` in `error`; its independent detected result is retained and later JavaScript continues. A drawing error does not change the already-computed network's electrical results.
+
+## Show layout boxes
+
+Set `showBox: true` in the options to show thin blue outlines around components, straight wire segments and corners. This works with nodal networks and drawing objects with `paths`. Component outlines have a small display gap so they stay visible beside the symbol borders. The outlines leave the schematic layout in place and are hidden by default.
 
 ## Dot options
 
@@ -297,10 +385,14 @@ var l1 = nP.L(45.65360855435164e-9);
 nP.schematic(l1, {significantDigits: 4});
 ```
 
-Numeric resistor, inductor and capacitor captions use engineering prefixes,
-for example 10 kΩ, 1 µH and 100 pF, with the requested significant digits.
+Component captions center the designator above the value on two lines.
+In drawing objects and hinted networks, captions use nearby open space when
+their usual positions would crowd each other.
+For example, a 5670 Ω resistor shows `R1` above `5.67K`. Inductors and
+capacitors retain units such as `1 µH` and `100 pF`. A designator with no
+value occupies one line.
 
-The precision option changes only printed numeric nPort labels. Drawing-input captions remain display text. The circuit calculation and numeric values in `graph` and `topology` keep their original precision. The drawing opens at its natural scale and grows to its full height; wide drawings scroll horizontally. **Fit drawing** scales to the available width, and **Actual size** restores the natural scale. **Copy as png** copies the whole drawing. **Save SVG** downloads the same vector geometry, available as `drawing.svgText`, for editing or publication.
+The same `significantDigits` setting formats numeric resistor, inductor and capacitor values in both drawing objects and hinted networks. Free-form captions are display text. Both inputs place circled node numbers and captions in the same spatial order. The circuit calculation and numeric values in `graph` and `topology` keep their original precision. The drawing opens at its natural scale and grows to its full height; wide drawings scroll horizontally. **Fit drawing** scales to the available width, and **Actual size** restores the natural scale. **Copy as png** copies the whole drawing. **Save SVG** downloads the same vector geometry, available as `drawing.svgText`, for editing or publication.
 
 Named-node labels use measured rounded enclosures at normal text size rather
 than shrinking a long name into a fixed circle. Ordinary short numeric node IDs

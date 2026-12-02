@@ -1,4 +1,4 @@
-// Modified: 2026-11-22
+// Modified: 2026-11-27
 // A continuous canonical lead can serve both endpoint terminals.
 export function terminalLeadPoint(symbol, portNumber) {
     const terminal = symbol.ports[portNumber - 1];
@@ -8,4 +8,10 @@ export function terminalLeadPoint(symbol, portNumber) {
         if (same(lead.at(-1))) return lead.slice().reverse().find(point => !same(point));
     }
     return undefined;
+}
+
+export function matchesTerminalOrientation({port1Direction, port1Axis}, lead) {
+    if (port1Direction) return lead && lead.every((value, axis) => Math.sign(value) === port1Direction[axis]);
+    if (port1Axis !== undefined) return lead && lead[port1Axis] !== 0 && lead[1 - port1Axis] === 0;
+    return true;
 }

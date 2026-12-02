@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -18,7 +18,7 @@ test('linear DC output selects original parts, units, current signs and fresh ta
     setup();
     const {network, r, v} = driven(nP.R(0));
     const before = structuredClone({spars: network.spars, noise: network.noise});
-    const dc = network.solveDC(), json = JSON.stringify(dc);
+    const dc = nP.cascade(network, {analysis: {dc: true}}).analysis.dc, json = JSON.stringify(dc);
     const output = dc.out('v12', 'i1mA', 'i2uA', {component: r, label: 'R1'});
     assert.deepEqual(output[0], ['Component', 'v12 (V)', 'i1 (mA)', 'i2 (µA)']);
     assert.equal(output[1][0], 'R1');
@@ -36,22 +36,44 @@ test('linear DC output selects original parts, units, current signs and fresh ta
     assert.throws(() => dc.out('i1', {component: nP.R(175)}), /not found/);
 });
 
+test('resistorOhms reads nominal nP.R values and selects resistor placements in mixed networks', () => {
+    setup();
+    const line = nP.mlin({resistivity: 0, lossTangent: 0.01});
+    assert.ok(line.microstrip.analysis[0].dielectricLossDbPerMeter > 0);
+    const r2 = nP.R(0);
+    const {network, r: r1} = driven(nP.cascade(line, r2));
+    const analyzed = nP.cascade(network, {analysis: {dc: true}});
+    const all = analyzed.out('resistorOhms', 'v12', 'i1mA');
+    assert.deepEqual(all[0], ['Component', 'R (Ω)', 'v12 (V)', 'i1 (mA)']);
+    assert.deepEqual(all.slice(1).map(row => row[1]), [175, 0]);
+    close(all[1][2], 175 * all[1][3] / 1000);
+    assert.ok(all[1][3] > 0);
+    close(all[2][2], 0);
+    close(all[2][3], all[1][3]);
+    const selected = analyzed.out('resistorOhms', {component: r1, label: 'R1', units: {resistance: 'kohm'}});
+    assert.deepEqual(selected[0], ['Component', 'R (kΩ)']);
+    assert.equal(selected.length, 2);
+    assert.equal(selected[1][0], 'R1');
+    close(selected[1][1], 0.175);
+    assert.throws(() => analyzed.out('resistorOhms', {component: line}), /requires an nP.R\(\) component/);
+});
+
 test('typed nodes, node differences and terminal differences preserve floating gauges', () => {
     setup();
     const source = nP.V(2), wire = nP.Short();
-    const floating = source.solveDC();
+    const floating = nP.cascade(source, {analysis: {dc: true}}).analysis.dc;
     assert.equal(floating.out('v1', {component: source})[1][1], 'undetermined');
     close(floating.out('v12', 'v21mV', {component: source})[1][1], 2);
     close(floating.out('v21mV', {component: source})[1][1], -2000);
     close(floating.out('voltageuV', {nodes: [1, 2]})[1][1], 2e6);
     close(floating.out('voltage', {nodes: [1, 1]})[1][1], 0);
     assert.equal(floating.out('voltage', {node: 1})[1][1], 'undetermined');
-    const typed = nP.nodal([source, 1, '1'], [wire, '1'], ['out', 1]).solveDC();
+    const typed = nP.nodal([source, 1, '1'], [wire, '1'], ['out', 1], {analysis: {dc: true}}).analysis.dc;
     close(typed.out('voltage', {node: 1})[1][1], 2);
     close(typed.out('voltage', {node: '1'})[1][1], 0);
     assert.deepEqual(typed.out('voltage')[0], ['Node', 'voltage (V)']);
     assert.notEqual(typed.out('voltage', {node: 1})[1][0], typed.out('voltage', {node: '1'})[1][0]);
-    const open = nP.C().solveDC();
+    const open = nP.cascade(nP.C(), {analysis: {dc: true}}).analysis.dc;
     assert.equal(open.out('v12')[1][1], 'undetermined');
     assert.equal(open.out('i1')[1][1], 0);
 });
@@ -60,12 +82,12 @@ test('reused templates reject ambiguity; placement paths and nested component id
     setup();
     const r = nP.R(50), ground = nP.Short(), source = nP.V(1), tee = nP.Tee();
     const network = nP.nodal([tee, 1, 2, 3], [source, 1, 4], [ground, 4], [r, 2, 5], [r, 5, 6], [ground, 6], ['out', 3]);
-    const dc = network.solveDC();
+    const dc = nP.cascade(network, {analysis: {dc: true}}).analysis.dc;
     assert.throws(() => dc.out('i1mA', {component: r}), /reused at p4, p5/);
     close(dc.out('v12', {component: 'p4'})[1][1], .5);
     close(dc.out('i1mA', {component: 'p5'})[1][1], 10);
     const childR = nP.R(25), childC = nP.C(1e-9), child = nP.cascade(childR, childC);
-    const parent = nP.nodal([child, 10, 20], ['out', 10, 20]).solveDC();
+    const parent = nP.nodal([child, 10, 20], ['out', 10, 20], {analysis: {dc: true}}).analysis.dc;
     assert.equal(parent.out('i1', {component: childR})[1][1], 0);
     assert.equal(parent.out('v12', {component: childR})[1][1], 0);
     assert.equal(parent.out('voltage', {path: 'p1', nodes: [1, 2]})[1][1], 0);
@@ -81,7 +103,7 @@ test('automatic FET bias results have the same reader as explicit solving and te
         const point = dc.components.find(part => part.constructorName === kind).qPoint;
         assert.deepEqual(table[0], ['Component', 'vgs (V)', 'vds (V)', 'id (mA)']);
         close(table[1][1], point.vgs); close(table[1][2], point.vds); close(table[1][3], point.id * 1000);
-        assert.deepEqual(network.solveDC().out('vgs', 'vds', 'idmA', {component: q, label: 'Q1'}), table);
+        assert.deepEqual(nP.cascade(network, {analysis: {dc: true}}).analysis.dc.out('vgs', 'vds', 'idmA', {component: q, label: 'Q1'}), table);
         assert.equal(JSON.stringify(q), before);
     }
 });
@@ -104,7 +126,7 @@ test('BJT named emitter current preserves its outward convention while terminal 
 test('nonunique ideal-source currents remain undetermined in displayed tables', () => {
     setup();
     const a = nP.V(2), b = nP.V(2), tee = nP.Tee(), short = nP.Short();
-    const dc = nP.nodal([tee, 1, 2, 3], [a, 2, 4], [short, 4], [b, 3, 5], [short, 5], ['out', 1]).solveDC();
+    const dc = nP.nodal([tee, 1, 2, 3], [a, 2, 4], [short, 4], [b, 3, 5], [short, 5], ['out', 1], {analysis: {dc: true}}).analysis.dc;
     assert.equal(dc.out('i1mA', {component: a})[1][1], 'undetermined');
     close(dc.out('v12', {component: b})[1][1], 2);
 });
@@ -123,14 +145,14 @@ test('diode and PIN tables use solved currents and storage resistance rather tha
             close(dc.out('bulkResistancekohm', {component: part})[1][1], solved.smallSignal.bulkResistance / 1000);
         }
     }
-    const rectified = singleDetector().rectify({frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: ['load', 'ground']});
+    const rectified = nP.cascade(singleDetector(), {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: ['load', 'ground']}}}).analysis.detection;
     assert.equal(typeof rectified.operatingPoint.out, 'function');
     assert.equal(rectified.operatingPoint.out('voltage', {node: 'load'})[1][1], 0);
 });
 
 test('invalid selectors, dimensions, measurements and ambiguous options fail without changing data', () => {
     setup();
-    const r = nP.R(50), dc = r.solveDC(), before = JSON.stringify(dc);
+    const r = nP.R(50), dc = nP.cascade(r, {analysis: {dc: true}}).analysis.dc, before = JSON.stringify(dc);
     for (const selectors of [[], ['typo'], ['__proto__'], [7], ['i1V'], ['v1A'], ['v1', 'v1V'], ['v3'], ['i100'],
         ['v1', null], ['v1', {label: ''}], ['v1', {unknown: true}], ['v1', {component: 3}],
         ['i1', {component: 'absent'}], ['ic', {component: r}], ['voltage', {node: {}}],

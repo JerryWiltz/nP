@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -59,7 +59,7 @@ test('external diode bias agrees with independent ngspice forward, reverse, brea
         assert.equal(dc.method, 'nonlinear');
         assert.equal(dc.convergence.history.at(-1).sourceScale, 1);
         assert.ok(Object.isFrozen(dc.operatingPoints[0]));
-        close(network.solveDC().components[4].qPoint.id, point.id, 1e-11);
+        close(nP.cascade(network, {analysis: {dc: true}}).analysis.dc.components[4].qPoint.id, point.id, 1e-11);
         assert.deepEqual(snapshot(diode), before);
     }
 });
@@ -156,7 +156,7 @@ test('floating diode loops preserve voltage differences without assigning absolu
 test('standalone DC does not use the construction Q point as a supply, and solved states validate context and domain', () => {
     for (const name of ['D', 'diode1N4148']) {
         const diode = nP[name](), before = snapshot(diode);
-        const point = diode.solveDC().components[0].qPoint;
+        const point = nP.cascade(diode, {analysis: {dc: true}}).analysis.dc.components[0].qPoint;
         close(point.vd, 0); close(point.id, 0);
         assert.deepEqual(snapshot(diode), before);
         assert.throws(() => diode._withOperatingPoints([{path: '', vd: NaN, junctionVoltage: 0}]), /finite/);

@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import {withCurveOutput} from '../../curveOutput';
 import {global} from '../../../../np-global/src/global';
 import {nPort} from '../../nPort';
@@ -41,7 +41,7 @@ export function hemtConstructor(options) {
     if (!Number.isFinite(temperature) || temperature <= 0) throw new RangeError('HEMT temperature must be positive kelvin.');
     const settings = componentSettings(global, options), frequencies = analysisFrequencies(settings);
     if (!frequencies.length || frequencies.some(f => !Number.isFinite(f) || f <= 0) || !Number.isFinite(settings.Ro) || settings.Ro <= 0) {
-        throw new RangeError('HEMT requires positive RF frequencies and positive reference impedance; use ivTable/solveDC for DC.');
+        throw new RangeError('HEMT requires positive RF frequencies and positive reference impedance; use ivTable or analysis.dc for DC.');
     }
     const input = options.qPoint === undefined ? {} : options.qPoint;
     properties(input, ['vgs', 'vds'], 'HEMT qPoint');

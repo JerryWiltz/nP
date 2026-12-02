@@ -1736,15 +1736,15 @@ export const schematicSymbols = {
         ],
         "bounds": [
             76,
-            56,
+            36,
             184,
-            104
+            124
         ],
         "bodyBounds": [
             100,
-            60,
+            40,
             160,
-            100
+            120
         ],
         "leads": [
             [

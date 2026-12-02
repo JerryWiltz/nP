@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -170,6 +170,6 @@ test('handoff rejects missing/duplicate/unknown points, malformed states and uns
     const pair = nP.nodal([q, 1, 2, 3], [q, 4, 5, 6], ['out', 1, 2, 3, 4, 5, 6]);
     assert.throws(() => pair._withOperatingPoints([state(q, 'p1')]), /Missing operating point at p2/);
     assert.deepEqual(snapshot(q), before);
-    assert.equal(q.solveDC().operatingPoints[0].intrinsicVbe, 0);
+    assert.equal(nP.cascade(q, {analysis: {dc: true}}).analysis.dc.operatingPoints[0].intrinsicVbe, 0);
     assert.deepEqual(snapshot(q), before, 'an explicit DC result does not mutate the fixed-Q template');
 });

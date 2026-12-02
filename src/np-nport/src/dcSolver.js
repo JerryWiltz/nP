@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import {withDcOutput} from './dcOutput';
 import {dcModelOf, dcSnapshot} from './dcModel';
 import {solveDcLinearSystem, dcLinearValue, dcLinearError} from './dcLinearSystem';
@@ -317,13 +317,13 @@ export function dcIncrement(state, sources, outputNodes, outputPath) {
     const increment = solveDcIncrement(assembly, solution.values, sources);
     const indices = outputNodes.map(label => {
         const node = assembly.nodes.find(entry => !entry.internal && entry.path === outputPath && entry.node === label);
-        if (!node) throw new RangeError('rectify() output node ' + JSON.stringify(label) + ' was not found at ' + (outputPath || '(root)') + '.');
+        if (!node) throw new RangeError('Detection output node ' + JSON.stringify(label) + ' was not found at ' + (outputPath || '(root)') + '.');
         return node.index;
     });
     const terms = difference(...indices);
     const baselineVoltage = dcLinearValue(solution, terms), deltaVoltage = dcLinearValue(increment, terms);
     if (baselineVoltage === null || deltaVoltage === null) {
-        throw dcLinearError('DC_FLOATING_OUTPUT', 'rectify() output voltage is undetermined; connect a defined DC load/return.');
+        throw dcLinearError('DC_FLOATING_OUTPUT', 'Detection output voltage is undetermined; connect a defined DC load/return.');
     }
     return {baselineVoltage, deltaVoltage, voltage: baselineVoltage + deltaVoltage,
         nodes: assembly.nodes.map(node => ({path: node.path, node: node.node, internal: node.internal,

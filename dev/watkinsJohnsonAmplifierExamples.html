@@ -1,4 +1,4 @@
-<!-- Modified: 2026-10-04 -->
+<!-- Modified: 2026-11-27 -->
 <!DOCTYPE html>
 <html>
 <head>
@@ -23,15 +23,25 @@
         // Table 1: matched gain/NF are stated; noise resistance is illustrative.
         var a1 = nP.Amp(15, 3);
         var a5 = nP.Amp({gainDb: 15, fMinDb: 5, noiseResistanceOhms: 30});
-        var a5ThenA5 = nP.cascade(a5, a5);
-        var a1ThenA5 = nP.cascade(a1, a5);
-        var a1ThenA5ThenA5 = nP.cascade(a1, a5, a5);
+        var noiseOptions = {analysis: {noise: true}};
+        var a5ThenA5 = nP.cascade(a5, a5, noiseOptions);
+        var a1ThenA5 = nP.cascade(a1, a5, noiseOptions);
+        var a1ThenA5ThenA5 = nP.cascade(a1, a5, a5, noiseOptions);
         nP.log('A5 + A5: expected gain 30 dB, NF 5.093 dB');
-        nP.log(a5ThenA5.out('s21dB', 'NF21dB'));
+        var a5ThenA5Gain = a5ThenA5.out('s21dB');
+        nP.log(a5ThenA5Gain);
+        var a5ThenA5Noise = a5ThenA5.out('NF', 'noiseFloor');
+        nP.log(a5ThenA5Noise);
         nP.log('A1 + A5: expected gain 30 dB, NF 3.146 dB');
-        nP.log(a1ThenA5.out('s21dB', 'NF21dB'));
+        var a1ThenA5Gain = a1ThenA5.out('s21dB');
+        nP.log(a1ThenA5Gain);
+        var a1ThenA5Noise = a1ThenA5.out('NF', 'noiseFloor');
+        nP.log(a1ThenA5Noise);
         nP.log('A1 + A5 + A5: expected gain 45 dB, NF about 3.151 dB');
-        nP.log(a1ThenA5ThenA5.out('s21dB', 'NF21dB'));
+        var a1ThenA5ThenA5Gain = a1ThenA5ThenA5.out('s21dB');
+        nP.log(a1ThenA5ThenA5Gain);
+        var a1ThenA5ThenA5Noise = a1ThenA5ThenA5.out('NF', 'noiseFloor');
+        nP.log(a1ThenA5ThenA5Noise);
     </script>
 
     <h2>2. A5-5 followed by PA3: output IP3 (p. 450, Fig. 26)</h2>
@@ -40,16 +50,24 @@
         // Fig. 26: first-stage gain and both NFs are unstated; use 10 and 4 dB.
         var a5_5 = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 20.5});
         var pa3 = nP.Amp({gainDb: 14.7, noiseFigureDb: 4, oip3dBm: 36});
-        var a5_5ThenPa3 = nP.cascade(a5_5, pa3);
+        var ip3Options = {analysis: {intermodulation: {products: ['OIP3lower']}}};
+        var a5_5ThenPa3 = nP.cascade(a5_5, pa3, ip3Options);
         var a5_5ThenPa3Nodal = nP.nodal(
             [a5_5, 1, 2],
             [pa3, 2, 3],
-            ['out', 1, 3]
+            ['out', 1, 3],
+            ip3Options
         );
         nP.log('Figure 26 via cascade: expected OIP3 about 32.6 dBm');
-        nP.log(a5_5ThenPa3.out('s21dB', 'OIP3lower21dBm'));
+        var a5_5ThenPa3Gain = a5_5ThenPa3.out('s21dB');
+        nP.log(a5_5ThenPa3Gain);
+        var a5_5ThenPa3Products = a5_5ThenPa3.out('intermodulation');
+        nP.log(a5_5ThenPa3Products);
         nP.log('Figure 26 via nodal: same gain and OIP3');
-        nP.log(a5_5ThenPa3Nodal.out('s21dB', 'OIP3lower21dBm'));
+        var a5_5ThenPa3NodalGain = a5_5ThenPa3Nodal.out('s21dB');
+        nP.log(a5_5ThenPa3NodalGain);
+        var a5_5ThenPa3NodalProducts = a5_5ThenPa3Nodal.out('intermodulation');
+        nP.log(a5_5ThenPa3NodalProducts);
     </script>
 
     <h2>3. Three IP3 cascade comparisons (p. 450, Figs. 27-29)</h2>
@@ -58,21 +76,30 @@
         // Figs. 27-29: first-stage gain/NF are unstated; use 10 and 4 dB.
         var fig27First = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 28});
         var fig27Second = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 38});
-        var fig27 = nP.cascade(fig27First, fig27Second);
+        var fig27 = nP.cascade(fig27First, fig27Second, ip3Options);
         nP.log('Figure 27: expected OIP3 about 35 dBm');
-        nP.log(fig27.out('s21dB', 'OIP3lower21dBm'));
+        var fig27Gain = fig27.out('s21dB');
+        nP.log(fig27Gain);
+        var fig27Products = fig27.out('intermodulation');
+        nP.log(fig27Products);
 
         var fig28First = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 30});
         var fig28Second = nP.Amp({gainDb: 12, noiseFigureDb: 4, oip3dBm: 36});
-        var fig28 = nP.cascade(fig28First, fig28Second);
+        var fig28 = nP.cascade(fig28First, fig28Second, ip3Options);
         nP.log('Figure 28: expected OIP3 about 35 dBm');
-        nP.log(fig28.out('s21dB', 'OIP3lower21dBm'));
+        var fig28Gain = fig28.out('s21dB');
+        nP.log(fig28Gain);
+        var fig28Products = fig28.out('intermodulation');
+        nP.log(fig28Products);
 
         var fig29First = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 19});
         var fig29Second = nP.Amp({gainDb: 10, noiseFigureDb: 4, oip3dBm: 35});
-        var fig29 = nP.cascade(fig29First, fig29Second);
+        var fig29 = nP.cascade(fig29First, fig29Second, ip3Options);
         nP.log('Figure 29 arithmetic: expected OIP3 about 28 dBm');
-        nP.log(fig29.out('s21dB', 'OIP3lower21dBm'));
+        var fig29Gain = fig29.out('s21dB');
+        nP.log(fig29Gain);
+        var fig29Products = fig29.out('intermodulation');
+        nP.log(fig29Products);
     </script>
 
     <h2>4. A9 two-tone suppression (p. 449, Fig. 23 and Table 3)</h2>

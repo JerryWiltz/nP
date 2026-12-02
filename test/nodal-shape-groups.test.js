@@ -1,4 +1,4 @@
-// Modified: 2026-11-08
+// Modified: 2026-11-28
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -67,6 +67,71 @@ test('group normalization preserves RF rows, noise, input arrays, and occurrence
     assert.deepEqual(last.map(row => row.slice(1)), [[7, 8]]);
     assert.deepEqual(output, ['out', 1, 8]);
     assert.equal(grouped._schematic.components[0].part, grouped._schematic.components[6].part);
+});
+
+test('named nodal rows retain their designators across layout, reuse, rebuild and packed input', () => {
+    nP.global.fList = [1e9];
+    const resistor = nP.R(5670), load = nP.R(75);
+    const namedRows = [{series: [[resistor, 2, 3], ['R1', resistor, 1, 2]]},
+        {series: [['R-load', load, 3, 4]]}, ['out', 1, 4]];
+    const options = {analysis: {dc: true}};
+    const named = nP.nodal(namedRows, options);
+    const unnamed = nP.nodal([resistor, 2, 3], [resistor, 1, 2], [load, 3, 4], ['out', 1, 4], options);
+    assert.deepEqual(named.spars, unnamed.spars);
+    assert.deepEqual(named.noise, unnamed.noise);
+    assert.deepEqual(named.out('resistorOhms', 'v12', 'i1mA'), unnamed.out('resistorOhms', 'v12', 'i1mA'));
+    assert.equal(namedRows[0].series[1][0], 'R1');
+
+    for (const graph of [schematicGraph(named), schematicGraph(named, {shapes: ['series']}),
+        schematicGraph(named, {shapes: ['generic'], flipVertical: true}),
+        schematicGraph(named._rfModel.rebuild([resistor, resistor, load]))]) {
+        const designators = Object.fromEntries(graph.components.map(part => [part.ports[0].node, part.id]));
+        assert.deepEqual(designators, {1: 'R1', 2: 'R2', 3: 'R-load'});
+        assert.ok(graph.labels.some(label => label.text === 'R1 = 5.67 kΩ'));
+        assertWired(graph);
+    }
+    const layout = schematicGraph(unnamed, {shapes: ['series']});
+    const byNode = Object.fromEntries(layout.components.map(part => [part.ports[0].node, part.id]));
+    assert.deepEqual(byNode, {1: 'R2', 2: 'R1', 3: 'R3'});
+    assert.throws(() => nP.nodal(['R1', resistor, 1, 2], {series: [['R1', load, 2, 3]]}, ['out', 1, 3]),
+        /duplicate designator "R1"/);
+    assert.throws(() => nP.nodal(['R 1', resistor, 1, 2], ['out', 1, 2]), /invalid designator/);
+});
+
+test('nodal drawing verbs share path placement and keep string nodes and analysis intact', () => {
+    nP.global.fList = [1e9];
+    const r = nP.R(50), tee = nP.Tee(), short = nP.Short();
+    const rows = [
+        ['R1', r, 'right', 'join', 'right'],
+        ['T1', tee, 'branch', 'join', 'rf-out', 'right mirror'],
+        ['S1', short, 'branch', 'up'],
+        ['out', 'right', 'rf-out'],
+        ['R1', 'T1.2', 'alignY']
+    ];
+    const options = {analysis: {dc: true}};
+    const plain = nP.nodal([r, 'right', 'join'], [tee, 'branch', 'join', 'rf-out'], [short, 'branch'],
+        ['out', 'right', 'rf-out'], options);
+    const packed = nP.nodal(rows, options);
+    const variadic = nP.nodal(...rows, options);
+    const rebuilt = packed._rfModel.rebuild([r, tee, short]);
+    for (const network of [packed, variadic]) {
+        assert.deepEqual(network.spars, plain.spars);
+        assert.deepEqual(network.noise, plain.noise);
+        assert.deepEqual(network.out('resistorOhms', 'v12', 'i1mA'), plain.out('resistorOhms', 'v12', 'i1mA'));
+    }
+    for (const network of [packed, variadic, rebuilt]) {
+        const graph = schematicGraph(network);
+        const [resistor, ground, junction] = graph.components;
+        assert.equal(graph.layout, 'nodal-paths');
+        assert.deepEqual(graph.externalPorts.map(port => port.node), ['right', 'rf-out']);
+        assert.equal(junction.ports[1].at[1], resistor.ports[0].at[1]);
+        assert.ok(ground.ports[0].at[1] < junction.ports[0].at[1]);
+        assertWired(graph);
+    }
+    assert.throws(() => nP.nodal(['R1', r, 1, 2, 'diagonal'], ['out', 1, 2]), /expected a drawing direction/);
+    assert.throws(() => nP.nodal(['R1', r, 1, 2, 'R1.3 right'], ['out', 1, 2]), /own component row/);
+    assert.throws(() => schematicGraph(nP.nodal(rows.slice(0, -1).concat([['R1', 'T1.4', 'alignY']]))),
+        /unknown component terminal/);
 });
 
 test('shape groups infer boundaries and compose with no schematic options', () => {

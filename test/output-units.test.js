@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -39,9 +39,35 @@ test('noise covariance and output density use declared physical density units', 
     assert.throws(() => stage.out('c12Re', {units: {powerDensity: 'dBm/Hz'}}), /nonnegative/);
 });
 
+test('network out combines RF columns and honors the requested noise and intermodulation ports', () => {
+    setup().twoTone = {spacingHz: 1e6, p1dBm: -30, p2dBm: -30};
+    const r = nP.R(75), analysis = {
+        noise: {inputPort: 2, outputPort: 1, referenceTemperature: 310},
+        intermodulation: {inputPort: 2, outputPort: 1, products: ['OIP3lower']},
+        dc: true
+    };
+    const networks = [
+        nP.nodal([r, 1, 2], ['out', 1, 2], {analysis}),
+        nP.cascade(r, {analysis})
+    ];
+    for (const network of networks) {
+        const rf = network.out('NF', 's21mag', 'ip3', 'noiseFloor');
+        const explicit = network.out('NF12dB', 's21mag', 'OIP3lower12dBm', 'noiseFloor12dBmHz');
+        assert.deepEqual(rf[0], ['Freq', 'NF', 's21mag', 'ip3', 'noiseFloor']);
+        assert.deepEqual(rf.slice(1), explicit.slice(1));
+        assert.equal(rf[1][1], network.analysis.noise.table[1][1]);
+        assert.deepEqual(network.out('intermodulation'), network.analysis.intermodulation.table);
+        assert.deepEqual(network.out('v12', 'i1mA', {component: r}),
+            network.analysis.dc.out('v12', 'i1mA', {component: r}));
+        assert.throws(() => network.out('NF', 'i1mA', {component: r}), /one table per call/);
+    }
+    assert.throws(() => r.out('i1mA'), /dc: true/);
+    assert.throws(() => r.out('deltaVoltageuV'), /analysis: .*detection/);
+});
+
 test('DC and device curves share units options, including suffix overrides and undetermined observations', () => {
     setup();
-    const v = nP.V(2), dc = v.solveDC();
+    const v = nP.V(2), dc = nP.cascade(v, {analysis: {dc: true}}).analysis.dc;
     assert.deepEqual(dc.out('v12', {component: v, units: {voltage: 'mV'}})[1].slice(1), [2000]);
     assert.equal(dc.out('v1', {units: {voltage: 'uV'}})[1][1], 'undetermined');
     const d = nP.D(), curves = d.ivTable({vd: {points: 3}}), source = JSON.stringify(curves);
@@ -57,11 +83,17 @@ test('DC and device curves share units options, including suffix overrides and u
 
 test('rectification converts available input power, output voltage and sensitivity without changing analysis', () => {
     setup();
-    const result = singleDetector().rectify({frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: ['load', 'ground']});
+    const network = nP.cascade(singleDetector(), {analysis: {dc: true,
+        detection: {frequencyHz: 1e9, inputPowerDbm: -70, outputNodes: ['load', 'ground']}}});
+    const result = network.analysis.detection;
     const before = JSON.stringify(result);
-    const table = result.out('deltaVoltage', 'sensitivityVoltsPerWatt', {units: {power: 'W', voltage: 'uV', sensitivity: 'mV/W'}});
+    const table = network.out('deltaVoltage', 'sensitivityVoltsPerWatt', {units: {power: 'W', voltage: 'uV', sensitivity: 'mV/W'}});
     assert.deepEqual(table[0], ['Input (W)', 'DC change (µV)', 'Sensitivity (mV/W)']);
     close(table[1][0], 1e-10); close(table[1][1], result.deltaVoltage * 1e6); close(table[1][2], result.sensitivityVoltsPerWatt * 1e3);
+    assert.deepEqual(network.out('detectedVoltageuV'), result.out('voltageuV'));
+    assert.deepEqual(network.out('deltaVoltage', 'voltage'), result.out('deltaVoltage', 'voltage'));
+    assert.equal(network.out('voltage', {node: 'load'})[0][0], 'Node');
+    assert.throws(() => network.out('deltaVoltage', 'i1mA'), /one table per call/);
     assert.equal(JSON.stringify(result), before);
 });
 

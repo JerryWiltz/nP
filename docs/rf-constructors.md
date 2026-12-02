@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # RF Constructors
 
 Set the frequencies first. Then make each part of the circuit. These calls return [nPort objects](./nport-object.md) that you can [connect](./connecting-nports.md).
@@ -287,18 +287,18 @@ See [Circuit examples](./circuit-examples.md) for complete networks and the [con
 
 ## Weak-signal power detection
 
-A completed network with D() diodes can calculate a single CW input's
-second-order DC output using `network.rectify()`:
+A network with D() diodes can calculate a single CW input’s second-order DC
+output when its construction options request detection. In these snippets,
+`rows` includes the circuit connections and the final output row.
 
 ```js
-var detected = network.rectify({
+var options = {analysis: {detection: {
   frequencyHz: 1e9,
   inputPowerDbm: -70,
   outputNodes: ['detector', 'reference']
-});
-var dcVolts = detected.voltage;
-var changeVolts = detected.deltaVoltage;
-var voltsPerWatt = detected.sensitivityVoltsPerWatt;
+}}};
+var analyzed = nP.nodal(rows, options);
+var detected = analyzed.out('detectedVoltage', 'deltaVoltage', 'sensitivityVoltsPerWatt');
 ```
 
 The node labels must exist in the network; they can be internal measurement
@@ -317,9 +317,10 @@ Power sweeps and table extraction are built in:
 
 ```js
 var inputPowers = {start: -90, stop: -60, points: 7};
-var sweep = network.rectify({frequencyHz: 1e9, inputPowerDbm: inputPowers,
-  outputNodes: ['detector', 'reference']});
-var dcOutput = sweep.out('deltaVoltageuV', {label: 'Differential'});
+var options = {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
+  outputNodes: ['detector', 'reference']}}};
+var analyzed = nP.nodal(rows, options);
+var dcOutput = analyzed.out('deltaVoltageuV', {label: 'Differential'});
 nP.lineChart({inputTable: [dcOutput], metricPrefix: 'none',
   xAxisTitle: 'Available RF input (dBm)', yAxisTitle: 'DC change (µV)'});
 ```
@@ -330,8 +331,8 @@ points; descending ranges work too. A sweep returns common settings, a resolved
 `inputPowerDbm` array and full scalar `results`, sharing one RF-off bias solution.
 Every point must pass the weak-signal checks.
 
-Both scalar and sweep results have `.out(...selectors, {label})`. Select
-`baselineVoltage`, `deltaVoltage` or `voltage` in V; add `mV` or `uV`
+Use `network.out(...selectors, {label})` for a single input power or a sweep. Select
+`baselineVoltage`, `deltaVoltage` or `detectedVoltage` in V; add `mV` or `uV`
 for scaled values, or select `sensitivityVoltsPerWatt`. Labels are optional.
 Tables use input dBm as x and already include unit conversion. Use
 `metricPrefix: 'none'`. RF-off data remain available in scalar fields;

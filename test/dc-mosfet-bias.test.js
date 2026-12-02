@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -59,8 +59,8 @@ test('floating gates are explicit errors and floating bodies retain their juncti
         const q = nP[name](), before = JSON.stringify(q);
         const network = nP.nodal([q, 1, 2, 3], [nP.Short(), 3], ['out', 1, 2]);
         assert.equal(network.operatingPoint, undefined);
-        assert.throws(() => q.solveDC(), error => error.code === 'DC_FLOATING_BIAS' && /gate and body/.test(error.message));
-        const unpowered = nP.nodal([q, 1, 2, 3], [nP.Short(), 1], [nP.Short(), 3], ['out', 2]).solveDC();
+        assert.throws(() => nP.cascade(q, {analysis: {dc: true}}).analysis.dc, error => error.code === 'DC_FLOATING_BIAS' && /gate and body/.test(error.message));
+        const unpowered = nP.nodal([q, 1, 2, 3], [nP.Short(), 1], [nP.Short(), 3], ['out', 2], {analysis: {dc: true}}).analysis.dc;
         close(unpowered.components[0].qPoint.id, 0, 1e-12); close(unpowered.components[0].qPoint.vgs, 0, 1e-8);
         assert.equal(JSON.stringify(q), before);
         const state = {intrinsicVgs: q.bias.intrinsicVgs, intrinsicVds: q.bias.intrinsicVds, intrinsicVbs: q.bias.intrinsicVbs + 0.1};

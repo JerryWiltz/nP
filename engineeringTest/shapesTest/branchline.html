@@ -1,0 +1,179 @@
+<!doctype html>
+<!-- Modified: 2026-12-02 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Branchline schematic guidance</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #202020;
+    }
+
+    section {
+      margin: 2rem 0 3rem;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Branchline schematic guidance</h1>
+  <section>
+    <h2>One-cell ideal branchline with series arm components</h2>
+    <div id="branchline-one-cell"></div>
+    <p>Independent detection:</p>
+    <div id="branchline-one-cell-detected"></div>
+  </section>
+  <section>
+    <h2>Two-cell ideal branchline</h2>
+    <div id="branchline-two-cell"></div>
+    <p>Independent detection:</p>
+    <div id="branchline-two-cell-detected"></div>
+  </section>
+  <section>
+    <h2>One-cell microstrip branchline</h2>
+    <div id="branchline-microstrip"></div>
+    <p>Independent detection:</p>
+    <div id="branchline-microstrip-detected"></div>
+  </section>
+  <section>
+    <h2>One-cell microstrip branchline with four series resistors</h2>
+    <div id="branchline-microstrip-four-resistors"></div>
+    <p>Independent detection:</p>
+    <div id="branchline-microstrip-four-resistors-detected"></div>
+  </section>
+  <script>
+    // Branchline schematic examples
+    var g = nP.global;
+    g.fList = [2e9];
+
+    var tee1 = nP.Tee();
+    var tee2 = nP.Tee();
+    var tee3 = nP.Tee();
+    var tee4 = nP.Tee();
+    var topLine = nP.Tlin(35.35, 0.025);
+    var leftLine = nP.Tlin(50, 0.025);
+    var rightLine = nP.Tlin(50, 0.025);
+    var bottomLine = nP.Tlin(35.35, 0.025);
+    var topResistor = nP.R(10);
+    var bottomResistor = nP.R(15);
+    var oneCell = nP.nodal(
+      ['T1', tee1, 5, 1, 2, 'T1.2 right'],
+      ['TL1', topLine, 2, 13, 'TL1.1 right'],
+      ['R1', topResistor, 13, 3, 'R1.1 right'],
+      ['T2', tee2, 6, 3, 4, 'T2.2 right'],
+      ['TL2', leftLine, 5, 7, 'TL2.1 down'],
+      ['TL3', rightLine, 6, 8, 'TL3.1 down'],
+      ['T3', tee3, 7, 10, 9, 'T3.1 down'],
+      ['TL4', bottomLine, 10, 14, 'TL4.1 right'],
+      ['R2', bottomResistor, 14, 11, 'R2.1 right'],
+      ['T4', tee4, 8, 12, 11, 'T4.1 down'],
+      ['out', 1, 4, 12, 9]
+    );
+    var branchlineOneCellDrawing = nP.schematic(oneCell, {
+      mount: '#branchline-one-cell'
+    });
+    var branchlineOneCellDrawingDetected = branchlineOneCellDrawing.detected;
+    nP.log(branchlineOneCellDrawingDetected, {mount: '#branchline-one-cell-detected'});
+
+    var tee5 = nP.Tee();
+    var tee6 = nP.Tee();
+    var tee7 = nP.Tee();
+    var tee8 = nP.Tee();
+    var tee9 = nP.Tee();
+    var tee10 = nP.Tee();
+    var topLine1 = nP.Tlin(50, 0.025);
+    var topLine2 = nP.Tlin(50, 0.025);
+    var bottomLine1 = nP.Tlin(50, 0.025);
+    var bottomLine2 = nP.Tlin(50, 0.025);
+    var leftLine2 = nP.Tlin(50, 0.025);
+    var middleLine = nP.Tlin(50, 0.025);
+    var rightLine2 = nP.Tlin(50, 0.025);
+    var twoCell = nP.nodal(
+      ['T1', tee5, 11, 1, 12, 'T1.2 right'],
+      ['TL1', topLine1, 12, 13, 'TL1.1 right'],
+      ['T2', tee6, 14, 13, 15, 'T2.2 right'],
+      ['TL2', topLine2, 15, 16, 'TL2.1 right'],
+      ['T3', tee7, 17, 16, 2, 'T3.2 right'],
+      ['TL3', leftLine2, 11, 21, 'TL3.1 down'],
+      ['T4', tee8, 21, 22, 4, 'T4.1 down'],
+      ['TL4', bottomLine1, 22, 23, 'TL4.1 right'],
+      ['T5', tee9, 24, 25, 23, 'T5.1 down'],
+      ['TL5', bottomLine2, 25, 26, 'TL5.1 right'],
+      ['T6', tee10, 27, 3, 26, 'T6.1 down'],
+      ['TL6', middleLine, 14, 24, 'TL6.1 down'],
+      ['TL7', rightLine2, 17, 27, 'TL7.1 down'],
+      ['out', 1, 2, 3, 4]
+    );
+    var branchlineTwoCellDrawing = nP.schematic(twoCell, {
+      mount: '#branchline-two-cell'
+    });
+    var branchlineTwoCellDrawingDetected = branchlineTwoCellDrawing.detected;
+    nP.log(branchlineTwoCellDrawingDetected, {mount: '#branchline-two-cell-detected'});
+
+    var microstripTee1 = nP.mtee();
+    var microstripTee2 = nP.mtee();
+    var microstripTee3 = nP.mtee();
+    var microstripTee4 = nP.mtee();
+    var microstripTop = nP.mlin();
+    var microstripLeft = nP.mlin();
+    var microstripBottom = nP.mlin();
+    var microstripRight = nP.mlin();
+    var microstripBranchline = nP.nodal(
+      ['T1', microstripTee1, 5, 1, 2, 'T1.2 right'],
+      ['TL1', microstripTop, 2, 3, 'TL1.1 right'],
+      ['T2', microstripTee2, 6, 3, 4, 'T2.2 right'],
+      ['TL2', microstripLeft, 5, 7, 'TL2.1 down'],
+      ['T3', microstripTee3, 7, 10, 9, 'T3.1 down'],
+      ['TL4', microstripBottom, 10, 11, 'TL4.1 right'],
+      ['T4', microstripTee4, 8, 12, 11, 'T4.1 down'],
+      ['TL3', microstripRight, 6, 8, 'TL3.1 down'],
+      ['out', 1, 4, 12, 9]
+    );
+    var branchlineMicrostripDrawing = nP.schematic(microstripBranchline, {
+      mount: '#branchline-microstrip'
+    });
+    var branchlineMicrostripDrawingDetected = branchlineMicrostripDrawing.detected;
+    nP.log(branchlineMicrostripDrawingDetected, {mount: '#branchline-microstrip-detected'});
+
+    var microstripTee5 = nP.mtee();
+    var microstripTee6 = nP.mtee();
+    var microstripTee7 = nP.mtee();
+    var microstripTee8 = nP.mtee();
+    var microstripTopWithResistors = nP.mlin();
+    var microstripLeftWithResistors = nP.mlin();
+    var microstripBottomWithResistors = nP.mlin();
+    var microstripRightWithResistors = nP.mlin();
+    var seriesResistor1 = nP.R(50);
+    var seriesResistor2 = nP.R(50);
+    var seriesResistor3 = nP.R(50);
+    var seriesResistor4 = nP.R(50);
+    var microstripBranchlineWithResistors = nP.nodal(
+      ['T1', microstripTee5, 5, 1, 2, 'T1.2 right'],
+      ['TL1', microstripTopWithResistors, 2, 13, 'TL1.1 right'],
+      ['R1', seriesResistor1, 13, 14, 'R1.1 right'],
+      ['R2', seriesResistor2, 14, 15, 'R2.1 right'],
+      ['R3', seriesResistor3, 15, 16, 'R3.1 right'],
+      ['R4', seriesResistor4, 16, 3, 'R4.1 right'],
+      ['T2', microstripTee6, 6, 3, 4, 'T2.2 right'],
+      ['TL2', microstripLeftWithResistors, 5, 7, 'TL2.1 down'],
+      ['T3', microstripTee7, 7, 10, 9, 'T3.1 down'],
+      ['TL4', microstripBottomWithResistors, 10, 11, 'TL4.1 right'],
+      ['T4', microstripTee8, 8, 12, 11, 'T4.1 down'],
+      ['TL3', microstripRightWithResistors, 6, 8, 'TL3.1 down'],
+      ['out', 1, 4, 12, 9]
+    );
+    var branchlineMicrostripFourResistorsDrawing = nP.schematic(microstripBranchlineWithResistors, {
+      mount: '#branchline-microstrip-four-resistors'
+    });
+    var branchlineMicrostripFourResistorsDrawingDetected = branchlineMicrostripFourResistorsDrawing.detected;
+    nP.log(branchlineMicrostripFourResistorsDrawingDetected, {mount: '#branchline-microstrip-four-resistors-detected'});
+  </script>
+</body>
+
+</html>

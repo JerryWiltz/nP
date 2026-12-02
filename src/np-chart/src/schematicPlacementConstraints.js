@@ -1,4 +1,4 @@
-// Modified: 2026-11-22
+// Modified: 2026-12-01
 // Shared measured separation while preserving electrical/authoring constraints.
 import {drawingError} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
@@ -17,14 +17,15 @@ function overlap(a, b, gap = 20) {
     return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 }
 
-export function separateComponents(state, entries, geometry) {
+export function separateComponents(state, entries, geometry, deferred = new Set()) {
     const boundsFor = geometry.packingBounds || geometry.bounds;
+    const fixed = entries.flatMap((_, index) => deferred.has(index) ? [] : [index]);
     let values = solveDrawingConstraints(state);
-    for (let pass = 0; pass < entries.length * entries.length + 1; pass++) {
-        const placements = placedEntries(entries, values), boxes = placements.map(boundsFor);
+    for (let pass = 0; pass < fixed.length * fixed.length + 1; pass++) {
+        const placements = placedEntries(entries, values), boxes = fixed.map(index => boundsFor(placements[index]));
         let pair;
         for (let a = 0; a < boxes.length && !pair; a++) for (let b = a + 1; b < boxes.length; b++) {
-            if (overlap(boxes[a], boxes[b])) { pair = [a, b]; break; }
+            if (overlap(boxes[a], boxes[b])) { pair = [fixed[a], fixed[b]]; break; }
         }
         if (!pair) return {values, placements};
         const [a, b] = pair, candidates = [];
@@ -34,7 +35,8 @@ export function separateComponents(state, entries, geometry) {
                 line: entries[to].part.line};
             const trial = {...state, minima: state.minima.map((list, index) => index === axis ? list.concat(rule) : list)};
             try {
-                const solution = solveDrawingConstraints(trial), measured = placedEntries(entries, solution).map(boundsFor);
+                const solution = solveDrawingConstraints(trial), trialPlacements = placedEntries(entries, solution);
+                const measured = fixed.map(index => boundsFor(trialPlacements[index]));
                 const extent = [0, 1].map(i => Math.max(...measured.map(box => box[i + 2])) - Math.min(...measured.map(box => box[i])));
                 candidates.push({axis, rule, values: solution, cost: extent[0] + extent[1]});
             } catch (error) { if (!(error instanceof TypeError)) throw error; }

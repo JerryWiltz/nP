@@ -1,7 +1,8 @@
-// Modified: 2026-11-22
+// Modified: 2026-12-01
 // Captions reserve measured space on a side without a canonical terminal lead.
 import {terminalLeadPoint} from './schematicTerminalGeometry';
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+export const CAPTION_LINE_HEIGHT = 20;
 
 // Conservative glyph advances for the renderer's 16-unit sans-serif font.
 // Pure/worker rendering cannot query a browser's font metrics. A single average
@@ -13,9 +14,17 @@ export function schematicTextWidth(text) {
                 /^[frt()[\]]$/.test(character) ? 7 : /^[A-Z]$/.test(character) ? 12 : 10), 0));
 }
 
+export function captionMetrics(text) {
+    const lines = Array.isArray(text) ? text : [text];
+    return {
+        halfWidth: Math.ceil(Math.max(...lines.map(schematicTextWidth)) / 2),
+        spread: (lines.length - 1) * CAPTION_LINE_HEIGHT / 2
+    };
+}
+
 export function captionBounds(text, x, y) {
-    const half = Math.ceil(schematicTextWidth(text) / 2);
-    return [x - half, y - 16, x + half, y + 4];
+    const {halfWidth, spread} = captionMetrics(text);
+    return [x - halfWidth, y - 16 - spread, x + halfWidth, y + 4 + spread];
 }
 
 function rotate(vector, placement) {
@@ -38,11 +47,11 @@ export function componentCaption(text, placement, symbol, bounds, distance = 20)
     if (normals.length === 1) sides.sort((a, b) =>
         a[0] * normals[0][0] + a[1] * normals[0][1] - b[0] * normals[0][0] - b[1] * normals[0][1]);
     const side = sides[0] || [1, -1];
-    const half = Math.ceil(schematicTextWidth(text) / 2);
-    const x = side[0] > 0 ? Math.ceil((bounds[2] + distance + half) / 10) * 10 :
-        side[0] < 0 ? Math.floor((bounds[0] - distance - half) / 10) * 10 : Math.round((bounds[0] + bounds[2]) / 20) * 10;
-    const y = side[1] > 0 ? Math.ceil((bounds[3] + distance + 16) / 10) * 10 :
-        side[1] < 0 ? Math.floor((bounds[1] - distance - 4) / 10) * 10 : Math.round((bounds[1] + bounds[3] + 12) / 20) * 10;
+    const {halfWidth, spread} = captionMetrics(text);
+    const x = side[0] > 0 ? Math.ceil((bounds[2] + distance + halfWidth) / 10) * 10 :
+        side[0] < 0 ? Math.floor((bounds[0] - distance - halfWidth) / 10) * 10 : Math.round((bounds[0] + bounds[2]) / 20) * 10;
+    const y = side[1] > 0 ? Math.ceil((bounds[3] + distance + 16 + spread) / 10) * 10 :
+        side[1] < 0 ? Math.floor((bounds[1] - distance - 4 - spread) / 10) * 10 : Math.round((bounds[1] + bounds[3] + 12) / 20) * 10;
     return {x, y, bounds: captionBounds(text, x, y), cost: distance - 20};
 }
 

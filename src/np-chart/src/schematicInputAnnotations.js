@@ -1,6 +1,9 @@
-// Modified: 2026-11-25
+// Modified: 2026-12-01
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
+import {CAPTION_LINE_HEIGHT} from './schematicCaptions';
+
+const NODE_LABEL_STEP = 20;
 
 function union(boxes) {
     return [Math.min(...boxes.map(box => box[0])), Math.min(...boxes.map(box => box[1])),
@@ -21,6 +24,14 @@ function intersects(a, b, gap = 8) {
     return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 }
 
+function compareDrawingPosition(a, b) {
+    return a[1] - b[1] || a[0] - b[0];
+}
+
+function inside(a, b) {
+    return a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+}
+
 function rectangleEdges(rectangles) {
     return rectangles.flatMap(item => {
         const [x, y, right, bottom] = item.bounds;
@@ -37,7 +48,13 @@ function clearBoxes(boxes, occupied) {
 }
 
 function alignedCandidates(tasks, axis, occupied) {
-    const available = tasks.map(task => task.candidates.filter(candidate => clearBoxes([candidate.bounds], occupied)));
+    const nearDots = tasks.length > 1 && tasks[0].role === 'node';
+    const available = tasks.map(task => {
+        const clear = task.candidates.filter(candidate => clearBoxes([candidate.bounds], occupied));
+        if (!nearDots) return clear;
+        const nearest = Math.min(...clear.map(candidate => candidate.distance));
+        return clear.filter(candidate => candidate.distance <= nearest + NODE_LABEL_STEP);
+    });
     const coordinates = [...new Set(available[0].map(candidate => axis === 0 ? candidate.x : candidate.y))];
     const options = [];
     for (const coordinate of coordinates) {
@@ -65,8 +82,34 @@ function chooseAligned(tasks, occupied, geometry) {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(task);
     }
-    const grouped = [...groups.values()].map(members => ({candidates: alignedCandidates(members, members[0].axis, occupied)}));
-    const choices = geometry.choose(grouped, occupied), result = new Map();
+    const rows = [...groups.values()];
+    const grouped = rows.flatMap(members => {
+        const candidates = alignedCandidates(members, members[0].axis, occupied);
+        if (candidates.length || members[0].role !== 'node') return [{candidates}];
+        // A common baseline is optional when it pulls a number away from
+        // its own dot. Keep the nearby candidates for each number available.
+        return members.map(task => ({candidates: task.candidates.map(candidate =>
+            ({members: [{...candidate, task}], cost: candidate.cost}))}));
+    });
+    let choices;
+    try {
+        choices = geometry.choose(grouped, occupied);
+    } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        if (tasks[0]?.role === 'node') {
+            const choices = geometry.space(tasks, occupied);
+            return new Map(tasks.map((task, index) => [task, choices[index]]));
+        }
+        // Rebuild available positions after each group claims its space.
+        const used = occupied.slice();
+        choices = rows.map(members => {
+            const candidates = alignedCandidates(members, members[0].axis, used);
+            const [choice] = geometry.choose([{candidates}], used);
+            used.push(...choice.members.map(member => member.bounds));
+            return choice;
+        });
+    }
+    const result = new Map();
     for (const choice of choices) for (const member of choice.members) result.set(member.task, member);
     return result;
 }
@@ -82,15 +125,21 @@ function wireAxis(graph, node) {
 
 function nodeCandidates(at, axis, id) {
     const choices = [];
-    for (let distance = 40; distance <= 1200; distance += 20) {
+    for (let distance = 40; distance <= 1200; distance += NODE_LABEL_STEP) {
         const offsets = axis === 1 ? [[0, -distance], [0, distance], [distance, 0], [-distance, 0]] :
             [[distance, 0], [-distance, 0], [0, -distance], [0, distance]];
-        offsets.forEach(([dx, dy], rank) => {
-            const [x, y] = nodeLabelPosition(id, at, [dx, dy]);
-            choices.push({x, y, bounds: nodeLabelBounds(id, x, y), cost: distance + rank * 20});
-        });
+        const shifts = distance <= 4 * NODE_LABEL_STEP ?
+            [0, -NODE_LABEL_STEP / 2, NODE_LABEL_STEP / 2, -NODE_LABEL_STEP, NODE_LABEL_STEP] : [0];
+        for (const [rank, [dx, dy]] of offsets.entries()) {
+            for (const shift of shifts) {
+                const [x, y] = nodeLabelPosition(id, at, [dx || shift, dy || shift]);
+                const reach = Math.hypot(distance, shift);
+                choices.push({x, y, distance: reach, bounds: nodeLabelBounds(id, x, y),
+                    cost: reach + Math.abs(shift) / 2 + rank * NODE_LABEL_STEP / 4});
+            }
+        }
     }
-    return choices;
+    return choices.sort((a, b) => a.cost - b.cost);
 }
 
 function portCandidates(text, at, side, geometry) {
@@ -130,7 +179,7 @@ function annotationCandidates(text, at, position, geometry, arrow) {
 function rectangle(annotation, graph, geometry) {
     const part = graph.components.find(part => part.id === annotation.around), index = graph.components.indexOf(part);
     const body = geometry.bounds(part), caption = graph.labels[index];
-    const bounds = union([body, geometry.textBounds(caption.text, ...caption.at)]);
+    const bounds = union([body, geometry.textBounds(caption.lines, ...caption.at)]);
     if (annotation.extendTo) {
         const horizontal = graph.wires.filter(wire => wire.node === annotation.extendTo.node &&
             wire.points[0][1] === wire.points.at(-1)[1]);
@@ -160,11 +209,33 @@ export function annotateSchematicInput(model, parsed, geometry) {
     const {graph} = model, rectangles = parsed.annotations.filter(item => item.type === 'rectangle')
         .map(item => rectangle(item, graph, geometry));
     const captions = graph.labels.slice(0, graph.components.length);
+    const occupied = graph.components.map(geometry.bounds)
+        .concat(graph.wires.map(wire => geometry.wireBounds(wire.points)), rectangleEdges(rectangles));
     const nodeTasks = graph.nodes.map(node => {
         const axis = wireAxis(graph, node);
         return {role: 'node', family: '', axis, anchor: node.at, node,
             candidates: nodeCandidates(node.at, axis, node.id)};
+    }).sort((a, b) => compareDrawingPosition(a.anchor, b.anchor));
+    const numbers = chooseAligned(nodeTasks, occupied, geometry);
+    const numberBounds = nodeTasks.map(task => {
+        const choice = numbers.get(task);
+        task.node.numberAt = [choice.x, choice.y];
+        return choice.bounds;
     });
+    occupied.push(...numberBounds);
+    const captionTasks = captions.map((caption, index) => {
+        const [x, y] = caption.at;
+        const part = graph.components[index], enclosure = rectangles.find(item => item.around === part.id);
+        const bounds = geometry.bounds(part);
+        const candidates = [{x, y, cost: 0, bounds: geometry.textBounds(caption.lines, x, y)},
+            ...geometry.captionCandidates(caption.lines, bounds)];
+        if (enclosure) candidates.sort((a, b) => Number(!inside(a.bounds, enclosure.bounds)) -
+            Number(!inside(b.bounds, enclosure.bounds)));
+        return {caption, bounds, enclosure, allowDistant: true, candidates};
+    }).sort((a, b) => compareDrawingPosition(a.bounds, b.bounds));
+    const captionChoices = geometry.space(captionTasks, occupied, CAPTION_LINE_HEIGHT);
+    captionChoices.forEach((choice, index) => { captionTasks[index].caption.at = [choice.x, choice.y]; });
+    occupied.push(...captionChoices.map(choice => choice.bounds));
     const portTasks = graph.externalPorts.map((port, index) => {
         const side = port.side, axis = side === 'top' || side === 'bottom' ? 0 : 1;
         const label = graph.labels[graph.components.length + index];
@@ -180,14 +251,7 @@ export function annotateSchematicInput(model, parsed, geometry) {
             family: `${position || 'auto'}:${arrow?.vertical || false}`,
             candidates: annotationCandidates(annotation.label, at, position, geometry, arrow)};
     });
-    const occupied = graph.components.map(geometry.bounds)
-        .concat(captions.map(label => geometry.textBounds(label.text, ...label.at)),
-            graph.wires.map(wire => geometry.wireBounds(wire.points)), rectangleEdges(rectangles));
-    const choices = chooseAligned(nodeTasks.concat(portTasks, tasks), occupied, geometry);
-    for (const task of nodeTasks) {
-        const choice = choices.get(task);
-        task.node.numberAt = [choice.x, choice.y];
-    }
+    const choices = chooseAligned(portTasks.concat(tasks), occupied, geometry);
     for (const task of portTasks) {
         const choice = choices.get(task);
         task.label.at = [choice.x, choice.y];
@@ -202,7 +266,7 @@ export function annotateSchematicInput(model, parsed, geometry) {
     }));
     graph.annotations = annotations;
     const extra = annotations.map(item => item.bounds)
-        .concat(graph.labels.map(label => geometry.textBounds(label.text, ...label.at)),
+        .concat(graph.labels.map(label => geometry.textBounds(label.lines ?? label.text, ...label.at)),
             graph.nodes.map(node => nodeLabelBounds(node.id, ...node.numberAt)))
         .map(box => [box[0] - 40, box[1] - 40, box[2] + 40, box[3] + 40]);
     const [x, y, width, height] = graph.viewBox;

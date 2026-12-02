@@ -1,4 +1,4 @@
-// Modified: 2026-11-21
+// Modified: 2026-11-27
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -55,7 +55,7 @@ for (const [constructor, resolve, name, polarity] of families) {
                 const supplied = constructor({...options, model: record});
                 sameElectrical(supplied, named);
                 assert.deepEqual(supplied.model, named.model);
-                assert.deepEqual(supplied.solveDC(), named.solveDC());
+                assert.deepEqual(nP.cascade(supplied, {analysis: {dc: true}}).analysis.dc, nP.cascade(named, {analysis: {dc: true}}).analysis.dc);
                 const curves = configuration === 'commonBase' ? {ie: {points: 3}, vcb: {points: 5}} :
                     {ib: {points: 3}, vce: {points: 5}};
                 assert.deepEqual(supplied.ivTable(curves), named.ivTable(curves));
@@ -76,7 +76,7 @@ for (const [constructor, resolve, name, polarity] of families) {
             const supplied = divider(constructor({model: resolve(name)}), polarity);
             assert.equal(supplied.operatingPoint.converged, true);
             assert.deepEqual(supplied.operatingPoint, named.operatingPoint);
-            assert.deepEqual(supplied.solveDC(), named.solveDC());
+            assert.deepEqual(nP.cascade(supplied, {analysis: {dc: true}}).analysis.dc, nP.cascade(named, {analysis: {dc: true}}).analysis.dc);
             assert.deepEqual(supplied.spars, named.spars);
             assert.deepEqual(supplied.noise, named.noise);
             const selectors = ['s21dB', 'NF21dB', 'IM3lower21dBm'];

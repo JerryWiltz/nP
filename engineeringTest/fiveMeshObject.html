@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Modified: 2026-12-01 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Five-mesh resistor network with explicit paths</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <script>
+        var description = {
+            paths: [
+                // Top edge and upper-right corner
+                '1 right T1=Tee[1,2,3] 4 1 2',
+                '2 right R1=R(5670 Ω) 3',
+                '3 right corner down T5=Tee[1,2,3] 22 3 25',
+
+                // Left edge and lower-left corner
+                '4 down V1=V(59.76 V) 5',
+                '5 down T2=Tee[1,2,3] 9 6 5',
+                '6 down V2=V(42.1 V) 7',
+                '7 down T3=Tee[1,2,3] 10 8 7',
+                '14 left corner up V3=V(38.9 V)[1,2] 8 14',
+
+                // Horizontal dividers
+                '9 right R2=R(842 Ω) 12',
+                '12 right T4=Tee[1,2,3] 15 12 20',
+                '20 right R4=R(5732 Ω) 22',
+                '10 right R3=R(1017 Ω) 13',
+                '13 right X1=Tee4[1,2,3,4] 13 16 17 18',
+                '17 right R6=R(837 Ω) 23',
+
+                // Right edge and lower-right corner
+                '25 down R7=R(986 Ω) 26',
+                '26 down T6=Tee[1,2,3] 23 26 27',
+                '21 right corner up R8=R(949 Ω)[1,2] 27 21',
+
+                // Center column and ground
+                '15 down R5=R(4821 Ω) 16',
+                '18 down R9=R(3492 Ω) 19',
+                '19 down X2=Tee4[1,2,3,4] 19 21 0 14',
+                '0 down S1=Short',
+            ],
+            annotations: [
+                { type: 'port', number: 1, node: 1, side: 'left' }
+            ]
+        };
+        var drawing = nP.schematic(description);
+
+        nP.global.fList = [1e9];
+
+        var r1 = nP.R(5670);
+        var r2 = nP.R(842);
+        var r3 = nP.R(1017);
+        var r4 = nP.R(5732);
+        var r5 = nP.R(4821);
+        var r6 = nP.R(837);
+        var r7 = nP.R(986);
+        var r8 = nP.R(949);
+        var r9 = nP.R(3492);
+        var v1 = nP.V(59.76);
+        var v2 = nP.V(42.1);
+        var v3 = nP.V(38.9);
+
+        var tee = nP.Tee();
+        var tee4 = nP.Tee4();
+        var ground = nP.Short();
+
+        var network = nP.nodal(
+            [tee, 4, 1, 2],
+            [r1, 2, 3],
+            [v1, 4, 5],
+            [tee, 9, 6, 5],
+            [r2, 9, 12],
+            [v2, 6, 7],
+            [tee, 10, 8, 7],
+            [r3, 10, 13],
+            [v3, 8, 14],
+            [tee, 15, 12, 20],
+            [r4, 20, 22],
+            [tee, 22, 3, 25],
+            [r5, 15, 16],
+            [tee4, 13, 16, 17, 18],
+            [r6, 17, 23],
+            [tee, 23, 26, 27],
+            [r7, 25, 26],
+            [r8, 27, 21],
+            [r9, 18, 19],
+            [tee4, 19, 21, 0, 14],
+            [ground, 0],
+            ['out', 1],
+            { analysis: { dc: true } }
+        );
+
+        var resistorTable = network.out('resistorOhms', 'v12', 'i1mA');
+        nP.lineTable({
+            inputTable: [resistorTable],
+            title: 'Resistor values, DC voltages and currents',
+            metricPrefix: 'none'
+        });
+
+        var reflection = network.out('s11mag', { units: { frequency: 'GHz' } });
+        nP.lineTable({
+            inputTable: [reflection],
+            title: 'One-port |S11| at 1 GHz',
+            metricPrefix: 'none'
+        });
+    </script>
+</body>
+
+</html>

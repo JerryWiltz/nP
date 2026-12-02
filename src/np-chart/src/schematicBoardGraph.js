@@ -1,6 +1,6 @@
-// Modified: 2026-11-22
+// Modified: 2026-11-27
 // General graph operations for ORI's automatic board. No RF circuit patterns.
-import {terminalLeadPoint} from './schematicTerminalGeometry';
+import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {separateComponents, compactComponents} from './schematicPlacementConstraints';
 const AXES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
@@ -197,6 +197,227 @@ function automaticPositions(root, board, graph, geometry) {
     return {positions, regions};
 }
 
+function meshFaces(junctions, edges, root, geometry, mirrored) {
+    const rotations = new Map();
+    for (const index of junctions) {
+        const symbol = geometry.symbol(root.components[index]);
+        const center = [(symbol.bodyBounds[0] + symbol.bodyBounds[2]) / 2,
+            (symbol.bodyBounds[1] + symbol.bodyBounds[3]) / 2];
+        const incident = edges.filter(edge => edge.a === index || edge.b === index).sort((a, b) => {
+            const portA = a.a === index ? a.portA : a.portB;
+            const portB = b.a === index ? b.portA : b.portB;
+            const pointA = symbol.ports[portA - 1], pointB = symbol.ports[portB - 1];
+            return Math.atan2(pointA[1] - center[1], pointA[0] - center[0]) -
+                Math.atan2(pointB[1] - center[1], pointB[0] - center[0]);
+        });
+        if (mirrored.has(index)) incident.reverse();
+        rotations.set(index, incident.map(edge => edge.id));
+    }
+    const from = halfEdge => halfEdge % 2 ? edges[Math.floor(halfEdge / 2)].b : edges[Math.floor(halfEdge / 2)].a;
+    const to = halfEdge => halfEdge % 2 ? edges[Math.floor(halfEdge / 2)].a : edges[Math.floor(halfEdge / 2)].b;
+    const directedEdge = (edge, vertex) => edge.a === vertex ? edge.id * 2 : edge.id * 2 + 1;
+    const visited = new Set(), faces = [];
+    for (let halfEdge = 0; halfEdge < edges.length * 2; halfEdge++) {
+        if (visited.has(halfEdge)) continue;
+        const vertices = [], faceEdges = [];
+        let current = halfEdge;
+        while (!visited.has(current)) {
+            visited.add(current);
+            vertices.push(from(current));
+            const edge = edges[Math.floor(current / 2)], vertex = to(current), order = rotations.get(vertex);
+            faceEdges.push(edge.id);
+            const next = order[(order.indexOf(edge.id) + 1) % order.length];
+            current = directedEdge(edges[next], vertex);
+        }
+        if (current === halfEdge) faces.push({vertices, edges: faceEdges});
+    }
+    return faces;
+}
+
+function meshEmbedding(junctions, edges, root, geometry) {
+    const candidates = [...junctions].filter(index => edges.filter(edge => edge.a === index || edge.b === index).length > 2);
+    const externalNode = root.externalNodes[0];
+    const externalOwner = externalNode === undefined ? null : root.components
+        .flatMap((entry, index) => entry.nodes.map((node, port) => ({node, index, port: port + 1})))
+        .find(terminal => terminal.node === externalNode && junctions.has(terminal.index));
+    const touchesExternalPort = (face, mirrored) => {
+        if (!externalOwner) return false;
+        const symbol = geometry.symbol(root.components[externalOwner.index]);
+        const center = [(symbol.bodyBounds[0] + symbol.bodyBounds[2]) / 2,
+            (symbol.bodyBounds[1] + symbol.bodyBounds[3]) / 2];
+        const order = symbol.ports.map((point, port) => ({port: port + 1,
+            angle: Math.atan2(point[1] - center[1], point[0] - center[0])}))
+            .sort((a, b) => a.angle - b.angle).map(item => item.port);
+        if (mirrored.has(externalOwner.index)) order.reverse();
+        for (let position = 0; position < face.vertices.length; position++) {
+            if (face.vertices[position] !== externalOwner.index) continue;
+            const incoming = edges[face.edges[(position + face.edges.length - 1) % face.edges.length]];
+            const outgoing = edges[face.edges[position]];
+            const portAt = edge => edge.a === externalOwner.index ? edge.portA : edge.portB;
+            let index = order.indexOf(portAt(incoming));
+            const end = order.indexOf(portAt(outgoing));
+            while (index !== end) {
+                index = (index + 1) % order.length;
+                if (order[index] === externalOwner.port) return true;
+            }
+        }
+        return false;
+    };
+    const score = (faces, mirrored) => {
+        const simple = faces.filter(face => face.vertices.length >= 3 && new Set(face.vertices).size === face.vertices.length);
+        const outside = simple.filter(face => touchesExternalPort(face, mirrored));
+        const outer = (outside.length ? outside : simple).reduce((best, face) => {
+            const weight = face.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
+            return face.vertices.length > best[0] || face.vertices.length === best[0] && weight > best[1] ?
+                [face.vertices.length, weight, face] : best;
+        }, [0, 0, null]);
+        return [faces.length, outside.length ? 1 : 0, outer[0], outer[1], outer[2]];
+    };
+    let selected = new Set(), selectedFaces = meshFaces(junctions, edges, root, geometry, selected),
+        best = score(selectedFaces, selected);
+    const consider = mirrored => {
+        const faces = meshFaces(junctions, edges, root, geometry, mirrored), next = score(faces, mirrored);
+        if (next[0] > best[0] || next[0] === best[0] && (next[1] > best[1] || next[1] === best[1] &&
+            (next[2] > best[2] || next[2] === best[2] && next[3] > best[3]))) {
+            selected = new Set(mirrored);
+            selectedFaces = faces;
+            best = next;
+        }
+    };
+    if (candidates.length <= 12) {
+        for (let mask = 1; mask < 2 ** candidates.length; mask++) {
+            consider(new Set(candidates.filter((_, index) => mask & 1 << index)));
+        }
+    } else {
+        let changed = true;
+        while (changed) {
+            changed = false;
+            for (const index of candidates) {
+                const mirrored = new Set(selected);
+                if (mirrored.has(index)) mirrored.delete(index);
+                else mirrored.add(index);
+                const before = best;
+                consider(mirrored);
+                if (best[0] > before[0] || best[0] === before[0] && (best[1] > before[1] ||
+                    best[1] === before[1] && (best[2] > before[2] || best[2] === before[2] && best[3] > before[3]))) {
+                    changed = true;
+                }
+            }
+        }
+    }
+    const simpleFaces = selectedFaces.filter(face => face.vertices.length >= 3 &&
+        new Set(face.vertices).size === face.vertices.length).sort((a, b) => {
+        const aWeight = a.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
+        const bWeight = b.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
+        return b.vertices.length - a.vertices.length || bWeight - aWeight;
+    });
+    const outer = simpleFaces.find(face => touchesExternalPort(face, selected)) || simpleFaces[0];
+    return {outer, faces: selectedFaces};
+}
+
+function meshPositions(root, board, graph, geometry) {
+    const regions = automaticRegions(root, graph), junctions = new Set(root.components
+        .map((entry, index) => entry.nodes.length > 2 ? index : -1).filter(index => index !== -1));
+    const extents = root.components.map(entry => {
+        const preview = geometry.preview?.(entry, 1, [0, 0], 0);
+        const bounds = preview && geometry.packingBounds ? geometry.packingBounds(preview) : geometry.symbol(entry).bounds;
+        return Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+    });
+    const pitch = Math.ceil((Math.max(...extents) + board.componentGap + 2 * board.wireBoxLength) /
+        board.grid) * board.grid;
+    const edges = [], seen = new Set();
+    for (const start of junctions) for (let startPort = 0; startPort < root.components[start].nodes.length; startPort++) {
+        let node = root.components[start].nodes[startPort];
+        let terminal = graph.byNode.get(node)?.find(item => item.index !== start);
+        const chain = [];
+        while (terminal) {
+            if (junctions.has(terminal.index)) {
+                const forward = `${start}:${startPort}|${chain.join(',')}|${terminal.index}:${terminal.port - 1}`;
+                const reverse = `${terminal.index}:${terminal.port - 1}|${chain.slice().reverse().join(',')}|${start}:${startPort}`;
+                const key = forward < reverse ? forward : reverse;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    edges.push({a: start, b: terminal.index, portA: startPort + 1, portB: terminal.port,
+                        parts: chain.slice()});
+                }
+                break;
+            }
+            const entry = root.components[terminal.index];
+            if (entry.nodes.length !== 2 || chain.includes(terminal.index)) break;
+            chain.push(terminal.index);
+            node = entry.nodes[terminal.port === 1 ? 1 : 0];
+            terminal = graph.byNode.get(node)?.find(item => item.index !== terminal.index);
+        }
+    }
+    if (!junctions.size || !edges.length) return {positions: new Map(), regions};
+    const adjacent = new Map([...junctions].map(index => [index, []]));
+    edges.forEach((edge, index) => {
+        edge.id = index;
+        adjacent.get(edge.a).push(edge);
+        adjacent.get(edge.b).push(edge);
+    });
+    const positions = new Map(), embedding = meshEmbedding(junctions, edges, root, geometry);
+    if (!embedding.outer) return automaticPositions(root, board, graph, geometry);
+    const cycle = {...embedding.outer, edges: embedding.outer.edges.map(id => edges[id])};
+    const externalOwner = graph.byNode.get(root.externalNodes[0])?.find(item => junctions.has(item.index));
+    if (externalOwner) {
+        const start = cycle.vertices.indexOf(externalOwner.index);
+        if (start >= 0) {
+            cycle.vertices = cycle.vertices.slice(start).concat(cycle.vertices.slice(0, start));
+            cycle.edges = cycle.edges.slice(start).concat(cycle.edges.slice(0, start));
+        }
+    }
+    const weights = cycle.edges.map(edge => edge.parts.length + 1);
+    const perimeter = weights.reduce((sum, value) => sum + value * pitch, 0);
+    const width = perimeter * 0.3, height = perimeter * 0.2, boundary = new Set(cycle.vertices);
+    const pointOnRectangle = distance => {
+        const d = distance % perimeter;
+        if (d <= width) return [board.origin[0] + d, board.origin[1]];
+        if (d <= width + height) return [board.origin[0] + width, board.origin[1] + d - width];
+        if (d <= 2 * width + height) return [board.origin[0] + 2 * width + height - d,
+            board.origin[1] + height];
+        return [board.origin[0], board.origin[1] + perimeter - d];
+    };
+    let distance = 0;
+    cycle.vertices.forEach((index, position) => {
+        positions.set(index, pointOnRectangle(distance).map(value => snap(value, board.grid)));
+        distance += weights[position] * pitch;
+    });
+    const interior = [...junctions].filter(index => !boundary.has(index));
+    const center = [board.origin[0] + width / 2, board.origin[1] + height / 2];
+    interior.forEach(index => positions.set(index, center.slice()));
+    for (let iteration = 0; iteration < 500; iteration++) {
+        let change = 0;
+        for (const index of interior) {
+            const neighbors = adjacent.get(index).map(edge => positions.get(edge.a === index ? edge.b : edge.a))
+                .filter(Boolean);
+            if (!neighbors.length) continue;
+            const next = [0, 1].map(axis => neighbors.reduce((sum, point) => sum + point[axis], 0) / neighbors.length);
+            change = Math.max(change, Math.hypot(next[0] - positions.get(index)[0], next[1] - positions.get(index)[1]));
+            positions.set(index, next);
+        }
+        if (change < 0.1) break;
+    }
+    for (const edge of edges) {
+        const a = positions.get(edge.a), b = positions.get(edge.b);
+        if (!a || !b) continue;
+        edge.parts.forEach((part, index) => {
+            const fraction = (index + 1) / (edge.parts.length + 1);
+            positions.set(part, [snap(a[0] + (b[0] - a[0]) * fraction, board.grid),
+                snap(a[1] + (b[1] - a[1]) * fraction, board.grid)]);
+        });
+    }
+    for (let index = 0; index < root.components.length; index++) {
+        if (positions.has(index)) continue;
+        const neighbor = root.components[index].nodes.flatMap(node => graph.byNode.get(node) || [])
+            .find(terminal => terminal.index !== index && positions.has(terminal.index));
+        if (neighbor) positions.set(index, [positions.get(neighbor.index)[0] + pitch,
+            positions.get(neighbor.index)[1] + pitch]);
+    }
+    if (positions.size !== root.components.length) return automaticPositions(root, board, graph, geometry);
+    return {positions, regions};
+}
+
 function terminalDirection(symbol, port) {
     const point = symbol.ports[port - 1], inside = terminalLeadPoint(symbol, port);
     if (inside) return [Math.sign(point[0] - inside[0]), Math.sign(point[1] - inside[1])];
@@ -214,8 +435,10 @@ function automaticPlacement(root, index, positions, graph, board, geometry) {
     const preference = symbol.automatic;
     const horizontalMirrors = preference?.mirrorX === false ? [false] : [false, true];
     const verticalMirrors = preference?.mirrorY === false ? [false] : [false, true];
+    const lead = terminalDirection(symbol, 1);
     for (const mirrorX of horizontalMirrors) for (const mirrorY of verticalMirrors) {
         for (const angle of preference?.rotations || [0, 90, 180, 270]) {
+            if (!matchesTerminalOrientation(entry, rotate(lead, angle, mirrorX, mirrorY))) continue;
             let score = 0;
             entry.nodes.forEach((node, port) => {
                 const outward = rotate(terminalDirection(symbol, port + 1), angle, mirrorX, mirrorY);
@@ -238,6 +461,7 @@ function automaticPlacement(root, index, positions, graph, board, geometry) {
                 at: [snap(center[0] + delta[0], board.grid), snap(center[1] + delta[1], board.grid)]};
         }
     }
+    if (!best) throw new RangeError('ORI cannot satisfy the orientation constraint for ' + entry.part.symbol + '.');
     const placement = geometry.placement(entry, 1, best.at, best.angle, best.mirrorY, best.mirrorX);
     placement.boardTile = {kind: 'component', role: 'automaticPart', id: `part:${index}`};
     return placement;
@@ -532,15 +756,20 @@ export function layoutAutomaticBoard(root, definition, geometry) {
     if (!root.components.length || root.externalNodes.some(node => !graph.byNode.has(node))) {
         throw new TypeError('ORI needs component terminals for each external node.');
     }
-    const {positions, regions} = automaticPositions(root, board, graph, geometry);
+    const meshLayout = definition.layout === 'mesh';
+    const layoutRoot = root;
+    const {positions, regions} = meshLayout ? meshPositions(layoutRoot, board, graph, geometry) :
+        automaticPositions(layoutRoot, board, graph, geometry);
     const ordered = [...positions.keys()].sort((a, b) => positions.get(a)[0] - positions.get(b)[0] ||
         positions.get(a)[1] - positions.get(b)[1] || a - b);
     const byIndex = new Map(ordered.map(index => [index,
-        automaticPlacement(root, index, positions, graph, board, geometry)]));
-    const packingGeometry = {...geometry, clearanceEnvelopes: automaticClearanceEnvelopes.bind(null, root, board, geometry)};
-    const placements = alignAutomaticRuns(root, root.components.map((_, index) => byIndex.get(index)),
+        automaticPlacement(layoutRoot, index, positions, graph, board, geometry)]));
+    const packingGeometry = {...geometry,
+        clearanceEnvelopes: automaticClearanceEnvelopes.bind(null, layoutRoot, board, geometry)};
+    const initialPlacements = root.components.map((_, index) => byIndex.get(index));
+    const placements = meshLayout ? initialPlacements : alignAutomaticRuns(layoutRoot, initialPlacements,
         graph, board, packingGeometry, regions);
-    placeLocalTerminations(root, placements, graph, board, packingGeometry);
+    placeLocalTerminations(layoutRoot, placements, graph, board, packingGeometry);
     const bounds = placements.flatMap((placement, index) => geometry.occupiedBounds ? geometry.occupiedBounds(placement) :
         [placementBounds(placement, geometry.symbol(root.components[index])),
             ...(geometry.captionBounds ? [geometry.captionBounds(placement)] : [])]);
@@ -551,7 +780,7 @@ export function layoutAutomaticBoard(root, definition, geometry) {
         const direction = rotate(terminalDirection(geometry.symbol(root.components[index]), port.port),
             placement.rotation, placement.mirrorX, placement.mirrorY);
         if (!terminals.has(port.node)) terminals.set(port.node, []);
-        terminals.get(port.node).push({...port,
+        terminals.get(port.node).push({...port, component: index,
             externalPorts: geometry.symbol(root.components[index]).automatic?.externalPorts,
             escape: port.at.map((value, axis) => value + direction[axis] * board.wireBoxLength)});
     }));
@@ -559,7 +788,7 @@ export function layoutAutomaticBoard(root, definition, geometry) {
         const owner = terminals.get(node)[0];
         const port = automaticExternalPort(owner, index, board);
         result.externalPorts.push(port);
-        terminals.get(node).push({...port, escape: port.at});
+        terminals.get(node).push({...port, external: true, escape: port.at});
     });
     const obstacles = new Map();
     for (const [node, ends] of terminals) for (const terminal of ends) {
@@ -567,13 +796,31 @@ export function layoutAutomaticBoard(root, definition, geometry) {
     }
     const occupied = new Map();
     for (const [node, ends] of terminals) {
+        const connections = meshLayout ? ends.filter(end => end.component !== undefined) : ends;
         const excluded = new Set([...obstacles].filter(([, id]) => id !== node).map(([key]) => key));
-        for (let index = 1; index < ends.length; index++) {
-            const a = ends[0], b = ends[index];
-            const routed = automaticRoute(a.escape, b.escape, bounds, excluded, occupied, node, board);
+        for (let index = 1; index < connections.length; index++) {
+            const a = connections[0], b = connections[index];
+            let routed;
+            try { routed = automaticRoute(a.escape, b.escape, bounds, excluded, occupied, node, board); }
+            catch (error) {
+                if (!(error instanceof RangeError)) throw error;
+                throw new RangeError(`ORI could not route node ${String(node)} from ${a.escape} to ${b.escape}.`,
+                    {cause: error});
+            }
             const points = [a.at, ...routed, b.at];
             recordBoardRoute(points, node, occupied, board.grid);
             graphWireBoxes(result, node, points, board, `net:${node}:${index}`);
+        }
+    }
+    if (meshLayout) for (const [node, ends] of terminals) {
+        const owner = ends.find(end => end.component !== undefined);
+        if (!owner) continue;
+        const excluded = new Set([...obstacles].filter(([, id]) => id !== node).map(([key]) => key));
+        for (const external of ends.filter(end => end.external)) {
+            const routed = automaticRoute(owner.escape, external.at, bounds, excluded, occupied, node, board);
+            const points = [owner.at, ...routed, external.at];
+            recordBoardRoute(points, node, occupied, board.grid);
+            graphWireBoxes(result, node, points, board, `external:${external.port}`);
         }
     }
     for (const node of terminals.keys()) {

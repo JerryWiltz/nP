@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-11-27 -->
 # HEMT/pHEMT die model contract
 
 `HEMT()` implements **ATF35143_DIE**, a nominal-temperature adaptation of the
@@ -139,7 +139,7 @@ Capacitors open and inductors short; all three contact resistances remain.
 The shared conductance estimate, damped Newton solve and source stepping
 refine the bias. Each placement hands off `{path,intrinsicVgs,intrinsicVgd,vs}`.
 External VGS includes the RG×IG drop; reused templates retain separate states
-without mutation. Without a supply, RF retains fixed Q and solveDC() is an
+without mutation. Without a supply, RF retains fixed Q and an explicit DC request returns an
 explicit snapshot. A zero-bias DC snapshot does not request cutoff RF/noise.
 
 Independent `test/fixtures/hemt-atf35143*.cir` decks use ngspice 39.3 native

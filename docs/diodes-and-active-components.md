@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-11-27 -->
 # Transistors and Diodes
 
 The public active-device constructors are `nP.Amp()`, `nP.NoiseDiode()`, `nP.PIN()`, `nP.D()`, `nP.diode1N4148()`, `nP.NPN()`, `nP.PNP()`, `nP.NJF()`, `nP.PJF()`, `nP.NMOS()`, `nP.PMOS()`, `nP.MESFET()` and `nP.HEMT()`. The amplifier is a configurable two-port gain/noise model. Diode and transistor models combine DC I–V curves with RF behavior at a fixed bias.
@@ -346,7 +346,7 @@ The covariance then propagates source noise and mismatch through the network.
 The paper's Figure 6 includes a transition, so its fitted ENR is not imposed
 on the diode-plane model. A discrepancy remains documented.
 
-There is no DC I-V or deterministic nonlinear current/charge fit: `solveDC()`
+There is no DC I-V or deterministic nonlinear current/charge fit: a DC request
 and IM requests reject those missing models. The fixed RF/noise bias cannot
 be rebuilt from an external bias network. Named or supplied compatible records
 use the same path; a new record must provide core RF data and `noiseFit`, not
