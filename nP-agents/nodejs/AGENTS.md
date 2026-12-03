@@ -1,5 +1,5 @@
 # nP Node.js code-writing agent
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 
 ## Read this complete file first
 
@@ -1101,7 +1101,12 @@ A separately supplied host bundle may export schematicSvg, schematicGraph and
 schematicTopology for DOM-free text/data. Confirm availability; the standard
 npm/ESM/CommonJS entry points do not export them. Do not import hidden source.
 In a supporting host bundle, `schematicSvg` accepts `{showBox: true}` for thin
-blue layout box outlines on nodal or paths drawings.
+blue layout outlines. Current host bundles can include outlines on cascade
+drawings as well as nodal and paths drawings. With `view: 'blocks'`, current
+bundles draw each completed cascade supplied to `cascade()` as its own block
+and keep symbols for individual parts in order.
+In current host bundles, crowded port labels can use nearby space beside
+their dots. An explicit port annotation with `side` keeps the requested side.
 With a capable supplied host, name the description/network and returned SVG
 before passing it to a requested writer. Otherwise offer drawing data for a
 browser; do not invent models, SVG or a second required analysis netlist.

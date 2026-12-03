@@ -1,12 +1,12 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 import {drawingDirections} from '../../schematicDirections';
 import {drawingError, drawingTerminal} from './schematicInputParser';
-import {separateComponents} from './schematicPlacementConstraints';
+import {MIN_STRAIGHT_WIRE_LENGTH as WIRE, separateComponents} from './schematicPlacementConstraints';
 export {separateComponents} from './schematicPlacementConstraints';
 import {graphWireBoxes} from './schematicBoardGraph';
 import {terminalLeadPoint} from './schematicTerminalGeometry';
 
-const GRID = 10, WIRE = 40;
+const GRID = 10;
 const portSide = {right: 'left', left: 'right', down: 'top', up: 'bottom'};
 
 function rotate(point, angle, mirrorX = false, mirrorY = false) {

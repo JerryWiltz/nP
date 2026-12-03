@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 # Schematic system
 
 This note explains how an nP network or a drawing description becomes a recognizable RF schematic. It starts with two series resistors, follows their data through the one reusable interpreter (ORI), and then explains the board language and graph algorithms behind the drawing.
@@ -928,13 +928,13 @@ For a nodal network, `topology.loopAnalysis` describes cycles in the actual conn
 
 ### Cascade flattening and series placement
 
-`flattenCascade()` recursively walks the binary cascade construction tree in left-to-right order, producing the two-port series chain. A completed two-port nodal network is kept as one `nodal` block. With `view: 'blocks'`, `repeatedCascades()` counts cascade objects by identity and `blockViewTree()` replaces repeated subtrees with block symbols at their occurrences. If no repeated subtree exists, nested cascade operands directly below the root are still shown as blocks; leaf components remain individual symbols.
+`flattenCascade()` walks the binary cascade construction tree in left-to-right order. A completed two-port nodal network appears as one `nodal` block. In block view, the argument count recorded by `cascade()` identifies the original stage boundaries in that tree. Each supplied cascade stage occupies one block. For chains built with `.cas()`, `blockViewTree()` still uses reused subtrees or the immediate operands when there is no reuse.
 
-`placeComponents()` places the chain greedily along its current direction, normally left to right. It rotates each symbol by 90-degree steps so its entry port faces the direction of travel. It tries successive gaps on the 10-unit grid and takes the first placement whose body bounds clear earlier bodies and wires, and whose connecting segment does not run through an earlier body. This is a local placement rule, not a global search for the best arrangement.
+`placeComponents()` places the chain along the direction of each symbol's output. It rotates the next symbol so its entry faces the wire, then tries grid-aligned gaps starting at the same 40-unit minimum as explicit drawing input. The body and the straight connecting wire must clear earlier geometry. The last placement also checks the outgoing wire and port marker. Cascade uses the same wire-box construction and blue-outline renderer as drawing input. Internal node dots sit at wire midpoints. If the search finds no clear placement, the renderer reports a layout error.
 
 ### Discrete annotation placement
 
-In layouts that use the annotation search, component labels, external-port labels, and node-number circles receive candidate positions at increasing distances from the related symbol or node. Candidate order and cost prefer the side that suits the symbol's aspect ratio, then favor smaller offsets and distances. `annotationOptions()` removes collisions and retains up to 32 low-cost options. `chooseAnnotations()` expands partial assignments, rejects overlaps, and keeps the 96 lowest-cost states at each step. This is beam search for discrete annotation placement, closely related to point-feature label placement in cartography. ORI follows a failed bounded search with the shared wider spacing fallback.
+In layouts that use the annotation search, component labels, external-port labels, and node-number circles receive candidate positions at increasing distances from the related symbol or node. Component captions favor the side that suits the symbol's aspect ratio. Port captions prefer the lead axis, then try perpendicular positions near the port dot before moving farther away. `annotationOptions()` removes collisions and retains up to 32 low-cost options. `chooseAnnotations()` expands partial assignments, rejects overlaps, and keeps the 96 lowest-cost states at each step. ORI follows a failed bounded search with the shared wider spacing fallback.
 
 ### Nodal layout strategy
 

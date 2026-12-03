@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 
 ## Read this complete file first
 
@@ -1053,6 +1053,13 @@ plugin pin does not. New standalone bundles can also use comma-form component
 lines and an `out` row inside `paths`. A drawing object contains `paths` and optional `annotations`
 (records). Name it before `var drawing = nP.schematic(description)`.
 For an analyzed network use `var drawing = nP.schematic(network)`.
+
+With a compatible newer bundle, set `showBox: true` to show blue box outlines
+on cascade, nodal or paths drawings. Current bundles use `view: 'blocks'` to
+give each completed cascade passed to `cascade()` its own block. Check the
+installed runtime before generating either option for an Obsidian note.
+In current bundles, crowded port labels can use nearby space beside their
+dots. An explicit port annotation with `side` keeps the requested side.
 
 In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
 port1: 'south'}]})` points port 1 of a single placement of the original

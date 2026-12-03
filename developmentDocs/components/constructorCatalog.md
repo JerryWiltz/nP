@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -131,7 +131,7 @@ rather than overflowing fixed circles. See [detector shapes](../schematics/detec
 
 `nP.schematic(network)` defaults to `dots: {ports: true, nodes: true, terminals: false}`. Set `dots: {terminals: true}` to add dots where wires meet component leads; fields omitted from `dots` keep their defaults. These boolean options change presentation only and work with nodal, grouped, cascade and signal-path drawings. Circled node-number labels, actual wire-junction dots and intrinsic canonical-symbol artwork remain visible. See [Dot options](../../docs/schematics.md#dot-options).
 
-The default detail view expands a cascade into its components. For a circuit made by cascading completed circuits, `nP.schematic(combined, {view: 'blocks'})` displays reused cascade subcircuits as two-port `cascade` symbols. A bend between those blocks remains visible and can rotate the second symbol. If no cascade subcircuit is reused, block view collapses the immediate cascade operands. The source circuit's own detailed schematic remains separate. The same `view` option works with `schematicGraph()`, `schematicTopology()`, and `schematicSvg()`.
+The default detail view expands cascaded stages into components. With `nP.schematic(combined, {view: 'blocks'})`, each completed cascade supplied to `nP.cascade()` appears as a two-port cascade block. An individual component keeps its symbol and a completed nodal stage keeps its nodal block. For a chain built with `.cas()`, block view still uses the binary construction tree and recognizes reused subcircuits. Straight wires and internal node dots appear in both views. Use `showBox: true` for blue box outlines. The same `view` option works with `schematicGraph()`, `schematicTopology()`, and `schematicSvg()`.
 
 The renderer groups nodes along each straight run. Circled node numbers share one row above a horizontal run or one column to the right of a vertical run; if symbol ink blocks a group, the whole row or column shifts by a grid step. It uses the symbol body and leads for clearance, so empty space inside a bend's bounding box does not force the numbers away from the wire.
 

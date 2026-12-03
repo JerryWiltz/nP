@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 # Schematics
 
 `nP.schematic(network)` draws an RF network using its component symbols and electrical connections. You can draw a component, a network returned by `nP.nodal()` or `nP.cascade()`, or a transmitter–circuit–receiver path. Each call adds a drawing to the page; in the REPL, it appears in Output.
@@ -115,7 +115,7 @@ Write `corner` between perpendicular wire directions, as in `'11 up corner right
 
 For drawing objects and hinted networks, the engine places symbols and wires first. Unaligned one-terminal parts on a one-corner route are placed close to the connected symbol, starting with 40 drawing units per straight segment. When a series branch leaves a junction through one corner, the engine tries the shortest clear first leg, starting at 40 drawing units. It moves the branch together and respects explicit alignments. Circled node numbers have first choice of label space near their wire dots. They share a baseline where there is room near each dot. The engine places component captions, port labels and arrows afterward.
 
-Port labels line up with their port dots on the selected side, with a preferred gap of 20 drawing units. If that space is occupied, the label can move farther out on the same axis. The SVG view expands to fit the labels.
+Port labels line up with their port dots, with a preferred gap of 20 drawing units. If the preferred spot is occupied, the renderer tries nearby positions around the dot before moving the label farther away. An explicit port annotation with a `side` keeps the label on that side. The SVG view expands to fit the labels while the symbols and wires stay in place.
 
 The [Schematic authoring example](./repl#example-schematic-authoring) shows a voltage source, source/load resistors and a series-resistor DUT, with a dotted enclosure, voltage labels, inward current arrows and reference-node port annotations. This is drawing input; selecting `V` source artwork does not run a voltage-source model. The returned `.svgText` and **Save SVG** button provide self-contained vector artwork for Inkscape. The existing nPort workflow below remains available.
 
@@ -353,7 +353,13 @@ The return object contains `{svg, graph, topology, detected, error}`. `svg` is t
 
 ## Show layout boxes
 
-Set `showBox: true` in the options to show thin blue outlines around components, straight wire segments and corners. This works with nodal networks and drawing objects with `paths`. Component outlines have a small display gap so they stay visible beside the symbol borders. The outlines leave the schematic layout in place and are hidden by default.
+Set `showBox: true` in the options to show thin blue outlines around components, straight wires and corners. This works with `cascade()`, `nodal()`, and drawing objects with `paths`. Changing this option leaves the drawing geometry in place.
+
+## Cascade detail and block views
+
+A cascade connects successive two-port symbols with straight wires. A physical bend component turns the chain. Each internal node dot is centered on its wire.
+
+The default detail view expands completed cascade stages. Use `nP.schematic(network, {view: 'blocks'})` to show each completed cascade passed to `nP.cascade()` as its own two-port block, in the order supplied. Individual components keep their symbols. A completed nodal stage appears as a nodal block in either view.
 
 ## Dot options
 

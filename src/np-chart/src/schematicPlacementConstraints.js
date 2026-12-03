@@ -1,9 +1,10 @@
-// Modified: 2026-12-01
+// Modified: 2026-12-03
 // Shared measured separation while preserving electrical/authoring constraints.
 import {drawingError} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
 
 const GRID = 10;
+export const MIN_STRAIGHT_WIRE_LENGTH = 40;
 
 function placedEntries(entries, values) {
     return entries.map((entry, index) => {
@@ -31,7 +32,8 @@ export function separateComponents(state, entries, geometry, deferred = new Set(
         const [a, b] = pair, candidates = [];
         for (const axis of [0, 1]) for (const [from, to] of [[a, b], [b, a]]) {
             const start = boundsFor(entries[from].preview), end = boundsFor(entries[to].preview);
-            const rule = {a: from, b: to, gap: Math.ceil((start[axis + 2] - end[axis] + 40) / GRID) * GRID,
+            const rule = {a: from, b: to,
+                gap: Math.ceil((start[axis + 2] - end[axis] + MIN_STRAIGHT_WIRE_LENGTH) / GRID) * GRID,
                 line: entries[to].part.line};
             const trial = {...state, minima: state.minima.map((list, index) => index === axis ? list.concat(rule) : list)};
             try {

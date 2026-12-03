@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
 import {CAPTION_LINE_HEIGHT, portCaptionCandidates} from './schematicCaptions';
@@ -210,9 +210,12 @@ export function annotateSchematicInput(model, parsed, geometry) {
         return choice.bounds;
     });
     occupied.push(...numberBounds);
+    const fixedPortSides = new Set(parsed.annotations.filter(item => item.type === 'port' && item.side)
+        .map(item => item.number));
     const portTasks = graph.externalPorts.map((port, index) => {
         const label = graph.labels[graph.components.length + index];
-        return {label, candidates: port.side ? portCaptionCandidates(label.text, port.at, port.side) :
+        return {label, candidates: port.side ?
+            portCaptionCandidates(label.text, port.at, port.side, fixedPortSides.has(port.port)) :
             annotationCandidates(label.text, port.at, undefined, geometry)};
     });
     const portChoices = geometry.choose(portTasks, occupied);

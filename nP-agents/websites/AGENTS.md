@@ -1,5 +1,5 @@
 # nP website code-writing agent
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 
 ## Read this complete file first
 
@@ -1093,10 +1093,14 @@ numbers or reference nodes. Older bundles may require route-first strings.
 In a bundle with crossover-row support, `[36, 21, 'cross']` draws wire 36
 under wire 21 at their single existing intersection. Use this row in `paths`
 or `nodal()` after `out` and before alignment rows. Keep the nodes separate.
-In current bundles, port labels line up with the port dots on the selected side
-and start 20 drawing units from the dot edge when space permits.
-When requested, add `showBox: true` to the options in a supporting bundle to
-outline component, straight wire and corner boxes in thin blue on nodal or paths drawings.
+In current bundles, port labels prefer the lead axis and a gap of 20 drawing
+units from the dot edge. If blocked, an inferred label can use nearby clear
+space. Use an explicit port annotation with `side` to keep a specified side.
+When requested, set `showBox: true` in a supporting bundle to outline
+components, straight wires and corners in blue. Current bundles support this
+for cascade, nodal and paths drawings. Set `view: 'blocks'` in the same options
+when requested to show each completed cascade supplied to `cascade()` as a
+separate block. Individual parts keep their symbols and stage order.
 
 In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
 port1: 'south'}]})` points port 1 of a single placement of the original

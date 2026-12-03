@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 // Captions reserve measured space on a side without a canonical terminal lead.
 import {terminalLeadPoint} from './schematicTerminalGeometry';
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -29,19 +29,24 @@ export function captionBounds(text, x, y) {
     return [x - halfWidth, y - 16 - spread, x + halfWidth, y + 4 + spread];
 }
 
-export function portCaptionCandidates(text, at, side) {
+export function portCaptionCandidates(text, at, side, lockSide = false) {
     const normal = PORT_NORMALS[side];
     if (!normal) return [];
     const [left, top, right, bottom] = captionBounds(text, 0, 0);
     const halfWidth = (right - left) / 2, halfHeight = (bottom - top) / 2;
     const centerToBaseline = -(top + bottom) / 2;
     const clearance = 20 + PORT_DOT_RADIUS;
-    return Array.from({length: 61}, (_, index) => {
-        const cost = index * 20;
-        const x = at[0] + normal[0] * (clearance + halfWidth + cost);
-        const y = at[1] + centerToBaseline + normal[1] * (clearance + halfHeight + cost);
-        return {x, y, bounds: captionBounds(text, x, y), cost};
-    });
+    const step = CAPTION_LINE_HEIGHT;
+    const directions = lockSide ? [normal] :
+        [normal, ...SIDES.filter(([x, y]) => x * normal[0] + y * normal[1] === 0)];
+    // Prefer the lead axis, then try nearby perpendicular positions before moving farther away.
+    return Array.from({length: 61}, (_, index) => index * step).flatMap(distance =>
+        directions.map(([horizontal, vertical], index) => {
+            const x = at[0] + horizontal * (clearance + halfWidth + distance);
+            const y = at[1] + centerToBaseline + vertical * (clearance + halfHeight + distance);
+            const cost = distance + (index ? step / 2 : 0);
+            return {x, y, bounds: captionBounds(text, x, y), cost};
+        }));
 }
 
 function rotate(vector, placement) {

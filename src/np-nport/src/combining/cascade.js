@@ -1,4 +1,4 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-03
 import {applyInputSignal} from '../signal';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
@@ -16,6 +16,9 @@ export function cascade(...nPorts) {
 	// A one-stage cascade still returns its own analysis and signal state.
 	if (nPorts.length === 1) {
 		combined = Object.create(Object.getPrototypeOf(combined), Object.getOwnPropertyDescriptors(combined));
+	} else if (combined._schematic?.kind === 'cascade') {
+		// The left fold builds intermediate pairs that were never supplied as stages.
+		combined._schematic = {...combined._schematic, stageCount: nPorts.length};
 	}
 	applyInputSignal(combined, signalOptions);
 	return retainNetworkAnalysis(combined, requests);
