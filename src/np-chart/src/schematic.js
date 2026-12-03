@@ -7,12 +7,12 @@ import {detectSchematicShapes} from './schematicShapeDetector';
 import {groupedSchematicShapes} from './schematicGroups';
 import {placeBoardNodeMarkers} from './schematicNodeMarkers';
 import {nodeLabelMetrics, nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
-import {nodalSchematicInput, parseSchematicInput} from './schematicInputParser';
+import {drawingError, nodalSchematicInput, parseSchematicInput} from './schematicInputParser';
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {layoutSchematicInput} from './schematicInputLayout';
 import {annotateSchematicInput, renderSchematicInputAnnotations} from './schematicInputAnnotations';
 import {CAPTION_LINE_HEIGHT, captionMetrics, componentCaption, componentLeadDirections, captionPackingBounds,
-    captionBounds as labelBounds, schematicTextWidth} from './schematicCaptions';
+    captionBounds as labelBounds, PORT_DOT_RADIUS, portCaptionCandidates} from './schematicCaptions';
 
 const GRID = 10;
 // Keep annotation search coverage tied to text size, independently of placement resolution.
@@ -97,7 +97,7 @@ function schematicDots(value) {
 }
 
 function schematicDot(point, kind) {
-    return `<circle data-schematic-dot="${kind}" cx="${point[0]}" cy="${point[1]}" r="4" fill="#202020"/>`;
+    return `<circle data-schematic-dot="${kind}" cx="${point[0]}" cy="${point[1]}" r="${PORT_DOT_RADIUS}" fill="#202020"/>`;
 }
 
 function schematicSignificantDigits(options) {
@@ -248,8 +248,9 @@ function segmentBounds([start, end], thickness = 2) {
         Math.max(start[0], end[0]) + thickness, Math.max(start[1], end[1]) + thickness];
 }
 
-function circleBounds(x, y, radius = 12) {
-    return [x - radius, y - radius, x + radius, y + radius];
+function portLeadSide([x, y], [innerX, innerY]) {
+    if (y === innerY && x !== innerX) return x < innerX ? 'left' : 'right';
+    if (x === innerX && y !== innerY) return y < innerY ? 'top' : 'bottom';
 }
 
 function nodeGroups(layout) {
@@ -393,7 +394,8 @@ function annotateLayout(layout) {
     }));
     const externalLabels = [[0, 0], layout.end].map((point, index) => {
         const text = `Port ${index + 1}`;
-        return {text, candidates: labelCandidates(text, circleBounds(...point, 4))};
+        const side = index === 0 ? 'left' : portLeadSide(point, layout.wires.at(-1)[0]);
+        return {text, candidates: portCaptionCandidates(text, point, side)};
     });
     const groups = nodeGroups(layout);
     const tasks = groups.map(group => ({candidates: nodeGroupCandidates(group)}))
@@ -753,21 +755,22 @@ function treeNodeCandidates(point, reach = 60, id = '') {
     });
 }
 
-function portLabelCandidates(port, board) {
-    const text = `Port ${port.port}`, bounds = circleBounds(...port.at, 4);
-    if (!port.side) return labelCandidates(text, bounds, board.portLabelOffset ?
-        [port.at[0] + board.portLabelOffset[0], port.at[1] + board.portLabelOffset[1]] : undefined);
-    const halfWidth = Math.ceil(schematicTextWidth(text) / 2);
-    const offset = port.side === 'left' ? [-Math.ceil((halfWidth + 20) / 10) * 10, 40] :
-        port.side === 'right' ? [Math.ceil((halfWidth + 20) / 10) * 10, 40] :
-            port.side === 'top' ? [0, -40] : [0, 40];
-    return labelCandidates(text, bounds, port.at.map((value, axis) => value + offset[axis]))
-        .filter(candidate => port.side === 'left' ? candidate.bounds[2] < port.at[0] - 10 :
-            port.side === 'right' ? candidate.bounds[0] > port.at[0] + 10 :
-                port.side === 'top' ? candidate.bounds[3] < port.at[1] - 10 : candidate.bounds[1] > port.at[1] + 10);
+function portLabelCandidates(port, board, wires) {
+    const text = `Port ${port.port}`;
+    if (port.side) return portCaptionCandidates(text, port.at, port.side);
+    const atPort = ([x, y]) => port.at[0] === x && port.at[1] === y;
+    for (const {node, points} of wires) {
+        if (node !== port.node) continue;
+        const inside = atPort(points[0]) ? points[1] : atPort(points.at(-1)) ? points.at(-2) : null;
+        const side = inside && portLeadSide(port.at, inside);
+        if (side) return portCaptionCandidates(text, port.at, side);
+    }
+    const [x, y] = port.at, r = PORT_DOT_RADIUS;
+    return labelCandidates(text, [x - r, y - r, x + r, y + r], board.portLabelOffset ?
+        [x + board.portLabelOffset[0], y + board.portLabelOffset[1]] : undefined);
 }
 
-function wireCrossings(wires) {
+function wireIntersections(wires) {
     const horizontal = [];
     const vertical = [];
     for (const wire of wires) {
@@ -782,20 +785,42 @@ function wireCrossings(wires) {
             }
         });
     }
-    const seen = new Set();
-    const crossings = [];
+    const intersections = [];
     for (const across of horizontal) {
         for (const down of vertical) {
             if (across.node === down.node || down.x <= across.start || down.x >= across.end ||
                 across.y <= down.start || across.y >= down.end) continue;
-            const key = `${down.x},${across.y}`;
-            if (!seen.has(key)) {
-                seen.add(key);
-                crossings.push([down.x, across.y]);
-            }
+            intersections.push({at: [down.x, across.y], horizontalNode: across.node, verticalNode: down.node});
         }
     }
-    return crossings;
+    return intersections;
+}
+
+function wireCrossings(wires) {
+    return [...new Map(wireIntersections(wires).map(({at}) => [at.join(','), at])).values()];
+}
+
+function applyCrossoverRows(graph, wires, rows) {
+    const intersections = wireIntersections(wires);
+    const declared = new Map();
+    for (const {underNode, overNode, line} of rows) {
+        const matches = new Map();
+        for (const {at, horizontalNode, verticalNode} of intersections) {
+            if (horizontalNode === overNode && verticalNode === underNode) matches.set(at.join(','), {at, vertical: false});
+            if (verticalNode === overNode && horizontalNode === underNode) matches.set(at.join(','), {at, vertical: true});
+        }
+        const pair = `crossover from wire ${JSON.stringify(underNode)} under wire ${JSON.stringify(overNode)}`;
+        if (matches.size !== 1) {
+            drawingError(line, `${pair} needs exactly one intersection; found ${matches.size}. Check the node labels and routes.`);
+        }
+        const [[key, match]] = matches;
+        if (declared.has(key)) drawingError(line, `${pair} duplicates an existing crossover at this intersection.`);
+        declared.set(key, {...match, underNode, overNode});
+    }
+    graph.crossovers = [...declared.values()];
+    const points = new Map(graph.crossings.map(at => [at.join(','), at]));
+    for (const [key, {at}] of declared) points.set(key, at);
+    graph.crossings = [...points.values()];
 }
 
 function placementCaption(digits, count, placement) {
@@ -860,8 +885,11 @@ function buildInterpretedBoardModel(root, shapeDefinition, digits, flipVertical 
 function finishNodalModel(root, result, shapeDefinition, digits) {
     const {placements, wires, externalPorts} = result;
     const authoredLayout = shapeDefinition.interpreter === 'paths';
+    const crossingGeometry = {crossings: result.crossings || wireCrossings(wires)};
+    const crossoverRows = result.crossoverRows ?? root.crossovers;
+    if (crossoverRows?.length) applyCrossoverRows(crossingGeometry, result.wireRoutes ?? wires, crossoverRows);
     const nodePoints = placeBoardNodeMarkers(authoredLayout ?
-        {...result, externalPorts: externalPorts.filter(port => !port.onWire)} : result);
+        {...result, externalPorts: externalPorts.filter(port => !port.onWire)} : result, crossingGeometry.crossovers);
     externalPorts.forEach(port => { if (port.onWire) port.at = nodePoints.get(port.node).slice(); });
     const {board} = shapeDefinition;
     const labelTasks = placements.map(placement => {
@@ -877,7 +905,7 @@ function finishNodalModel(root, result, shapeDefinition, digits) {
         .concat(root.externalNodes))];
     if (nodeIds.some(node => !nodePoints.has(node))) return null;
     const nodeTasks = nodeIds.map(node => ({candidates: treeNodeCandidates(nodePoints.get(node), shapeDefinition.automatic ? 240 : 60, node)}));
-    const portTasks = externalPorts.map(port => ({text: `Port ${port.port}`, candidates: portLabelCandidates(port, board)}));
+    const portTasks = externalPorts.map(port => ({text: `Port ${port.port}`, candidates: portLabelCandidates(port, board, wires)}));
     const placementsBounds = placements.map(treeLayoutBounds);
     if (placementsBounds.some((bounds, index) => placementsBounds.slice(index + 1)
         .some(other => intersects(bounds, other, GRID)))) return null;
@@ -915,7 +943,8 @@ function finishNodalModel(root, result, shapeDefinition, digits) {
         ...(shapeDefinition.variant ? {pattern: shapeDefinition.variant} : {}),
         ...(result.sections ? {shapes: result.sections.map(({name, from, to}) => ({name, from, to}))} : {}),
         cells: result.cells ?? placements.length, viewBox: [minX, minY, maxX - minX, maxY - minY],
-        components: placements, nodes, wires, ...(result.junctions ? {junctions: result.junctions} : {}), crossings: result.crossings || wireCrossings(wires), labels: annotations, externalPorts,
+        components: placements, nodes, wires, ...(result.junctions ? {junctions: result.junctions} : {}),
+        ...crossingGeometry, labels: annotations, externalPorts,
         board: {grid: GRID, interpreter: shapeDefinition.interpreter || 'ORI', version: shapeDefinition.version,
             ...(result.sections ? {sections: result.sections} : {}),
             ...(result.regions ? {regions: result.regions} : {}), boxes}};
@@ -993,7 +1022,7 @@ function boardBoxes(placements, wires, externalPorts, board) {
     return componentBoxes.concat(wireBoxes);
 }
 
-function buildNodalModel(root, options, digits) {
+function buildNodalModel(root, options, digits, detectedShape) {
     if (options.view && options.view !== 'detail') {
         throw new TypeError('schematic() nodal circuits currently support only the detail view.');
     }
@@ -1021,6 +1050,16 @@ function buildNodalModel(root, options, digits) {
             return model;
         }
         throw new RangeError(`schematic() has no board definition for "${shape}".`);
+    }
+    if (typeof detectedShape === 'string' && hasShapeBoard(detectedShape)) {
+        try {
+            const model = buildInterpretedBoardModel(root, schematicShapeBoards[detectedShape],
+                digits, options.flipVertical, orientations);
+            if (model) return model;
+        } catch (error) {
+            // A structural match can still fail to place or route the drawing.
+            if (!(error instanceof RangeError)) throw error;
+        }
     }
     const generic = buildInterpretedBoardModel(root, schematicShapeBoards.generic, digits, options.flipVertical, orientations);
     if (!generic) throw new RangeError(orientations.size ?
@@ -1065,6 +1104,7 @@ function buildPathModel(parsed, digits, networkRoot) {
             return nodalPlacement(id, entry, inputPort, at, angle, mirrorY, mirrorX);
         }
     });
+    result.crossoverRows = parsed.crossovers;
     const root = networkRoot || {kind: 'nodal', components: result.placements.map(part =>
         ({part: part.part, nodes: part.ports.map(port => port.node)})),
     externalNodes: result.externalPorts.map(port => port.node)};
@@ -1103,7 +1143,8 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
     if (options.shapes === undefined) {
         const grouped = groupedSchematicShapes(circuit?._schematic, schematicShapeBoards,
             {symbol: symbolForSchematicEntry}, true);
-        if (grouped || detected) options = {...options, ...(grouped || detected)};
+        const guidance = root?.kind === 'nodal' ? grouped : detected;
+        if (guidance) options = {...options, ...guidance};
     }
     if (options.flipVertical !== undefined && typeof options.flipVertical !== 'boolean') {
         throw new TypeError('schematic() flipVertical must be boolean.');
@@ -1122,7 +1163,9 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
         return {...model, detected, dots};
     }
     if (!root) throw new TypeError('schematic() needs components with schematic metadata.');
-    if (root.kind === 'nodal') return {...buildNodalModel(root, options, digits), detected, dots};
+    if (root.kind === 'nodal') {
+        return {...buildNodalModel(root, options, digits, detected?.shapes?.[0]), detected, dots};
+    }
     if (hasOrientations) throw new TypeError('schematic() orientation constraints require a nodal circuit.');
     if (root.kind === 'component' && schematicSymbols[root.symbol]?.ports.length !== 2) {
         const portCount = schematicSymbols[root.symbol].ports.length;
@@ -1178,7 +1221,11 @@ function renderNodalSvg(model, showBox) {
         }
         return `<path d="${points.map((point, index) => `${index ? 'L' : 'M'}${point[0]} ${point[1]}`).join(' ')}"/>`;
     }).join('');
-    const crossovers = (graph.crossings || []).map(([x, y]) =>
+    const verticalCrossovers = new Set((graph.crossovers || []).filter(crossing => crossing.vertical)
+        .map(({at}) => at.join(',')));
+    const crossovers = (graph.crossings || []).map(([x, y]) => verticalCrossovers.has(`${x},${y}`) ?
+        `<rect x="${x - 7}" y="${y - 8}" width="14" height="16" fill="#ffffff" stroke="none"/>` +
+        `<path d="M${x} ${y - 10} L${x} ${y + 10}"/>` :
         `<rect x="${x - 8}" y="${y - 7}" width="16" height="14" fill="#ffffff" stroke="none"/>` +
         `<path d="M${x - 10} ${y} L${x + 10} ${y}"/>`).join('');
     // Junctions come from wire connectivity, never from a route's number of bends.
@@ -1197,7 +1244,9 @@ function renderNodalSvg(model, showBox) {
         const identity = graph.kind === 'schematic-input' ? ` id="component-${escapeXml(placement.id)}" data-component="${escapeXml(placement.id)}"` : '';
         return `<g${identity} transform="${transform}" fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${symbol.geometry}${terminals}</g>`;
     }).join('');
-    const nodes = graph.nodes.map(node => (!dots.nodes || graph.showNodeDots === false ? '' :
+    const explicitCrossings = new Set((graph.crossovers || []).map(({at}) => at.join(',')));
+    const nodes = graph.nodes.map(node => (!dots.nodes || graph.showNodeDots === false ||
+        explicitCrossings.has(node.at.join(',')) ? '' :
         schematicDot(node.at, 'node')) +
         nodeLabelSvg(node)).join('');
     const labels = graph.labels.map(label => captionSvg(label, ...label.at)).join('');

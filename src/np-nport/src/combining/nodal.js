@@ -192,13 +192,15 @@ function nodalNetwork(normalized) {
 		}),
 		externalNodes: componentConnections[m].slice(1),
 		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),
+		...(normalized.crossovers.length ? {crossovers: normalized.crossovers} : {}),
 		...(normalized.groups.length ? {groups: normalized.groups} : {})
 	};
 	network._dcModel = dcConnection('nodal', componentConnections.slice(0, m).map(function (entry) {
 		return {part: entry[0], nodes: entry.slice(1)};
 	}), componentConnections[m].slice(1), normalized.groups, network.global);
 	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
-		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments};
+		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
+		crossovers: normalized.crossovers};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe));
 	return applyInputSignal(network, signalOptions);

@@ -7,6 +7,7 @@ import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic';
 import {parseSchematicInput} from '../src/np-chart/src/schematicInputParser';
+import {captionBounds, PORT_DOT_RADIUS} from '../src/np-chart/src/schematicCaptions';
 
 function authoringCases() {
     const cases = [];
@@ -113,6 +114,69 @@ test('vertical rows align labels of different lengths and arrows without name-sp
     assert.equal(graph.labels.find(label => label.text === 'Port 1').at[0], graph.labels.find(label => label.text === 'Port 2').at[0]);
     assert.ok(graph.nodes.every(node => node.numberAt[0] === graph.nodes[0].numberAt[0]));
     assert.equal(schematicSvg({...input, annotations: [...input.annotations].reverse()}).includes('<svg'), true);
+});
+
+test('port labels are centered on the lead axis with 20 units of clearance', () => {
+    nP.global.fList = [1e9];
+    const resistor = nP.R(50);
+    const cases = [
+        [{paths: ['R1, R 11 6, R1.1 right', ['out', 11, 6]]}, ['left', 'right']],
+        [nP.nodal(['R1', resistor, 11, 6, 'down'], ['out', 11, 6]), ['top', 'bottom']],
+        [nP.nodal([resistor, 11, 6], ['out', 11, 6]), ['left', 'right']],
+        [nP.cascade(resistor, resistor), ['left', 'right']]
+    ];
+    for (const [input, sides] of cases) {
+        const {labels, externalPorts, viewBox} = schematicGraph(input);
+        externalPorts.forEach(({port, at: [x, y]}, index) => {
+            const label = labels.find(({text}) => text === `Port ${port}`);
+            const [left, top, right, bottom] = captionBounds(label.text, ...label.at);
+            const side = sides[index], horizontal = side === 'left' || side === 'right';
+            const clearance = {left: x - right, right: left - x, top: y - bottom, bottom: top - y}[side];
+            assert.equal(horizontal ? (top + bottom) / 2 : (left + right) / 2, horizontal ? y : x);
+            assert.equal(clearance, 20 + PORT_DOT_RADIUS);
+            const [viewX, viewY, width, height] = viewBox;
+            assert.ok(viewX < left && viewY < top && viewX + width > right && viewY + height > bottom);
+        });
+    }
+});
+
+test('cross rows set the overpassing wire in both forms without changing the routes or analysis', () => {
+    const source = readFileSync(new URL('../engineeringTest/shapesTest/parallelComposition.html', import.meta.url), 'utf8')
+        .match(/<script>([\s\S]*?)<\/script>/)[1];
+    const run = script => vm.runInNewContext(script + '\n({wilkinson, wilkinsonLayers})',
+        {nP: {...nP, schematic() {}, lineTable() {}}});
+    const {wilkinson, wilkinsonLayers} = run(source);
+    const baseline = run(source.replace(/^\s*\[36, 21, 'cross'\],/gm, ''));
+    const graph = schematicGraph(wilkinson);
+    assert.deepEqual(graph.crossovers, schematicGraph(wilkinsonLayers).crossovers);
+    assert.deepEqual(graph.wires, schematicGraph(baseline.wilkinson).wires);
+    assert.deepEqual(wilkinson.spars, baseline.wilkinson.spars);
+    const [at] = graph.crossings;
+    assert.deepEqual(graph.crossovers, [{at, underNode: 36, overNode: 21, vertical: false}]);
+    assert.equal(graph.nodes.some(node => node.at[0] === at[0] && node.at[1] === at[1]), false);
+    const reverse = {paths: wilkinsonLayers.paths.map(row => row.at(-1) === 'cross' ? [21, 36, 'cross'] : row)};
+    const svg = schematicSvg(reverse);
+    const [x, y] = at;
+    assert.ok(svg.includes(`<path d="M${x} ${y - 10} L${x} ${y + 10}"/>`));
+    assert.throws(() => schematicGraph({paths: [...reverse.paths, [36, 21, 'cross']]}), /duplicates an existing crossover/);
+    const centeredPaths = wilkinsonLayers.paths.map(row => row[0] === 'R3.1' ? ['R3.1', 'R2.2', 'alignY'] : row);
+    const centered = schematicGraph({paths: centeredPaths.filter(row => row.at(-1) !== 'cross')});
+    const cleared = schematicGraph({paths: centeredPaths});
+    assert.deepEqual(centered.nodes.find(node => node.id === 36).at, centered.crossings[0]);
+    assert.notDeepEqual(cleared.nodes.find(node => node.id === 36).at, cleared.crossings[0]);
+    const labeled = run(source.replace(/\b(21|36)\b/g, label => label === '21' ? "'center'" : "'lower'").split('    var wilkinsonLayers')[0] +
+        'var wilkinsonLayers;');
+    assert.deepEqual(schematicGraph(labeled.wilkinson).crossovers, [{at, underNode: 'lower', overNode: 'center', vertical: false}]);
+});
+
+test('cross rows reject equal nodes and routes with no intersection', () => {
+    const paths = ['R1, R 1 2, right', 'R2, R 2 3, right', ['out', 1, 3]];
+    assert.throws(() => schematicGraph({paths: [...paths, [1, 1, 'cross']]}), /Path line 4: a crossover needs two distinct node labels/);
+    assert.throws(() => schematicGraph({paths: [...paths, [1, 2, 'cross']]}), /Path line 4:.*exactly one intersection; found 0/);
+    nP.global.fList = [1e9];
+    const resistor = nP.R(50);
+    const network = nP.nodal([resistor, 'in', 'out1'], ['out', 'in', 'out1'], ['in', 'out1', 'cross']);
+    assert.throws(() => schematicGraph(network), /exactly one intersection; found 0/);
 });
 
 test('declaration order does not change Figure 1 geometry or SVG', () => {

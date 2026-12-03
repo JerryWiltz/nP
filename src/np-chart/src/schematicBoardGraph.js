@@ -1,8 +1,9 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-02
 // General graph operations for ORI's automatic board. No RF circuit patterns.
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {separateComponents, compactComponents} from './schematicPlacementConstraints';
 const AXES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const MIN_MESH_JUNCTIONS = 3;
 
 function snap(value, grid) {
     return Math.round(value / grid) * grid;
@@ -77,6 +78,20 @@ function graphBlocks(graph) {
         }
     }
     return blocks;
+}
+
+function meshJunctions(root) {
+    return root.components.flatMap((entry, index) => entry.nodes.length > 2 ? [index] : []);
+}
+
+export function hasMeshCore(root, graph, junctions = meshJunctions(root)) {
+    if (junctions.length < MIN_MESH_JUNCTIONS) return false;
+    return graphBlocks(graph ?? graphIncidence(root)).some(edges => {
+        const vertices = new Set(edges.flatMap(({a, b}) => [a, b]));
+        // External two-terminal leads can attach to the mesh. A junction in
+        // a separate region needs its own placement, outside this board.
+        return edges.length - vertices.size + 1 >= 2 && junctions.every(index => vertices.has(index));
+    });
 }
 
 function automaticRegions(root, graph) {
@@ -234,7 +249,12 @@ function meshFaces(junctions, edges, root, geometry, mirrored) {
     return faces;
 }
 
-function meshEmbedding(junctions, edges, root, geometry) {
+function outranks(candidate, current) {
+    const first = candidate.findIndex((value, index) => value !== current[index]);
+    return first !== -1 && candidate[first] > current[first];
+}
+
+function meshBoundary(junctions, edges, root, geometry) {
     const candidates = [...junctions].filter(index => edges.filter(edge => edge.a === index || edge.b === index).length > 2);
     const externalNode = root.externalNodes[0];
     const externalOwner = externalNode === undefined ? null : root.components
@@ -263,26 +283,29 @@ function meshEmbedding(junctions, edges, root, geometry) {
         }
         return false;
     };
-    const score = (faces, mirrored) => {
-        const simple = faces.filter(face => face.vertices.length >= 3 && new Set(face.vertices).size === face.vertices.length);
-        const outside = simple.filter(face => touchesExternalPort(face, mirrored));
-        const outer = (outside.length ? outside : simple).reduce((best, face) => {
+    const score = mirrored => {
+        const faces = meshFaces(junctions, edges, root, geometry, mirrored);
+        let outer = null, rank = [faces.length, 0, 0, 0];
+        for (const face of faces) {
+            const count = face.vertices.length;
+            if (count < MIN_MESH_JUNCTIONS || new Set(face.vertices).size !== count) continue;
             const weight = face.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
-            return face.vertices.length > best[0] || face.vertices.length === best[0] && weight > best[1] ?
-                [face.vertices.length, weight, face] : best;
-        }, [0, 0, null]);
-        return [faces.length, outside.length ? 1 : 0, outer[0], outer[1], outer[2]];
-    };
-    let selected = new Set(), selectedFaces = meshFaces(junctions, edges, root, geometry, selected),
-        best = score(selectedFaces, selected);
-    const consider = mirrored => {
-        const faces = meshFaces(junctions, edges, root, geometry, mirrored), next = score(faces, mirrored);
-        if (next[0] > best[0] || next[0] === best[0] && (next[1] > best[1] || next[1] === best[1] &&
-            (next[2] > best[2] || next[2] === best[2] && next[3] > best[3]))) {
-            selected = new Set(mirrored);
-            selectedFaces = faces;
-            best = next;
+            // A port bordering a smaller interior face cannot make that face the mesh boundary.
+            const candidate = [faces.length, count, Number(touchesExternalPort(face, mirrored)), weight];
+            if (outranks(candidate, rank)) {
+                outer = face;
+                rank = candidate;
+            }
         }
+        return {outer, rank};
+    };
+    let selected = new Set(), best = score(selected);
+    const consider = mirrored => {
+        const next = score(mirrored);
+        if (!outranks(next.rank, best.rank)) return false;
+        selected = mirrored;
+        best = next;
+        return true;
     };
     if (candidates.length <= 12) {
         for (let mask = 1; mask < 2 ** candidates.length; mask++) {
@@ -296,28 +319,17 @@ function meshEmbedding(junctions, edges, root, geometry) {
                 const mirrored = new Set(selected);
                 if (mirrored.has(index)) mirrored.delete(index);
                 else mirrored.add(index);
-                const before = best;
-                consider(mirrored);
-                if (best[0] > before[0] || best[0] === before[0] && (best[1] > before[1] ||
-                    best[1] === before[1] && (best[2] > before[2] || best[2] === before[2] && best[3] > before[3]))) {
-                    changed = true;
-                }
+                if (consider(mirrored)) changed = true;
             }
         }
     }
-    const simpleFaces = selectedFaces.filter(face => face.vertices.length >= 3 &&
-        new Set(face.vertices).size === face.vertices.length).sort((a, b) => {
-        const aWeight = a.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
-        const bWeight = b.edges.reduce((sum, edge) => sum + edges[edge].parts.length + 1, 0);
-        return b.vertices.length - a.vertices.length || bWeight - aWeight;
-    });
-    const outer = simpleFaces.find(face => touchesExternalPort(face, selected)) || simpleFaces[0];
-    return {outer, faces: selectedFaces};
+    return best.outer;
 }
 
 function meshPositions(root, board, graph, geometry) {
-    const regions = automaticRegions(root, graph), junctions = new Set(root.components
-        .map((entry, index) => entry.nodes.length > 2 ? index : -1).filter(index => index !== -1));
+    const junctionIndices = meshJunctions(root);
+    if (!hasMeshCore(root, graph, junctionIndices)) return null;
+    const regions = automaticRegions(root, graph), junctions = new Set(junctionIndices);
     const extents = root.components.map(entry => {
         const preview = geometry.preview?.(entry, 1, [0, 0], 0);
         const bounds = preview && geometry.packingBounds ? geometry.packingBounds(preview) : geometry.symbol(entry).bounds;
@@ -349,16 +361,16 @@ function meshPositions(root, board, graph, geometry) {
             terminal = graph.byNode.get(node)?.find(item => item.index !== terminal.index);
         }
     }
-    if (!junctions.size || !edges.length) return {positions: new Map(), regions};
+    if (!edges.length) return null;
     const adjacent = new Map([...junctions].map(index => [index, []]));
     edges.forEach((edge, index) => {
         edge.id = index;
         adjacent.get(edge.a).push(edge);
         adjacent.get(edge.b).push(edge);
     });
-    const positions = new Map(), embedding = meshEmbedding(junctions, edges, root, geometry);
-    if (!embedding.outer) return automaticPositions(root, board, graph, geometry);
-    const cycle = {...embedding.outer, edges: embedding.outer.edges.map(id => edges[id])};
+    const positions = new Map(), outer = meshBoundary(junctions, edges, root, geometry);
+    if (!outer) return null;
+    const cycle = {...outer, edges: outer.edges.map(id => edges[id])};
     const externalOwner = graph.byNode.get(root.externalNodes[0])?.find(item => junctions.has(item.index));
     if (externalOwner) {
         const start = cycle.vertices.indexOf(externalOwner.index);
@@ -414,7 +426,7 @@ function meshPositions(root, board, graph, geometry) {
         if (neighbor) positions.set(index, [positions.get(neighbor.index)[0] + pitch,
             positions.get(neighbor.index)[1] + pitch]);
     }
-    if (positions.size !== root.components.length) return automaticPositions(root, board, graph, geometry);
+    if (positions.size !== root.components.length) return null;
     return {positions, regions};
 }
 
@@ -756,10 +768,9 @@ export function layoutAutomaticBoard(root, definition, geometry) {
     if (!root.components.length || root.externalNodes.some(node => !graph.byNode.has(node))) {
         throw new TypeError('ORI needs component terminals for each external node.');
     }
-    const meshLayout = definition.layout === 'mesh';
     const layoutRoot = root;
-    const {positions, regions} = meshLayout ? meshPositions(layoutRoot, board, graph, geometry) :
-        automaticPositions(layoutRoot, board, graph, geometry);
+    const mesh = definition.layout === 'mesh' ? meshPositions(layoutRoot, board, graph, geometry) : null;
+    const {positions, regions} = mesh ?? automaticPositions(layoutRoot, board, graph, geometry);
     const ordered = [...positions.keys()].sort((a, b) => positions.get(a)[0] - positions.get(b)[0] ||
         positions.get(a)[1] - positions.get(b)[1] || a - b);
     const byIndex = new Map(ordered.map(index => [index,
@@ -767,7 +778,7 @@ export function layoutAutomaticBoard(root, definition, geometry) {
     const packingGeometry = {...geometry,
         clearanceEnvelopes: automaticClearanceEnvelopes.bind(null, layoutRoot, board, geometry)};
     const initialPlacements = root.components.map((_, index) => byIndex.get(index));
-    const placements = meshLayout ? initialPlacements : alignAutomaticRuns(layoutRoot, initialPlacements,
+    const placements = mesh ? initialPlacements : alignAutomaticRuns(layoutRoot, initialPlacements,
         graph, board, packingGeometry, regions);
     placeLocalTerminations(layoutRoot, placements, graph, board, packingGeometry);
     const bounds = placements.flatMap((placement, index) => geometry.occupiedBounds ? geometry.occupiedBounds(placement) :
@@ -796,7 +807,7 @@ export function layoutAutomaticBoard(root, definition, geometry) {
     }
     const occupied = new Map();
     for (const [node, ends] of terminals) {
-        const connections = meshLayout ? ends.filter(end => end.component !== undefined) : ends;
+        const connections = mesh ? ends.filter(end => end.component !== undefined) : ends;
         const excluded = new Set([...obstacles].filter(([, id]) => id !== node).map(([key]) => key));
         for (let index = 1; index < connections.length; index++) {
             const a = connections[0], b = connections[index];
@@ -812,7 +823,7 @@ export function layoutAutomaticBoard(root, definition, geometry) {
             graphWireBoxes(result, node, points, board, `net:${node}:${index}`);
         }
     }
-    if (meshLayout) for (const [node, ends] of terminals) {
+    if (mesh) for (const [node, ends] of terminals) {
         const owner = ends.find(end => end.component !== undefined);
         if (!owner) continue;
         const excluded = new Set([...obstacles].filter(([, id]) => id !== node).map(([key]) => key));

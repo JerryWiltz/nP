@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-28 -->
+<!-- Modified: 2026-12-02 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -2126,6 +2126,11 @@ nP.nodal(
 );
 // returns an nPort object
 ```
+
+After `['out', ...]`, a row such as `[36, 21, 'cross']` tells the schematic
+renderer that wire 36 passes under wire 21. Place crossover rows before
+alignment rows and network options. The renderer requires exactly one existing
+intersection between the two wires. The row adds no electrical connection.
 
 `nodal()` also accepts shape-group objects, mixed with ordinary connection rows. Groups are flattened once before the existing electrical calculation and retained as occurrence metadata for schematics:
 

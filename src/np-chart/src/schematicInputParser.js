@@ -1,7 +1,7 @@
 // Modified: 2026-12-02
 import {schematicDrawingSymbols} from './schematicDrawingSymbols';
 import {schematicSymbols} from './schematicSymbols';
-import {drawingDirections, parseAlignmentRow, parseDrawingHint, parseWireDirections} from '../../schematicDirections';
+import {drawingDirections, parseAlignmentRow, parseCrossoverRow, parseDrawingHint, parseWireDirections} from '../../schematicDirections';
 
 export function drawingError(line, message) {
     throw new TypeError(`${line ? `Path line ${line}` : 'Schematic input'}: ${message}`);
@@ -163,11 +163,16 @@ export function parseSchematicInput(input) {
     if (!input || !Array.isArray(input.paths) || !input.paths.length) drawingError(0, 'paths must be a nonempty array.');
     if (Object.keys(input).some(key => !['paths', 'annotations'].includes(key))) drawingError(0, 'unknown drawing-input property.');
     if (input.annotations !== undefined && !Array.isArray(input.annotations)) drawingError(0, 'annotations must be an array.');
-    const parts = [], alignments = [], declarations = new Map();
+    const parts = [], alignments = [], crossovers = [], declarations = new Map();
     let output;
     input.paths.forEach((text, index) => {
         const line = index + 1;
         if (Array.isArray(text)) {
+            const crossover = parseCrossoverRow(text, message => drawingError(line, message));
+            if (crossover) {
+                crossovers.push({...crossover, line});
+                return;
+            }
             const alignment = parseAlignmentRow(text, message => drawingError(line, message));
             if (alignment) {
                 alignments.push({...alignment, line});
@@ -201,7 +206,7 @@ export function parseSchematicInput(input) {
         }
         annotations.push(...portAnnotations(output.nodes));
     }
-    return {parts, declarations, alignments, nodes, annotations};
+    return {parts, declarations, alignments, crossovers, nodes, annotations};
 }
 
 export function nodalSchematicInput(root) {
@@ -231,5 +236,5 @@ export function nodalSchematicInput(root) {
     const alignments = root.alignments || [];
     validateAlignments(alignments, declarations);
     const annotations = portAnnotations(root.externalNodes);
-    return {parts, declarations, alignments, annotations};
+    return {parts, declarations, alignments, crossovers: root.crossovers || [], annotations};
 }

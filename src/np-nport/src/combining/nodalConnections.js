@@ -1,7 +1,7 @@
 // Modified: 2026-12-02
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
-import {parseAlignmentRow, parseDrawingHint} from '../../../schematicDirections';
+import {parseAlignmentRow, parseCrossoverRow, parseDrawingHint} from '../../../schematicDirections';
 
 function drawingSuffix(value, name, portCount) {
     return parseDrawingHint(value, name, portCount, (message, kind) => {
@@ -32,14 +32,14 @@ function connectionRow(row, placements, usedDesignators) {
     return row.slice(offset, hasDirection ? -1 : undefined);
 }
 
-function popAlignments(args) {
-    const alignments = [];
+function popDrawingRows(args, parse) {
+    const rows = [];
     const fail = message => { throw new TypeError('nodal() ' + message); };
-    for (let rule = parseAlignmentRow(args.at(-1), fail); rule; rule = parseAlignmentRow(args.at(-1), fail)) {
-        alignments.unshift(rule);
+    for (let rule = parse(args.at(-1), fail); rule; rule = parse(args.at(-1), fail)) {
+        rows.unshift(rule);
         args.pop();
     }
-    return alignments;
+    return rows;
 }
 
 function validateConnectionLabels(connections) {
@@ -71,10 +71,11 @@ export function nodalConnections(input) {
     const args = packed ? [...input[0], ...input.slice(1)] : input.slice();
     const connections = [], groups = [], placements = [], usedDesignators = new Set();
     const signalOptions = args.length > 1 && !Array.isArray(args.at(-1)) ? args.pop() : undefined;
-    const alignments = popAlignments(args);
+    const alignments = popDrawingRows(args, parseAlignmentRow);
+    const crossovers = popDrawingRows(args, parseCrossoverRow);
     const output = args.pop();
     if (!Array.isArray(output) || output[0] !== 'out' || output.length < 2) {
-        throw new TypeError('nodal() needs an ["out", node, ...] row, optionally followed by alignments and network options.');
+        throw new TypeError('nodal() needs an ["out", node, ...] row, optionally followed by crossovers, alignments and network options.');
     }
     for (const argument of args) {
         if (Array.isArray(argument)) {
@@ -99,5 +100,5 @@ export function nodalConnections(input) {
     if (!connections.length) throw new TypeError('nodal() requires at least one component row.');
     connections.push(output.slice());
     validateConnectionLabels(connections);
-    return {connections, groups, placements, alignments, signalOptions};
+    return {connections, groups, placements, alignments, crossovers, signalOptions};
 }

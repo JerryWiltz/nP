@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-02
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -190,5 +190,9 @@ test('an unsupported composite is not reported as a whole-network shape', () => 
         assert.equal(drawing.error, null);
         assert.equal(drawing.detected, null);
         assert.equal(drawing.graph.layout, 'generic');
+        const forcedMesh = nP.schematic(circuit, {shapes: ['mesh']});
+        assert.equal(forcedMesh.error, null);
+        assert.deepEqual(forcedMesh.graph.components.map(part => part.ports.map(port => port.node)),
+            drawing.graph.components.map(part => part.ports.map(port => port.node)));
     });
 });

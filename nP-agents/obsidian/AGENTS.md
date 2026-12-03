@@ -228,8 +228,8 @@ Use `nP.nodal(...)` for explicit wiring, branches and multiport networks.
 Current standalone bundles accept named rows such as `['R1', r1, 1, 2]` to fix
 a schematic designator. The pinned Obsidian worker uses `[r1, 1, 2]`.
 
-The standalone nodal drawing suffixes and alignment rows also require a newer
-runtime than the pinned Obsidian worker.
+Standalone nodal drawing suffixes, alignment rows and crossover rows such as
+`[36, 21, 'cross']` require a newer runtime than the pinned Obsidian worker.
 Use `nP.cascade(first, second, ...)` for two-port stages in signal-flow order.
 `first.cas(second)` connects two two-ports and returns a new nPort. Name that
 result before another `.cas()` call. A completed network may be used as a
@@ -1360,7 +1360,9 @@ contract/toolbar is implied. Do not alter the circuit to force a drawing.
 
 Network shape guidance is optional: series, ladder, mesh, bridgedT,
 edgeCoupledFilter, branchline, powerDivider, powerCombiner; generic fallback.
-Shapes affect geometry, not connectivity/matching. Newer nP renderers add
+Shapes affect drawing geometry. Current standalone renderers can fall back to
+generic when an automatically detected board cannot produce a drawing. Newer
+nP renderers add
 commonEmitter, but the plugin's current pinned bundle does not provide it.
 Only after confirming a newer installed renderer, it can detect the shape or
 accept {shapes:['commonEmitter']}. It covers one NPN/PNP, Tee4 base junction,
@@ -1372,11 +1374,11 @@ an R1-to-collector-Tee-to-bypass-Tee-to-V rail; preserve actual terminal assignm
 The collector Tee common branch can carry the output or
 collector resistor. Other bias arrangements are outside this first board.
 Do not promise this layout or NPN/PNP/V analysis on the existing plugin pin.
-Current standalone renderers detect multi-loop nodal networks as `mesh` or
-accept `{shapes:['mesh']}`. Internal placement ignores external port count and
-location, then routes external leads after internal connections. The pinned
-Obsidian bundle does not gain this shape from the guide; confirm the installed
-renderer includes the feature before promising the drawing.
+Current standalone renderers consider `mesh` when one region with at least two
+independent loops contains all multi-terminal junctions, with at least three
+junctions. Standalone renderers also accept
+`{shapes:['mesh']}` as a request. External leads route after internal connections.
+Confirm the installed Obsidian renderer includes the feature before using it.
 Nodal groups such as `{series:[[r1,1,2],[l1,2,3]]}` can guide sections in one
 network; repeated groups need separate objects. Complex routing has limits;
 a layout error does not establish that the electrical circuit is invalid.

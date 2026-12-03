@@ -1090,6 +1090,11 @@ In bundles supporting comma-form paths, use
 `['out', 1, 2]` in `paths` to number ports by position and infer their label
 sides at open wires. Use port annotations instead for explicit sides, port
 numbers or reference nodes. Older bundles may require route-first strings.
+In a bundle with crossover-row support, `[36, 21, 'cross']` draws wire 36
+under wire 21 at their single existing intersection. Use this row in `paths`
+or `nodal()` after `out` and before alignment rows. Keep the nodes separate.
+In current bundles, port labels line up with the port dots on the selected side
+and start 20 drawing units from the dot edge when space permits.
 When requested, add `showBox: true` to the options in a supporting bundle to
 outline component, straight wire and corner boxes in thin blue on nodal or paths drawings.
 
@@ -1384,16 +1389,20 @@ Invalid input may return an error and null SVG without throwing. Do not alter
 the circuit to force a picture or present a partial drawing as success.
 
 Shapes: series, ladder, mesh, bridgedT, edgeCoupledFilter, branchline, powerDivider,
-powerCombiner, commonEmitter, commonSource, generic fallback; geometry only.
+powerCombiner, commonEmitter, commonSource, generic fallback. Shapes affect
+drawing geometry. Current renderers retry the generic layout if an automatically
+detected board cannot draw the circuit. An explicit shape request reports its
+own layout error.
 In a renderer with current ladder detection, a tee-led branch may connect
 directly to a one-port termination such as `Short()` without a two-port shunt
 component. Current ladder boards also recognize a one-port main path that ends
 at a one-port termination and has at least one terminated tee branch. The
 complete network must still match.
-Current renderers detect nodal networks with at least two independent loops as
-`mesh`, or accept `nP.schematic(network, {shapes: ['mesh'], mount})`. Internal
-mesh placement ignores external port count and location; external leads route
-after internal mesh connections.
+Current renderers consider `mesh` when one region with at least two independent
+loops contains all the multi-terminal junctions, with at least three junctions.
+To request it, use
+`nP.schematic(network, {shapes: ['mesh'], mount})`. External leads route after
+internal connections.
 Current bundles detect commonEmitter automatically or accept
 `var drawing = nP.schematic(network, {shapes: ['commonEmitter'], mount: drawingMount});`.
 It covers one NPN/PNP, Tee4 base junction, two divider resistors, collector

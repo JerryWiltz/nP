@@ -1091,6 +1091,9 @@ For a supporting renderer, `paths` can include comma-form component lines such
 as `'T1, Tee 10 1 2, T1.2 right mirror'` and an `['out', 1, 2]` row. List
 component nodes in terminal order. The out row numbers external ports in node
 order and can be used in place of port annotation records.
+In a supporting bundle, `[36, 21, 'cross']` in `nodal()` or `paths` draws
+wire 36 under wire 21 at their single existing intersection. Put it after
+`out` and before alignment rows. It carries only drawing information.
 The grammar below is data for a renderer, not Node DOM code. Standard package
 schematic() can log an error and return null SVG in Node rather than throw.
 
@@ -1404,13 +1407,16 @@ preserve the supplied numbered terminal assignments. The collector
 Tee common branch can carry the output or collector resistor. Other bias
 arrangements are outside this first board. Confirm host renderer availability;
 the standard Node bundle still supplies no DOM and no pure schematic exports.
-A layout failure does not establish that the circuit is invalid.
+A drawing can fail even when the circuit analysis succeeds. Current browser
+renderers retry the generic layout if an automatically detected board cannot
+draw the circuit. Explicit shape requests report their own layout errors.
 
 The mesh shape is available only in a renderer that exposes the current
-schematic API. It detects nodal networks with at least two independent loops or
-accepts `{shapes:['mesh']}`; internal placement ignores external port count and
-location. The standard Node bundle has no public headless schematic export, so
-use a browser/host renderer that includes the feature.
+schematic API. Current renderers consider it when one region with at least
+two independent loops contains all multi-terminal junctions, with at least
+three junctions. Supported renderers also accept
+`{shapes:['mesh']}` as a request. The standard Node bundle has no public
+headless schematic export, so use a browser/host renderer that includes the feature.
 
 Preserve topology when diagnosing layout. Never add spacer components, tuned
 coordinates, SVG edits or graph postprocessing to force a picture. Current

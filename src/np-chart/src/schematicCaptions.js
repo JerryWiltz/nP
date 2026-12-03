@@ -1,7 +1,9 @@
-// Modified: 2026-12-01
+// Modified: 2026-12-02
 // Captions reserve measured space on a side without a canonical terminal lead.
 import {terminalLeadPoint} from './schematicTerminalGeometry';
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const PORT_NORMALS = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+export const PORT_DOT_RADIUS = 4;
 export const CAPTION_LINE_HEIGHT = 20;
 
 // Conservative glyph advances for the renderer's 16-unit sans-serif font.
@@ -25,6 +27,21 @@ export function captionMetrics(text) {
 export function captionBounds(text, x, y) {
     const {halfWidth, spread} = captionMetrics(text);
     return [x - halfWidth, y - 16 - spread, x + halfWidth, y + 4 + spread];
+}
+
+export function portCaptionCandidates(text, at, side) {
+    const normal = PORT_NORMALS[side];
+    if (!normal) return [];
+    const [left, top, right, bottom] = captionBounds(text, 0, 0);
+    const halfWidth = (right - left) / 2, halfHeight = (bottom - top) / 2;
+    const centerToBaseline = -(top + bottom) / 2;
+    const clearance = 20 + PORT_DOT_RADIUS;
+    return Array.from({length: 61}, (_, index) => {
+        const cost = index * 20;
+        const x = at[0] + normal[0] * (clearance + halfWidth + cost);
+        const y = at[1] + centerToBaseline + normal[1] * (clearance + halfHeight + cost);
+        return {x, y, bounds: captionBounds(text, x, y), cost};
+    });
 }
 
 function rotate(vector, placement) {

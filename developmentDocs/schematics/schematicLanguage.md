@@ -339,6 +339,11 @@ Automatic spacing measures canonical symbol dimensions, wires, and required clea
 
 Different electrical node identities remain separate at a wire crossing. Render a visible gap rather than a junction dot. Shared node identities represent one electrical connection. Drawing a crossing or corner must never create a new electrical node number.
 
+Write `[36, 21, 'cross']` in `nodal()` or `paths` when wire 36 should pass
+under wire 21. Put it after the output row and before alignment rows. The
+perpendicular wires must already meet at exactly one crossing. Their routes
+and node identities stay intact.
+
 These are shared language/interpreter operations. Adding an RF drawing should not require a dedicated JavaScript matcher or placement callback for that circuit.
 
 ## Annotations
@@ -446,13 +451,13 @@ var drawing = {
         '9 up R2=r2 10',
         '10 up corner left bend B1',
         'B1 down Q1=q1[1]',
-        'cross 10 6',
 
         'Q1.2 right 12',
         '12 right port 3',
         'Q1.3 down 0',
         '0 down S1=ground',
 
+        [10, 6, 'cross'],
         'alignX T1.1 R2.1',
         'alignY R1.2 T1.2',
         'portOrder 67 45 3'
@@ -474,7 +479,7 @@ var drawing = {
 | `T1.1 up 9` | Route a branch from the tee's common terminal to node 9. Spell out the terminal even when only one remains free. The same convention can address multiple branches on a four- or five-terminal tee. |
 | `10 up corner left bend B1` | Route wire 10 to a named bend box. The continuation from B1 remains on node 10. |
 | `B1 down Q1=q1[1]` | Place the transistor by approaching terminal 1. Its other terminals get their own sentences. |
-| `cross 10 6` | Request a crossing between wires 10 and 6 with no junction dot. Each wire retains its own electrical connection. |
+| `[10, 6, 'cross']` | Draw wire 10 under wire 6 at their existing crossing. |
 | `Q1.3 down 0` and `0 down S1=ground` | Draw node 0 as the wire from the emitter to the ground symbol. The short supplies the ground connection. |
 | `portOrder 67 45 3` | Assign solver positions 1, 2, and 3 to the given labels. Transmission from the port labeled 67 to the port labeled 45 is `s21`. |
 

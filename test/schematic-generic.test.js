@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-02
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -72,6 +72,34 @@ test('all development nodals can explicitly use the generic ORI board and preser
         const loops = schematicTopology(item.circuit).loopAnalysis;
         assert.equal(graph.board.regions.length > 0, loops.hasLoops, item.id);
         assert.deepEqual(item.circuit._schematic.components.map(entry => entry.nodes), before);
+    }
+});
+
+test('the mesh keeps the spanning ring outside its bridge when labels, rows or symbol sizes vary', () => {
+    const {circuit} = buildSchematicStressCases(nP).find(item => item.id === 'ring-with-chord');
+    const root = circuit._schematic;
+    const line = nP.Tlin(75, 0.02);
+    const rename = node => `wire-${node}`;
+    const wideBridge = root.components.map(entry => entry.nodes.includes(16) && entry.nodes.includes(17) ?
+        {...entry, part: line._schematic} : entry);
+    const variants = [
+        circuit,
+        {_schematic: {...root, components: root.components.slice().reverse()}},
+        {_schematic: {...root, externalNodes: root.externalNodes.map(rename),
+            components: wideBridge.map(entry => ({...entry, nodes: entry.nodes.map(rename)}))}}
+    ];
+    for (const variant of variants) {
+        const graph = schematicGraph(variant);
+        assert.equal(graph.layout, 'mesh');
+        assertElectricalDrawing(graph);
+        const junctions = graph.board.boxes.filter(box => box.kind === 'component' && box.terminals.length > 2);
+        const bridge = graph.board.boxes.find(box => box.kind === 'component' &&
+            [16, 17].every(node => box.terminals.some(terminal => terminal.node === node || terminal.node === rename(node))));
+        assert.ok(bridge);
+        for (const axis of [0, 1]) {
+            assert.ok(bridge.bounds[axis] > Math.min(...junctions.map(box => box.bounds[axis])));
+            assert.ok(bridge.bounds[axis + 2] < Math.max(...junctions.map(box => box.bounds[axis + 2])));
+        }
     }
 });
 

@@ -1,4 +1,4 @@
-// Modified: 2026-11-14
+// Modified: 2026-12-02
 // Final node-marker selection uses complete routes, after composition/reflection.
 // Wire points retain layout traversal direction; this is not current direction.
 
@@ -73,16 +73,22 @@ function markerOnWire(wire, result, grid) {
     return null;
 }
 
-export function placeBoardNodeMarkers(result) {
+export function placeBoardNodeMarkers(result, crossovers = []) {
     const nodePoints = new Map(result.nodePoints), byNode = new Map();
     for (const wire of result.wires) {
         if (!byNode.has(wire.node)) byNode.set(wire.node, []);
         byNode.get(wire.node).push(wire);
     }
     for (const [node, wires] of byNode) {
-        if (!wires.some(wire => wire.boardTile?.kind === 'cornerWire')) continue;
-        const preferred = incomingCornerWires(wires);
-        const fallback = wires.filter(wire => wire.boardTile?.kind === 'wire' && !preferred.includes(wire));
+        const hasCorner = wires.some(wire => wire.boardTile?.kind === 'cornerWire');
+        const point = nodePoints.get(node);
+        const nearCrossover = point && crossovers.some(({at, underNode, overNode}) =>
+            (node === underNode || node === overNode) &&
+            Math.hypot(point[0] - at[0], point[1] - at[1]) < result.grid);
+        if (!hasCorner && !nearCrossover) continue;
+        const preferred = hasCorner ? incomingCornerWires(wires) : [];
+        const fallback = wires.filter(wire => !preferred.includes(wire) &&
+            (wire.boardTile?.kind === 'wire' || nearCrossover && !wire.boardTile && wire.points.length === 2));
         // Prefer the wire before the first corner. A wholly blocked/too-short
         // lead may use another clear straight wire rather than lose its marker.
         for (const wire of preferred.concat(fallback)) {

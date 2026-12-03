@@ -14,6 +14,12 @@ supplied by named rows. Drawing descriptions use the designators in their
 Append a direction string after the component's node numbers and put alignment
 rows after `['out', ...]`. Draw the same network you use for analysis.
 
+Use `[36, 21, 'cross']` to draw wire 36 passing under wire 21. In either
+`nodal()` or `paths`, put crossover rows after the `out` row and before
+alignment rows. The two distinct nodes must already cross exactly once on
+perpendicular wire segments. The row changes which wire has the visible gap.
+Both electrical connections and their routes stay intact.
+
 ```js
 nP.global.fList = [1e9];
 var r1 = nP.R(50);
@@ -109,6 +115,8 @@ Write `corner` between perpendicular wire directions, as in `'11 up corner right
 
 For drawing objects and hinted networks, the engine places symbols and wires first. Unaligned one-terminal parts on a one-corner route are placed close to the connected symbol, starting with 40 drawing units per straight segment. When a series branch leaves a junction through one corner, the engine tries the shortest clear first leg, starting at 40 drawing units. It moves the branch together and respects explicit alignments. Circled node numbers have first choice of label space near their wire dots. They share a baseline where there is room near each dot. The engine places component captions, port labels and arrows afterward.
 
+Port labels line up with their port dots on the selected side, with a preferred gap of 20 drawing units. If that space is occupied, the label can move farther out on the same axis. The SVG view expands to fit the labels.
+
 The [Schematic authoring example](./repl#example-schematic-authoring) shows a voltage source, source/load resistors and a series-resistor DUT, with a dotted enclosure, voltage labels, inward current arrows and reference-node port annotations. This is drawing input; selecting `V` source artwork does not run a voltage-source model. The returned `.svgText` and **Save SVG** button provide self-contained vector artwork for Inkscape. The existing nPort workflow below remains available.
 
 ## How nP turns a network into an SVG
@@ -168,9 +176,9 @@ Three kinds of information work together:
 - **Network connections** specify which terminals are electrically joined. These remain authoritative throughout the drawing process.
 - **Shapes** guide the placement of those parts and their connecting wires into a recognizable schematic.
 
-For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with tee-led shunt branches drawn downward to their terminations. Its series and shunt arms can each contain several components; a tee branch may also connect directly to a one-port termination such as `nP.Short()`. The ladder shape also supports a one-port form: the main path ends at a one-port termination, while a tee branch is separately terminated. `mesh` arranges a nodal network with multiple independent loops from its internal junctions and component connections. Its internal placement is independent of external port count and location. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
+For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with tee-led shunt branches drawn downward to their terminations. Its series and shunt arms can each contain several components; a tee branch may also connect directly to a one-port termination such as `nP.Short()`. The ladder shape also supports a one-port form: the main path ends at a one-port termination, while a tee branch is separately terminated. The renderer considers `mesh` when all the network’s multi-terminal junctions belong to one region with at least two independent loops and three junctions. It uses the internal junctions and routes external leads after internal connections. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
 
-You can begin with **`nP.schematic(network)`**. The renderer recognizes supported whole-network shapes automatically and uses a generic drawing when it cannot find a complete match. For a larger network containing several recognizable sections, your knowledge of where those sections begin and end becomes valuable. The current detector cannot automatically divide every flat netlist into the sections an engineer has in mind. Supplying shape groups gives it that information and makes a familiar layout more dependable. The groups affect the drawing while preserving the electrical analysis.
+You can begin with **`nP.schematic(network)`**. The renderer tries the detected whole-network shape, then uses the generic layout if that shape cannot produce a drawing or if no shape matches. Explicit shape requests report a layout error when the requested board cannot draw the circuit. For a larger network containing several recognizable sections, your knowledge of where those sections begin and end becomes valuable. The current detector cannot automatically divide every flat netlist into the sections an engineer has in mind. Supplying shape groups gives it that information and makes a familiar layout more dependable. The groups affect the drawing while preserving the electrical analysis.
 
 In the following example, the intended picture is a series section, then a ladder section, then another series section. Put each shape name around the connection rows belonging to that section in `nP.nodal()`, then draw the completed network with **`nP.schematic(network)`**. Each group tells the renderer both the arrangement to use and which component occurrences belong to it. You do not need to supply shape names or boundary nodes again in the schematic call.
 
@@ -259,7 +267,7 @@ directions instead of using network shape detection.
 
 ## Existing flat syntax and blind detection
 
-The ordinary `nP.nodal([part, ...nodes], ..., ['out', ...nodes])` syntax remains supported. Without groups or a schematic shape option, detection tries the registered whole-network boards, then uses the generic layout if no complete match is found. In its automatic graph layout, uniquely opposed connected terminals define straight runs. Shared constraints align those electrical axes and reserve measured symbol/label space before routing; longer labels can increase spacing without adding a jog. Measured compaction then removes unused initial gaps while reserving symbol, label, terminal and external-port clearance; existing loop embeddings remain intact. Branches and intentional turns retain their own directions. Automatic decomposition of an entirely ungrouped network is not implemented.
+The ordinary `nP.nodal([part, ...nodes], ..., ['out', ...nodes])` syntax remains supported. Without groups or a schematic shape option, the renderer uses the generic layout when no whole-network shape matches or the detected board cannot produce a drawing. In its automatic graph layout, uniquely opposed connected terminals define straight runs. Shared constraints align those electrical axes and reserve measured symbol/label space before routing; longer labels can increase spacing without adding a jog. Measured compaction then removes unused initial gaps while reserving symbol, label, terminal and external-port clearance; existing loop embeddings remain intact. Branches and intentional turns retain their own directions. Automatic decomposition of an entirely ungrouped network is not implemented.
 
 `drawing.detected` reports an independent shape-options object. With grouped input, detection examines the component membership of each group without reading its declared shape name, and returns recognized sections with inferred boundaries. A single group covering the complete network can return a single shape name. A declared group shape controls rendering unless an explicit `schematic()` shape option overrides it. A mismatch is reported rather than quietly changing the requested engineering arrangement.
 
@@ -341,7 +349,7 @@ These newer shapes may be absent from older/pinned bundles.
 
 ## Returned API, labels and controls
 
-The return object contains `{svg, graph, topology, detected, error}`. `svg` is the displayed SVG element; `graph` contains drawing geometry and `topology` summarizes electrical connections. The detected object has the same form as the existing shape options and can be reused. On failure, the function displays an inline error and returns null drawing properties with an `Error` in `error`; its independent detected result is retained and later JavaScript continues. A drawing error does not change the already-computed network's electrical results.
+The return object contains `{svg, graph, topology, detected, error}`. `svg` is the displayed SVG element; `graph` contains drawing geometry and `topology` summarizes electrical connections. The detected object has the same form as the existing shape options and can be reused. It records the structural match, while `graph.layout` identifies the layout that rendered, including a generic fallback. On failure, the function displays an inline error and returns null drawing properties with an `Error` in `error`; its independent detected result is retained and later JavaScript continues. A drawing error does not change the already-computed network's electrical results.
 
 ## Show layout boxes
 

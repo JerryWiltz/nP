@@ -1,7 +1,7 @@
-// Modified: 2026-12-01
+// Modified: 2026-12-02
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
-import {CAPTION_LINE_HEIGHT} from './schematicCaptions';
+import {CAPTION_LINE_HEIGHT, portCaptionCandidates} from './schematicCaptions';
 
 const NODE_LABEL_STEP = 20;
 
@@ -142,19 +142,6 @@ function nodeCandidates(at, axis, id) {
     return choices.sort((a, b) => a.cost - b.cost);
 }
 
-function portCandidates(text, at, side, geometry) {
-    if (side !== 'left' && side !== 'right') return annotationCandidates(text, at,
-        side === 'top' ? 'above' : side === 'bottom' ? 'below' : undefined, geometry);
-    const halfWidth = Math.ceil(text.length * 9 / 2), choices = [];
-    for (let distance = 20; distance <= 1200; distance += 20) {
-        for (const shift of [40, 60, 20, 80, 0, 100, -20, 120, -40, 140, -60, 160, -80, 180, -100, 200]) {
-            const x = at[0] + (side === 'left' ? -1 : 1) * (distance + halfWidth), y = at[1] + shift;
-            choices.push({x, y, bounds: geometry.textBounds(text, x, y), cost: distance + Math.abs(shift - 40)});
-        }
-    }
-    return choices;
-}
-
 function annotationCandidates(text, at, position, geometry, arrow) {
     const choices = [];
     const width = Math.ceil(text.length * 9 / 40) * 20, normals = {above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0]};
@@ -223,6 +210,14 @@ export function annotateSchematicInput(model, parsed, geometry) {
         return choice.bounds;
     });
     occupied.push(...numberBounds);
+    const portTasks = graph.externalPorts.map((port, index) => {
+        const label = graph.labels[graph.components.length + index];
+        return {label, candidates: port.side ? portCaptionCandidates(label.text, port.at, port.side) :
+            annotationCandidates(label.text, port.at, undefined, geometry)};
+    });
+    const portChoices = geometry.choose(portTasks, occupied);
+    portChoices.forEach((choice, index) => { portTasks[index].label.at = [choice.x, choice.y]; });
+    occupied.push(...portChoices.map(choice => choice.bounds));
     const captionTasks = captions.map((caption, index) => {
         const [x, y] = caption.at;
         const part = graph.components[index], enclosure = rectangles.find(item => item.around === part.id);
@@ -236,12 +231,6 @@ export function annotateSchematicInput(model, parsed, geometry) {
     const captionChoices = geometry.space(captionTasks, occupied, CAPTION_LINE_HEIGHT);
     captionChoices.forEach((choice, index) => { captionTasks[index].caption.at = [choice.x, choice.y]; });
     occupied.push(...captionChoices.map(choice => choice.bounds));
-    const portTasks = graph.externalPorts.map((port, index) => {
-        const side = port.side, axis = side === 'top' || side === 'bottom' ? 0 : 1;
-        const label = graph.labels[graph.components.length + index];
-        return {role: 'port', family: side === 'top' || side === 'bottom' ? 'vertical' : 'horizontal', axis,
-            anchor: port.at, label, candidates: portCandidates(label.text, port.at, side, geometry)};
-    });
     const tasks = parsed.annotations.filter(item => ['label', 'arrow'].includes(item.type)).map(annotation => {
         const arrow = annotation.type === 'arrow' ? arrowWire(annotation, graph) : null;
         const at = arrow?.center || graph.nodes.find(node => node.id === annotation.node).at;
@@ -251,11 +240,7 @@ export function annotateSchematicInput(model, parsed, geometry) {
             family: `${position || 'auto'}:${arrow?.vertical || false}`,
             candidates: annotationCandidates(annotation.label, at, position, geometry, arrow)};
     });
-    const choices = chooseAligned(portTasks.concat(tasks), occupied, geometry);
-    for (const task of portTasks) {
-        const choice = choices.get(task);
-        task.label.at = [choice.x, choice.y];
-    }
+    const choices = chooseAligned(tasks, occupied, geometry);
     const annotations = rectangles.concat(tasks.map(task => {
         const choice = choices.get(task), at = [choice.x, choice.y];
         if (!task.arrow) return {...task.annotation, at, bounds: choice.bounds};

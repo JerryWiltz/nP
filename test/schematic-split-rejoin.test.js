@@ -1,4 +1,4 @@
-// Modified: 2026-10-31
+// Modified: 2026-12-02
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
@@ -92,6 +92,7 @@ test('network-only renderer uses Tee5 in place of both three-tee trees', () => {
     const graph = schematicGraph(circuit);
     const topology = schematicTopology(circuit);
     assert.equal(graph.components.length, 12);
+    assert.deepEqual(graph, schematicGraph(circuit, {shapes: ['generic']}));
     assert.equal(graph.components.filter(part => part.symbol === 'tee5').length, 2);
     assert.deepEqual(topology.parts.map(part => JSON.stringify(part.nodes)).sort(),
         circuit._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
@@ -113,6 +114,7 @@ test('network-only renderer mixes a Tee5 splitter with a nested three-port combi
     );
     const graph = schematicGraph(circuit);
     assert.equal(graph.components.length, 8);
+    assert.deepEqual(graph, schematicGraph(circuit, {shapes: ['generic']}));
     assert.equal(graph.components.filter(part => part.symbol === 'tee5').length, 1);
     assert.equal(graph.components.filter(part => part.symbol === 'tee').length, 3);
 });

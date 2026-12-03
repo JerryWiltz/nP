@@ -470,5 +470,8 @@ export function layoutSchematicInput(parsed, geometry) {
             ...(annotation.reference === undefined ? {} : {reference: annotation.reference}),
             side: annotation.side ?? portSide[free?.directions[0]]});
     }
+    if (parsed.crossovers.length) {
+        result.wireRoutes = Array.from(paths, ([{node}, points]) => ({node, points}));
+    }
     return result;
 }

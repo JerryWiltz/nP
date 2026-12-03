@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-02
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -163,6 +163,9 @@ test('drawing-only loop analysis finds multiple cycles through shared nodes with
     assert.equal(analysis.cycles.length, 2);
     assert.ok(analysis.cycles.every(cycle => cycle.length === 4));
     assert.deepEqual(JSON.parse(JSON.stringify(analysis)), analysis);
+    const explicitMesh = {shapes: ['mesh']};
+    assertNodesOnWires(schematicGraph(circuit, explicitMesh));
+    assert.deepEqual(schematicTopology(circuit, explicitMesh).loopAnalysis, analysis);
 });
 
 test('a ring stays closed when its component rows and node numbers change', () => {
@@ -199,7 +202,7 @@ test('multi-loop networks route actual nodes without vertical rail columns', () 
     for (const id of ['two-stage-divider', 'ring-with-chord']) {
         const circuit = cases.find(item => item.id === id).circuit;
         const graph = schematicGraph(circuit);
-        assert.equal(graph.layout, 'generic');
+        assert.notEqual(graph.layout, 'wire-rails');
         assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),
             circuit._schematic.components.map(entry => entry.nodes));
         assert.deepEqual(graph.externalPorts.map(port => port.node),

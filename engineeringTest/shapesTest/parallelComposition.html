@@ -1,16 +1,26 @@
 <!doctype html>
 <!-- Modified: 2026-12-02 -->
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Parallel and nested shape composition</title>
   <script src="../../dist/nP.js"></script>
   <style>
-    body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
-    section { margin: 2rem 0 3rem; }
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #202020;
+    }
+
+    section {
+      margin: 2rem 0 3rem;
+    }
   </style>
 </head>
+
 <body>
   <h1>Parallel and nested shape composition</h1>
   <p>The drawing directions and alignments come from the nodal rows.</p>
@@ -32,9 +42,17 @@
   </section>
   <section id="wilkinson-three-way">
     <h2>Three-way Wilkinson divider at 2 GHz</h2>
-    <p>Three 86.60 Ω quarter-wave microstrip arms feed the outputs. Three 150 Ω resistors connect the outputs in a delta.</p>
-    <div id="wilkinson-drawing"></div>
+    <p>Three 86.60 Ω quarter-wave microstrip arms feed the outputs. Three 150 Ω resistors connect the outputs in a
+      delta.</p>
+    <p>VIA1 and VIA2 connect R3 on the lower layer to the outer output junctions. The R3 branch passes under the trace
+      from TL2 to the port 3 junction.</p>
+    <h3>Analyzed nodal network</h3>
+    <div id="wilkinson-nodal-drawing"></div>
+    <p>The 2 GHz analysis uses the default via model for both transitions, with a 100 µm diameter and a 25 mil
+      connection height.</p>
     <div id="wilkinson-results"></div>
+    <h3>Paths drawing</h3>
+    <div id="wilkinson-drawing"></div>
   </section>
   <script>
     // Two resistor paths between ideal tees
@@ -111,23 +129,54 @@
     g.Ro = 50;
     var tee4 = nP.Tee4();
     // Width and quarter-wave length for 50 × sqrt(3) ohms at 2 GHz on the default substrate.
-    var arm = nP.mlin({width: 0.000139457, length: 0.015057264});
+    var arm = nP.mlin({ width: 0.000139457, length: 0.015057264 });
     var isolation = nP.R(150);
+    var via = nP.mvia();
     var wilkinson = nP.nodal(
       ['X1', tee4, 1, 10, 11, 12, 'X1.1 right'],
       ['TL1', arm, 10, 20, 'TL1.1 up corner right'],
       ['TL2', arm, 11, 21, 'TL2.1 right'],
       ['TL3', arm, 12, 22, 'TL3.1 down corner right'],
-      ['X2', tee4, 30, 20, 32, 2, 'X2.2 right'],
+      ['X2', tee4, 32, 20, 2, 30, 'X2.3 left corner down'],
       ['X3', tee4, 34, 21, 31, 3, 'X3.2 right'],
-      ['X4', tee4, 33, 22, 35, 4, 'X4.1 right corner down corner left corner up'],
-      ['R1', isolation, 30, 31, 'R1.1 down'],
-      ['R2', isolation, 34, 35, 'R2.1 down'],
-      ['R3', isolation, 32, 33, 'R3.1 up corner right'],
+      ['X4', tee4, 4, 22, 33, 35, 'X4.1 left corner up'],
+      ['R1', isolation, 30, 31, 'R1.1 right corner down'],
+      ['R2', isolation, 35, 34, 'R2.1 right corner up'],
+      ['VIA1', via, 32, 36, 'VIA1.1 down'],
+      ['R3', isolation, 36, 37, 'R3.1 down'],
+      ['VIA2', via, 37, 33, 'VIA2.1 down'],
       ['out', 1, 2, 3, 4],
-      ['TL1.1', 'TL2.1', 'TL3.1', 'alignX']
+      [36, 21, 'cross'],
+      ['TL1.1', 'TL2.1', 'TL3.1', 'alignX'],
+      ['R1.1', 'VIA1.1', 'alignY'],
+      ['R3.1', 'X3.1', 'alignY']
     );
-    var wilkinsonDrawing = nP.schematic(wilkinson, {
+    var wilkinsonLayers = {
+      paths: [
+        'X1, Tee4 1 10 11 12, X1.1 right',
+        'TL1, mlin 10 20, TL1.1 up corner right',
+        'TL2, mlin 11 21, TL2.1 right',
+        'TL3, mlin 12 22, TL3.1 down corner right',
+        'X2, Tee4 32 20 2 30, X2.3 left corner down',
+        'X3, Tee4 34 21 31 3, X3.2 right',
+        'X4, Tee4 4 22 33 35, X4.1 left corner up',
+        'R1, R(150 Ω) 30 31, R1.1 right corner down',
+        'R2, R(150 Ω) 35 34, R2.1 right corner up',
+        'VIA1, mvia 32 36, VIA1.1 down',
+        'R3, R(150 Ω) 36 37, R3.1 down',
+        'VIA2, mvia 37 33, VIA2.1 down',
+        ['out', 1, 2, 3, 4],
+        [36, 21, 'cross'],
+        ['TL1.1', 'TL2.1', 'TL3.1', 'alignX'],
+        ['R1.1', 'VIA1.1', 'alignY'],
+        ['R3.1', 'X3.1', 'alignY']
+      ]
+    };
+    var wilkinsonNodalDrawing = nP.schematic(wilkinson, {
+      mount: '#wilkinson-nodal-drawing',
+      showBox: true
+    });
+    var wilkinsonDrawing = nP.schematic(wilkinsonLayers, {
       mount: '#wilkinson-drawing',
       showBox: true
     });
@@ -138,4 +187,5 @@
     });
   </script>
 </body>
+
 </html>

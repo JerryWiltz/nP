@@ -38,3 +38,13 @@ export function parseAlignmentRow(row, fail) {
     }
     return {axis: row.at(-1) === 'alignX' ? 0 : 1, references};
 }
+
+export function parseCrossoverRow(row, fail) {
+    if (!Array.isArray(row) || row[0] === 'out' || row.at(-1) !== 'cross') return null;
+    const [underNode, overNode] = row;
+    if (row.length !== 3 || [underNode, overNode].some(node =>
+        typeof node !== 'string' && !Number.isFinite(node)) || underNode === overNode) {
+        fail('a crossover needs two distinct node labels, as in [36, 21, "cross"].');
+    }
+    return {underNode, overNode};
+}

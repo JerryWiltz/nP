@@ -1,6 +1,7 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-02
 import {matchSchematicBoard} from './schematicBoardInterpreter';
 import {detectionBoards, groupedSchematicShapes} from './schematicGroups';
+import {hasMeshCore} from './schematicBoardGraph';
 
 function cascadeEntries(root, geometry) {
     const entries = [], pending = [root];
@@ -19,35 +20,6 @@ function cascadeEntries(root, geometry) {
     return entries.length ? {kind: 'nodal', components: entries, externalNodes: [0, entries.length]} : null;
 }
 
-function hasMultipleLoops(root) {
-    const byNode = new Map();
-    let terminals = 0;
-    root.components.forEach((entry, index) => entry.nodes.forEach(node => {
-        terminals++;
-        if (!byNode.has(node)) byNode.set(node, []);
-        byNode.get(node).push(index);
-    }));
-    const neighbors = root.components.map(() => new Set());
-    for (const indices of byNode.values()) for (const a of indices) for (const b of indices) {
-        if (a !== b) neighbors[a].add(b);
-    }
-    const visited = new Set();
-    let connected = 0;
-    for (let start = 0; start < root.components.length; start++) {
-        if (visited.has(start)) continue;
-        connected++;
-        const pending = [start];
-        visited.add(start);
-        while (pending.length) for (const next of neighbors[pending.pop()]) {
-            if (visited.has(next)) continue;
-            visited.add(next);
-            pending.push(next);
-        }
-    }
-    const cycleRank = terminals - root.components.length - byNode.size + connected;
-    return cycleRank >= 2;
-}
-
 // Deliberately has no options argument: supplied shapes cannot influence detection.
 // Boards opt in individually as their blind detection coverage is established.
 export function detectSchematicShapes(circuit, boards, geometry) {
@@ -60,6 +32,6 @@ export function detectSchematicShapes(circuit, boards, geometry) {
     for (const [name, definition] of candidates) {
         if (matchSchematicBoard(network, definition, {...geometry, boards})) return {shapes: [name]};
     }
-    if (root.kind === 'nodal' && hasMultipleLoops(root)) return {shapes: ['mesh']};
+    if (root.kind === 'nodal' && hasMeshCore(root)) return {shapes: ['mesh']};
     return null;
 }
