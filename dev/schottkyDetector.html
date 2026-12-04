@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -33,16 +33,16 @@
         var ground = nP.Short();
         var inputPowers = {start: -90, stop: -60, points: 7};
         var detector = nP.nodal(
-            [c1, 'rf', 'input'],
-            [t1, 'choke', 'input', 'anode'],
-            [l1, 'choke', 'return'],
-            [ground, 'return'],
-            [d1, 'anode', 'cathode'],
-            [t2, 'cathode', 'load', 'bypass'],
-            [r1, 'load', 'ground'],
-            [ground, 'ground'],
-            [c2, 'bypass', 'capGround'],
-            [ground, 'capGround'],
+            ['C1', c1, 'rf', 'input', 'C1.1 left port 1'],
+            ['TEE1', t1, 'choke', 'input', 'anode', 'TEE1.2 left C1.2'],
+            ['L1', l1, 'choke', 'return', 'L1.1 up TEE1.1'],
+            ['SHORT1', ground, 'return', 'SHORT1.1 up L1.2'],
+            ['D1', d1, 'anode', 'cathode', 'D1.1 left TEE1.3'],
+            ['TEE2', t2, 'cathode', 'load', 'bypass', 'TEE2.1 up corner left D1.2', 'TEE2.2 mirror'],
+            ['R1', r1, 'load', 'ground', 'R1.1 up corner right TEE2.2'],
+            ['SHORT2', ground, 'ground', 'SHORT2.1 up R1.2'],
+            ['C2', c2, 'bypass', 'capGround', 'C2.1 up corner left TEE2.3'],
+            ['SHORT3', ground, 'capGround', 'SHORT3.1 up C2.2'],
             ['out', 'rf'],
             {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
                 outputNodes: ['load', 'ground']}}}

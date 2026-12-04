@@ -12,7 +12,7 @@ import {prepareDcBias, retainDcBias} from '../dcBias';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
-// Modified: 2026-11-28
+// Modified: 2026-12-03
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
@@ -186,9 +186,9 @@ function nodalNetwork(normalized) {
 	network._schematic = {
 		kind: 'nodal',
 		components: componentConnections.slice(0, m).map(function (entry, index) {
-			var {name, approach} = normalized.placements[index];
+			var {name, ...drawing} = normalized.placements[index];
 			return {part: entry[0]._schematic, nodes: entry.slice(1),
-				...(name === undefined ? {} : {designator: name}), ...(approach ? {approach} : {})};
+				...(name === undefined ? {} : {designator: name}), ...drawing};
 		}),
 		externalNodes: componentConnections[m].slice(1),
 		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),

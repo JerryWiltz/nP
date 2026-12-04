@@ -1091,6 +1091,14 @@ For a supporting renderer, `paths` can include comma-form component lines such
 as `'T1, Tee 10 1 2, T1.2 right mirror'` and an `['out', 1, 2]` row. List
 component nodes in terminal order. The out row numbers external ports in node
 order and can be used in place of port annotation records.
+With from-to support, a named nodal row such as
+`['R1', r1, 1, 2, 'R1.2 right R2.1']` supplies drawing metadata. In `paths`, use
+`'R1, R(50 Ω) 1 2, R1.2 right R2.1'`. Each sentence starts on its own row.
+Account for every internal wire and add more sentences to a row as needed.
+Use `out` for straight port leads. For a cornered lead, name its endpoint
+as in `X2.3 up corner right port 2`. A field such as `CL2.1 mirror` reflects
+CL2 about the lead at terminal 1. Use one routing grammar per drawing.
+In a supporting renderer, `R1.1 left open` gives a drawn wire an unlabeled end.
 In a supporting bundle, `[36, 21, 'cross']` in `nodal()` or `paths` draws
 wire 36 under wire 21 at their single existing intersection. Put it after
 `out` and before alignment rows. It carries only drawing information.
@@ -1105,6 +1113,9 @@ blue layout outlines. Current host bundles can include outlines on cascade
 drawings as well as nodal and paths drawings. With `view: 'blocks'`, current
 bundles draw each completed cascade supplied to `cascade()` as its own block
 and keep symbols for individual parts in order.
+Current detail view in a supporting renderer expands two-port nodal stages
+with their layout hints. Block view is available for stages without clear
+straight connections at their ports.
 In current host bundles, crowded port labels can use nearby space beside
 their dots. An explicit port annotation with `side` keeps the requested side.
 With a capable supplied host, name the description/network and returned SVG

@@ -888,7 +888,7 @@ The following source-module functions support the current routes. ORI functions 
     <tr><td><code>placeNamedBoardSlots()</code><br>(Outside schematic.js)</td><td>Places slots from terminal references and cell offsets, then applies centerlines and creates wire routes.</td></tr>
     <tr><td><code>alignBoardCenterlines()</code><br>(Outside schematic.js)</td><td>Aligns named terminal axes or midpoints before routing, with grid and conflict checks.</td></tr>
     <tr><td><code>appendCornerBoardWire()</code><br>(Outside schematic.js)</td><td>Builds straight and corner wire boxes while leaving node dots off corners.</td></tr>
-    <tr><td><code>flattenCascade()</code></td><td>Flattens a cascade while keeping completed nodal operands as blocks.</td></tr>
+    <tr><td><code>flattenCascade()</code></td><td>Walks the stages in order and retains nodal boards for detail view.</td></tr>
     <tr><td><code>blockViewTree()</code></td><td>Selects completed cascade operands as blocks for the blocks view.</td></tr>
     <tr><td><code>placeComponents()</code></td><td>Places cascade and signal-path series drawings using the existing series layout.</td></tr>
     <tr><td><code>nodalLoopAnalysis()</code></td><td>Builds a spanning forest and reports independent cycles for the returned electrical topology.</td></tr>
@@ -928,7 +928,7 @@ For a nodal network, `topology.loopAnalysis` describes cycles in the actual conn
 
 ### Cascade flattening and series placement
 
-`flattenCascade()` walks the binary cascade construction tree in left-to-right order. A completed two-port nodal network appears as one `nodal` block. In block view, the argument count recorded by `cascade()` identifies the original stage boundaries in that tree. Each supplied cascade stage occupies one block. For chains built with `.cas()`, `blockViewTree()` still uses reused subtrees or the immediate operands when there is no reuse.
+`flattenCascade()` walks the binary cascade construction tree in chain order. Detail view measures a two-port nodal stage from its standalone drawing. The stage retains its internal wires, turns and crossover declarations. The measured port leads set the orientation of the whole stage. Each straight connecting wire absorbs the collinear port leads into one wire box. The combined drawing gives the stage boundaries cascade node IDs and qualifies later colliding names. It uses the shared board-box and annotation model. Block view uses the argument count recorded by `cascade()` to identify the supplied stage boundaries. For chains built with `.cas()`, `blockViewTree()` uses reused subtrees or immediate operands when there is no reuse.
 
 `placeComponents()` places the chain along the direction of each symbol's output. It rotates the next symbol so its entry faces the wire, then tries grid-aligned gaps starting at the same 40-unit minimum as explicit drawing input. The body and the straight connecting wire must clear earlier geometry. The last placement also checks the outgoing wire and port marker. Cascade uses the same wire-box construction and blue-outline renderer as drawing input. Internal node dots sit at wire midpoints. If the search finds no clear placement, the renderer reports a layout error.
 

@@ -1,5 +1,5 @@
 // Modified: 2026-12-03
-import {drawingDirections} from '../../schematicDirections';
+import {drawingDirections, reverseWireDirections} from '../../schematicDirections';
 import {drawingError, drawingTerminal} from './schematicInputParser';
 import {MIN_STRAIGHT_WIRE_LENGTH as WIRE, separateComponents} from './schematicPlacementConstraints';
 export {separateComponents} from './schematicPlacementConstraints';
@@ -23,35 +23,59 @@ function leadDirection(symbol, port) {
     return terminal.map((value, axis) => Math.sign(value - inside[axis]));
 }
 
+function placeOrientedPart(part, geometry, inputPort, outward, mirrorPort) {
+    const entry = part.entry ||
+        {part: {kind: 'component', symbol: part.symbol, displayName: part.id, displayValue: part.caption}, nodes: part.nodes};
+    const symbol = geometry.symbol(entry), normal = leadDirection(symbol, inputPort);
+    const mirrorNormal = mirrorPort && leadDirection(symbol, mirrorPort);
+    const mirrorX = Boolean(mirrorNormal && mirrorNormal[1]);
+    const mirrorY = Boolean(mirrorNormal && mirrorNormal[0]);
+    const selected = [0, 90, 180, 270].find(angle =>
+        directionName(rotate(normal, angle, mirrorX, mirrorY)) === outward);
+    if (selected === undefined) drawingError(part.line, 'canonical input lead has no orthogonal approach.');
+    const preview = geometry.placement(entry, inputPort, [0, 0], selected, mirrorY, mirrorX, part.id);
+    preview.boardTile = {kind: 'component', id: part.id};
+    const [x1, y1, x2, y2] = symbol.bodyBounds;
+    const source = symbol.ports[inputPort - 1];
+    const center = rotate([(x1 + x2) / 2 - source[0], (y1 + y2) / 2 - source[1]],
+        selected, mirrorX, mirrorY);
+    return {part, entry, preview, center,
+        outward: symbol.ports.map((_, index) => rotate(leadDirection(symbol, index + 1), selected, mirrorX, mirrorY))};
+}
+
 function orientPart(part, parsed, geometry, oriented) {
     if (oriented.has(part.id)) return oriented.get(part.id);
     const previous = part.previous && parsed.declarations.get(part.previous);
     const approach = part.approachFrom || (previous && {id: previous.id, port: previous.outputPort});
     const prior = approach && orientPart(parsed.declarations.get(approach.id), parsed, geometry, oriented);
     const flow = part.directions.at(-1) || directionName(prior.outward[approach.port - 1]);
-    const target = drawingDirections[flow];
-    const entry = part.entry ||
-        {part: {kind: 'component', symbol: part.symbol, displayName: part.id, displayValue: part.caption}, nodes: part.nodes};
-    const symbol = geometry.symbol(entry), normal = leadDirection(symbol, part.inputPort);
-    // Reflect across the world approach axis after the quarter turn.
-    let selected;
-    for (const angle of [0, 90, 180, 270]) {
-        const transformed = rotate(normal, angle);
-        if (transformed.every((value, axis) => value === -target[axis])) { selected = angle; break; }
-    }
-    if (selected === undefined) drawingError(part.line, 'canonical input lead has no orthogonal approach.');
-    const localMirrorX = part.mirror && (selected % 180 ? target[0] !== 0 : target[1] !== 0);
-    const localMirrorY = part.mirror && !localMirrorX;
-    const preview = geometry.placement(entry, part.inputPort, [0, 0], selected, localMirrorY, localMirrorX, part.id);
-    preview.boardTile = {kind: 'component', id: part.id};
-    const [x1, y1, x2, y2] = symbol.bodyBounds;
-    const source = symbol.ports[part.inputPort - 1];
-    const center = rotate([(x1 + x2) / 2 - source[0], (y1 + y2) / 2 - source[1]],
-        selected, localMirrorX, localMirrorY);
-    const result = {part, entry, preview, flow, center,
-        outward: symbol.ports.map((_, index) => rotate(leadDirection(symbol, index + 1), selected, localMirrorX, localMirrorY))};
+    const result = placeOrientedPart(part, geometry, part.inputPort, reverseWireDirections([flow])[0],
+        part.mirror ? part.inputPort : undefined);
     oriented.set(part.id, result);
     return result;
+}
+
+function fromToOrientations(parsed, geometry) {
+    const constraints = new Map(parsed.parts.map(part => [part, []]));
+    const add = (reference, direction, route) => {
+        const {part, port} = drawingTerminal(reference, parsed.declarations, route.line);
+        constraints.get(part).push({port, direction, route});
+    };
+    for (const route of parsed.fromTo.values()) {
+        add(route.from, route.directions[0], route);
+        if (!route.external) add(route.to, reverseWireDirections(route.directions)[0], route);
+    }
+    return part => {
+        const leads = constraints.get(part).sort((a, b) => a.port - b.port);
+        const anchor = leads[0];
+        const entry = placeOrientedPart(part, geometry, anchor?.port || 1, anchor?.direction || 'left', part.mirrorPort);
+        for (const {port, direction, route} of leads) {
+            const actual = directionName(entry.outward[port - 1]);
+            if (actual !== direction) drawingError(route.line,
+                `"${route.text}" needs ${part.id}.${port} to face ${direction}; "${anchor.route.text}" makes it face ${actual}.`);
+        }
+        return entry;
+    };
 }
 
 export function routeDirections(start, target, requested) {
@@ -138,16 +162,23 @@ function buildRoutes(parsed, entries) {
             gap: first.offset - position.offset, line: rule.line});
     }
     for (const [node, ends] of byNode) {
+        const fromTo = parsed.fromTo?.get(node);
         const targets = ends.filter(end => end.port === end.part.inputPort);
         if (ends.length === 1) {
             const end = ends[0], isInput = targets.length > 0;
-            const requested = isInput ? end.part.directions : [];
+            const requested = fromTo ? reverseWireDirections(fromTo.directions) : isInput ? end.part.directions : [];
             const directions = requested.length ? requested : [directionName(end.direction.map(value => -value))];
             const offset = end.offset.slice();
             directions.forEach(name => drawingDirections[name].forEach((value, axis) => { offset[axis] -= value * WIRE; }));
             const free = endpoint(end.variable, offset, drawingDirections[directions[0]], {free: true, node});
-            state.routes.push({node, a: free, b: end, directions, line: end.part.line});
+            state.routes.push({node, a: free, b: end, directions, line: fromTo?.line ?? end.part.line});
         } else if (ends.length === 2) {
+            if (fromTo) {
+                const start = ends.find(end => `${end.part.id}.${end.port}` === fromTo.from);
+                const target = ends.find(end => end !== start);
+                state.routes.push({node, a: start, b: target, directions: fromTo.directions, line: fromTo.line});
+                continue;
+            }
             const target = targets.length === 1 ? targets[0] : ends.slice().sort((a, b) => a.part.id.localeCompare(b.part.id))[1];
             const start = ends.find(end => end !== target);
             const requested = target.port === target.part.inputPort ? target.part.directions : [];
@@ -284,7 +315,7 @@ function explicitRoutePoints(route, values, boxes, board) {
     return points;
 }
 
-function validateExplicitRoute(route, points, runs) {
+function validateExplicitRoute(route, points, runs, checkContacts) {
     if (points.length !== route.directions.length + 1) {
         drawingError(route.line, `wire ${route.node} must keep exactly the declared turns.`);
     }
@@ -301,6 +332,15 @@ function validateExplicitRoute(route, points, runs) {
         const conflict = sameLine.find(run => run.node !== route.node && low <= run.high && high >= run.low);
         if (conflict) {
             drawingError(route.line, `wire ${route.node} overlaps or touches wire ${conflict.node} on the same line. Revise the declared routes.`);
+        }
+        if (checkContacts) {
+            for (const [otherLane, perpendicular] of runs[1 - axis]) {
+                if (otherLane < low || otherLane > high) continue;
+                const contact = perpendicular.find(run => run.node !== route.node && lane >= run.low && lane <= run.high &&
+                    (otherLane === low || otherLane === high || lane === run.low || lane === run.high));
+                if (contact) drawingError(route.line,
+                    `wire ${route.node} touches wire ${contact.node} at an endpoint. Revise the declared routes.`);
+            }
         }
         sameLine.push({node: route.node, low, high});
     }
@@ -435,8 +475,10 @@ function compactSeriesBranches(state, entries, geometry, placements, paths) {
 
 export function layoutSchematicInput(parsed, geometry) {
     const oriented = new Map();
+    const orient = parsed.fromTo ? fromToOrientations(parsed, geometry) :
+        part => orientPart(part, parsed, geometry, oriented);
     const entries = parsed.parts.slice().sort((a, b) => a.id.localeCompare(b.id, 'en', {numeric: true}))
-        .map(part => orientPart(part, parsed, geometry, oriented));
+        .map(orient);
     const state = buildRoutes(parsed, entries);
     const board = {grid: GRID, cornerSize: 10, routingMargin: 200};
     const local = localTerminationRoutes(parsed, state, entries);
@@ -452,7 +494,7 @@ export function layoutSchematicInput(parsed, geometry) {
     for (const [index, route] of state.routes.entries()) {
         const points = paths.get(route);
         if (!pathClear(points, boxes)) drawingError(route.line, `explicit route for wire ${route.node} intersects a symbol.`);
-        validateExplicitRoute(route, points, runs);
+        validateExplicitRoute(route, points, runs, Boolean(parsed.fromTo));
         graphWireBoxes(result, route.node, points, board, `input:${route.node}:${index}`);
         result.nodePoints.set(route.node, points[0].map((value, axis) =>
             Math.round((value + points[1][axis]) / (2 * GRID)) * GRID));
@@ -470,7 +512,7 @@ export function layoutSchematicInput(parsed, geometry) {
             ...(annotation.reference === undefined ? {} : {reference: annotation.reference}),
             side: annotation.side ?? portSide[free?.directions[0]]});
     }
-    if (parsed.crossovers.length) {
+    if (parsed.crossovers.length || parsed.fromTo) {
         result.wireRoutes = Array.from(paths, ([{node}, points]) => ({node, points}));
     }
     return result;

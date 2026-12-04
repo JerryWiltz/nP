@@ -1,12 +1,16 @@
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 
 # Schematic development harness
 
 Open [schematic.html](schematic.html) with a local server. It shows 32
 drawing-only examples. Open **Paths** under each drawing to see its input
-array. Each component row gives its reference designator, symbol, nodes in
-terminal order, and approach to a named terminal. The final `['out', ...]`
-row sets external port order. Each `corner` gives one turn.
+array. Each component row gives its reference designator, symbol, and nodes in
+terminal order. The final `['out', ...]` row sets external port order. Each
+`corner` gives one turn.
+
+All 32 cases use from-to routes. In
+[Three distinct parallel lanes](schematic.html#three-lanes), L1's row describes
+two wires, including the straight connection from L1.2 to X2.3.
 
 In **Ring with a cross bridge**, the 75 Ω resistor joins the two four-port
 junctions across the interior of the ring. Nodes 16 and 17 are the two

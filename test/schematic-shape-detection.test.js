@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -110,16 +110,16 @@ test('loops, branches and disconnected extra components cannot be mistaken for a
     });
 });
 
-test('cascades and upstream two-port network blocks retain their construction boundaries', () => {
+test('cascade detail expands a nodal stage while both networks retain their detected shape', () => {
     const r1 = nP.R(50), inner = resistorPath(2);
     const cascade = r1.cas(inner).cas(nP.mbend());
     const outer = nP.nodal([inner, 1, 2], [r1, 2, 3], ['out', 1, 3]);
     withDocument(() => {
-        for (const circuit of [cascade, outer]) {
+        for (const [circuit, expectedBlocks] of [[cascade, 0], [outer, 1]]) {
             const drawing = nP.schematic(circuit);
             assert.equal(drawing.error, null);
             assert.deepEqual(drawing.detected, {shapes: ['series']});
-            assert.equal(drawing.graph.components.filter(part => part.symbol === 'nodal').length, 1);
+            assert.equal(drawing.graph.components.filter(part => part.symbol === 'nodal').length, expectedBlocks);
         }
         assert.equal(nP.schematic(outer).graph.components.length, 2);
     });

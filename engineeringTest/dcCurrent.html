@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -18,17 +18,17 @@
         var loadShort = nP.Short();
 
         var network = nP.nodal(
-            ['T1', inputTee, 1, 3, 2, 'T1.2 right'],
-            ['V1', source, 1, 4, 'V1.1 down'],
-            ['S1', sourceGround, 4, 'down'],
-            ['R1', r1, 2, 5, 'R1.1 right'],
-            ['R2', r2, 5, 6, 'R2.1 right'],
-            ['S2', loadShort, 6, 'right'],
+            ['T1', inputTee, 1, 3, 2, 'T1.2 left port 1'],
+            ['V1', source, 1, 4, 'V1.1 up T1.1'],
+            ['S1', sourceGround, 4, 'S1.1 up V1.2'],
+            ['R1', r1, 2, 5, 'R1.1 left T1.3'],
+            ['R2', r2, 5, 6, 'R2.1 left R1.2'],
+            ['S2', loadShort, 6, 'S2.1 left R2.2'],
             ['out', 3],
             {analysis: {dc: true}}
         );
 
-        var ladderDrawing = nP.schematic(network);
+        var ladderDrawing = nP.schematic(network, {containerId: 'one-port-supply'});
 
         var current = network.out('i1', {component: r1, label: 'R1'});
         nP.lineTable({inputTable: [current], metricPrefix: 'none'});
@@ -37,14 +37,14 @@
         nP.lineTable({inputTable: [onePortMagnitude], title: 'One-port resistor network |S11|', metricPrefix: 'none'});
     </script>
 
-    <h2>Two resistors as an ordinary series two-port</h2>
+    <h2 id="series-two-port">Two resistors as an ordinary series two-port</h2>
 
     <script>
         var r3 = nP.R(75 / 2);
         var r4 = nP.R(75 / 2);
         var seriesNetwork = nP.nodal(
-            ['R1', r3, 1, 2, 'R1.1 right'],
-            ['R2', r4, 2, 3, 'R2.1 right'],
+            ['R1', r3, 1, 2, 'R1.1 left port 1'],
+            ['R2', r4, 2, 3, 'R2.1 left R1.2'],
             ['out', 1, 3]
         );
 

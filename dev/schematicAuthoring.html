@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -42,10 +42,10 @@
     // Figure 1: source, DUT and load
     var mySchematic = {
       paths: [
-        '1 up corner right R1=R(50 ohm) 2',
-        '2 right R5=R(75 ohm) 3',
-        '3 right corner down R6=R(50 ohm) 4',
-        '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4'
+        'R1, R(50 ohm) 1 2, R1.1 left corner down Vin.1',
+        'R5, R(75 ohm) 2 3, R5.1 left R1.2',
+        'R6, R(50 ohm) 3 4, R6.1 up corner left R5.2',
+        'Vin, V(1 Vrms) 1 4, Vin.2 down corner right corner up R6.2'
       ],
       annotations: [
         {
@@ -70,8 +70,8 @@
     // Open-ended series network
     var seriesSchematic = {
       paths: [
-        'R1, R(50 ohm) 45 37, R1.1 right',
-        'R2, R(75 ohm) 37 1, R2.1 right',
+        'R1, R(50 ohm) 45 37, R1.1 left port 1',
+        'R2, R(75 ohm) 37 1, R2.1 left R1.2',
         ['out', 45, 1]
       ]
     };
@@ -82,9 +82,9 @@
     // Tee with a terminated shunt
     var ladderSchematic = {
       paths: [
-        'T1, Tee 10 2 1, T1.3 right',
-        'C1, C(10 pF) 10 11, C1.1 up',
-        'S1, Short 11, S1.1 up',
+        'T1, Tee 10 2 1, T1.2 right port 2',
+        'C1, C(10 pF) 10 11, C1.1 down T1.1',
+        'S1, Short 11, S1.1 down C1.2',
         ['out', 1, 2]
       ]
     };
@@ -95,9 +95,9 @@
     // Four-terminal coupled section
     var coupledSchematic = {
       paths: [
-        '1 right CL1=Tclin[1,2,3,4] 1 10 2 11',
-        '10 right O1=Open',
-        '11 left O2=Open'
+        'CL1, Tclin 1 10 2 11, CL1.1 left port 1',
+        'O1, Open 10, O1.1 left CL1.2',
+        'O2, Open 11, O2.1 right CL1.4'
       ],
       annotations: [
         {type: 'port', number: 1, node: 1, side: 'left'},
@@ -111,9 +111,9 @@
     // Exchange the two coupled lines through the terminal assignments
     var mirroredSchematic = {
       paths: [
-        '1 right CL1=Tclin[1,2,3,4] 11 2 10 1',
-        '10 right O1=Open',
-        '11 left O2=Open'
+        'CL1, Tclin 11 2 10 1, CL1.2 right open, CL1.4 left open',
+        'O1, Open 10, O1.1 left CL1.3',
+        'O2, Open 11, O2.1 right CL1.1'
       ]
     };
     var mirroredDrawing = nP.schematic(mirroredSchematic, {
@@ -123,10 +123,10 @@
     // Rectangular network
     var ringSchematic = {
       paths: [
-        '1 up corner right R1=R 2',
-        '2 right corner down R2=R 3',
-        '3 down corner left R3=R 4',
-        '4 left corner up R4=R 1'
+        'R1, R 1 2, R1.2 right corner down R2.1',
+        'R2, R 2 3, R2.2 down corner left R3.1',
+        'R3, R 3 4, R3.2 left corner up R4.1',
+        'R4, R 4 1, R4.2 up corner right R1.1'
       ]
     };
     var ringDrawing = nP.schematic(ringSchematic, {

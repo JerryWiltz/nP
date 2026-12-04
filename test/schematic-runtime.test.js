@@ -280,7 +280,101 @@ test('block view follows the operands supplied to cascade()', () => {
         assert.deepEqual(graph.components.map(component => component.symbol), symbols);
         assert.deepEqual(schematicTopology(circuit), schematicTopology(stages.reduce((chain, stage) => chain.cas(stage))));
         assertCascadeWires(graph, schematicSvg(circuit, options));
-        assertCascadeWires(detail, schematicSvg(circuit));
+        if (stages.includes(stage3)) {
+            assert.equal(detail.layout, 'cascade-detail');
+            assert.ok(detail.components.every(part => part.symbol !== 'nodal'));
+        } else assertCascadeWires(detail, schematicSvg(circuit));
+    }
+});
+
+test('cascade detail places the same hinted nodal wiring as a rotated stage and preserves its topology', () => {
+    nP.global.fList = [2e9];
+    const tee = nP.Tee(), capacitor = nP.C(2e-12), ground = nP.Short();
+    const inductor = nP.L(4e-9), bend = nP.mbend(), resistor = nP.R(25);
+    const stage = nP.nodal(
+        ['T7', tee, 'branch', 'in', 'through', 'T7.2 right'],
+        ['C7', capacitor, 'branch', 'return', 'down'],
+        ['S7', ground, 'return', 'down'],
+        ['L7', inductor, 'through', 'out', 'right'],
+        ['out', 'in', 'out']
+    );
+    const circuit = nP.cascade(bend, stage, resistor);
+    const rf = circuit.out('s21mag');
+    const original = schematicGraph(stage);
+    const detail = schematicGraph(circuit);
+    const [x, y] = original.components.find(part => part.id === 'T7').at;
+    const [startX, startY] = detail.components.find(part => part.id === 'T7').at;
+    const rotateStage = ([px, py]) => [startX - (py - y), startY + (px - x)];
+    assert.equal(detail.kind, 'rf-cascade');
+    assert.equal(detail.layout, 'cascade-detail');
+    assert.deepEqual(detail.components.map(part => part.id), ['MB1', ...original.components.map(part => part.id), 'R1']);
+    for (const part of original.components) {
+        assert.deepEqual(detail.components.find(item => item.id === part.id).ports.map(port => port.at),
+            part.ports.map(port => rotateStage(port.at)));
+    }
+    for (const wire of original.wires) {
+        const points = wire.points.map(rotateStage);
+        assert.ok(detail.wires.some(({points: [from, to]}) => points.every(point =>
+            point.every((value, axis) => value >= Math.min(from[axis], to[axis]) &&
+                value <= Math.max(from[axis], to[axis])))), 'the stage wire remains on its original route');
+    }
+    assert.equal(detail.wires.length, original.wires.length + 2, 'stage port leads merge into two joining wires');
+    assert.ok(detail.wires.filter(wire => wire.boardTile.id.startsWith('seam:'))
+        .every(wire => wire.boardTile.kind === 'wire' && wire.boardTile.length >= 40));
+    assert.deepEqual(schematicTopology(circuit).connections.find(connection => connection.node === 2).ports, ['MB1.2', 'T7.2']);
+    assert.deepEqual(schematicTopology(circuit).connections.find(connection => connection.node === 3).ports, ['L7.2', 'R1.1']);
+    const svg = schematicSvg(circuit, {showBox: true});
+    assert.equal((svg.match(/data-box-kind=/g) || []).length, detail.board.boxes.length);
+    assert.equal((svg.match(/data-schematic-dot="port"/g) || []).length, 2);
+    assert.equal((svg.match(/data-schematic-dot="node"/g) || []).length, detail.nodes.length - 2);
+    assert.deepEqual(schematicGraph(circuit, {view: 'blocks'}).components.map(part => part.symbol),
+        ['microstrip-right-bend', 'nodal', 'resistor']);
+    assert.deepEqual(schematicGraph(stage), original);
+    assert.deepEqual(circuit.out('s21mag'), rf);
+
+    const repeated = schematicGraph(nP.cascade(stage, stage));
+    assert.ok(repeated.components.some(part => part.id === 'stage2.T7'));
+    const [first, second] = ['T7', 'stage2.T7'].map(id => repeated.components.find(part => part.id === id));
+    assert.notEqual(first.ports[0].node, second.ports[0].node, 'same local branch labels stay electrically distinct');
+});
+
+test('cascade detail keeps a from-to corner within a rotated nodal stage', () => {
+    nP.global.fList = [2e9];
+    const tee = nP.Tee(), inductor = nP.L(4e-9), ground = nP.Short();
+    const bypass = nP.C(2e-12), resistor = nP.R(25), capacitor = nP.C(1e-12);
+    const first = nP.nodal(
+        ['T1', tee, 3, 1, 2, 'T1.3 right L1.1'],
+        ['L1', inductor, 2, 5, 'L1.2 right port 2'],
+        ['C1', bypass, 3, 4, 'C1.1 up T1.1'],
+        ['S1', ground, 4, 'S1.1 up C1.2'],
+        ['out', 1, 5]
+    );
+    const second = nP.nodal(
+        ['R1', resistor, 1, 2, 'R1.2 right corner down C2.1'],
+        ['C2', capacitor, 2, 3, 'C2.2 down port 2'],
+        ['out', 1, 3]
+    );
+    const original = schematicGraph(second);
+    const [x, y] = original.components.find(part => part.id === 'R1').at;
+    const originalCorner = original.wires.filter(wire => wire.boardTile.kind === 'cornerWire');
+    assert.equal(originalCorner.length, 2);
+
+    for (const [turn, sign] of [['right', 1], ['left', -1]]) {
+        const bend = nP.mbend({turn});
+        const circuit = nP.cascade(first, bend, second);
+        const detail = schematicGraph(circuit);
+        const [startX, startY] = detail.components.find(part => part.id === 'R1').at;
+        const rotateStage = ([px, py]) => [startX - sign * (py - y), startY + sign * (px - x)];
+        const corner = detail.wires.filter(wire => wire.boardTile.kind === 'cornerWire');
+        assert.deepEqual(corner.map(wire => wire.points),
+            originalCorner.map(wire => wire.points.map(rotateStage)));
+        assert.notEqual(corner[0].node, detail.components.find(part => part.id === 'L1').ports[0].node);
+        const {connections} = schematicTopology(circuit);
+        assert.deepEqual(connections.find(connection => connection.node === 2).ports, ['L1.2', 'MB1.1']);
+        assert.deepEqual(connections.find(connection => connection.node === 3).ports, ['MB1.2', 'R1.1']);
+        assert.deepEqual(schematicGraph(circuit, {view: 'blocks'}).components.map(part => part.id),
+            ['NODAL1', 'MB1', 'NODAL2']);
+        assert.deepEqual(circuit.out('s21mag'), first.cas(bend).cas(second).out('s21mag'));
     }
 });
 

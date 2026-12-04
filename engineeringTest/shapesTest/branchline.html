@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 
 <head>
@@ -63,16 +63,16 @@
     var topResistor = nP.R(10);
     var bottomResistor = nP.R(15);
     var oneCell = nP.nodal(
-      ['T1', tee1, 5, 1, 2, 'T1.2 right'],
-      ['TL1', topLine, 2, 13, 'TL1.1 right'],
-      ['R1', topResistor, 13, 3, 'R1.1 right'],
-      ['T2', tee2, 6, 3, 4, 'T2.2 right'],
-      ['TL2', leftLine, 5, 7, 'TL2.1 down'],
-      ['TL3', rightLine, 6, 8, 'TL3.1 down'],
-      ['T3', tee3, 7, 10, 9, 'T3.1 down'],
-      ['TL4', bottomLine, 10, 14, 'TL4.1 right'],
-      ['R2', bottomResistor, 14, 11, 'R2.1 right'],
-      ['T4', tee4, 8, 12, 11, 'T4.1 down'],
+      ['T1', tee1, 5, 1, 2, 'T1.1 down TL2.1'],
+      ['TL1', topLine, 2, 13, 'TL1.1 left T1.3'],
+      ['R1', topResistor, 13, 3, 'R1.1 left TL1.2'],
+      ['T2', tee2, 6, 3, 4, 'T2.2 left R1.2'],
+      ['TL2', leftLine, 5, 7, 'TL2.2 down T3.1'],
+      ['TL3', rightLine, 6, 8, 'TL3.1 up T2.1'],
+      ['T3', tee3, 7, 10, 9, 'T3.2 right TL4.1'],
+      ['TL4', bottomLine, 10, 14, 'TL4.2 right R2.1'],
+      ['R2', bottomResistor, 14, 11, 'R2.2 right T4.3'],
+      ['T4', tee4, 8, 12, 11, 'T4.1 up TL3.2'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineOneCellDrawing = nP.schematic(oneCell, {
@@ -95,19 +95,19 @@
     var middleLine = nP.Tlin(50, 0.025);
     var rightLine2 = nP.Tlin(50, 0.025);
     var twoCell = nP.nodal(
-      ['T1', tee5, 11, 1, 12, 'T1.2 right'],
-      ['TL1', topLine1, 12, 13, 'TL1.1 right'],
-      ['T2', tee6, 14, 13, 15, 'T2.2 right'],
-      ['TL2', topLine2, 15, 16, 'TL2.1 right'],
-      ['T3', tee7, 17, 16, 2, 'T3.2 right'],
-      ['TL3', leftLine2, 11, 21, 'TL3.1 down'],
-      ['T4', tee8, 21, 22, 4, 'T4.1 down'],
-      ['TL4', bottomLine1, 22, 23, 'TL4.1 right'],
-      ['T5', tee9, 24, 25, 23, 'T5.1 down'],
-      ['TL5', bottomLine2, 25, 26, 'TL5.1 right'],
-      ['T6', tee10, 27, 3, 26, 'T6.1 down'],
-      ['TL6', middleLine, 14, 24, 'TL6.1 down'],
-      ['TL7', rightLine2, 17, 27, 'TL7.1 down'],
+      ['T1', tee5, 11, 1, 12, 'T1.1 down TL3.1'],
+      ['TL1', topLine1, 12, 13, 'TL1.1 left T1.3'],
+      ['T2', tee6, 14, 13, 15, 'T2.2 left TL1.2'],
+      ['TL2', topLine2, 15, 16, 'TL2.1 left T2.3'],
+      ['T3', tee7, 17, 16, 2, 'T3.2 left TL2.2'],
+      ['TL3', leftLine2, 11, 21, 'TL3.2 down T4.1'],
+      ['T4', tee8, 21, 22, 4, 'T4.2 right TL4.1'],
+      ['TL4', bottomLine1, 22, 23, 'TL4.2 right T5.3'],
+      ['T5', tee9, 24, 25, 23, 'T5.1 up TL6.2'],
+      ['TL5', bottomLine2, 25, 26, 'TL5.1 left T5.2'],
+      ['T6', tee10, 27, 3, 26, 'T6.1 up TL7.2', 'T6.3 left TL5.2'],
+      ['TL6', middleLine, 14, 24, 'TL6.1 up T2.1'],
+      ['TL7', rightLine2, 17, 27, 'TL7.1 up T3.1'],
       ['out', 1, 2, 3, 4]
     );
     var branchlineTwoCellDrawing = nP.schematic(twoCell, {
@@ -125,14 +125,14 @@
     var microstripBottom = nP.mlin();
     var microstripRight = nP.mlin();
     var microstripBranchline = nP.nodal(
-      ['T1', microstripTee1, 5, 1, 2, 'T1.2 right'],
-      ['TL1', microstripTop, 2, 3, 'TL1.1 right'],
-      ['T2', microstripTee2, 6, 3, 4, 'T2.2 right'],
-      ['TL2', microstripLeft, 5, 7, 'TL2.1 down'],
-      ['T3', microstripTee3, 7, 10, 9, 'T3.1 down'],
-      ['TL4', microstripBottom, 10, 11, 'TL4.1 right'],
-      ['T4', microstripTee4, 8, 12, 11, 'T4.1 down'],
-      ['TL3', microstripRight, 6, 8, 'TL3.1 down'],
+      ['T1', microstripTee1, 5, 1, 2, 'T1.3 right TL1.1'],
+      ['TL1', microstripTop, 2, 3, 'TL1.2 right T2.2'],
+      ['T2', microstripTee2, 6, 3, 4, 'T2.1 down TL3.1'],
+      ['TL2', microstripLeft, 5, 7, 'TL2.1 up T1.1'],
+      ['T3', microstripTee3, 7, 10, 9, 'T3.1 up TL2.2'],
+      ['TL4', microstripBottom, 10, 11, 'TL4.1 left T3.2'],
+      ['T4', microstripTee4, 8, 12, 11, 'T4.3 left TL4.2'],
+      ['TL3', microstripRight, 6, 8, 'TL3.2 down T4.1'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineMicrostripDrawing = nP.schematic(microstripBranchline, {
@@ -154,18 +154,18 @@
     var seriesResistor3 = nP.R(50);
     var seriesResistor4 = nP.R(50);
     var microstripBranchlineWithResistors = nP.nodal(
-      ['T1', microstripTee5, 5, 1, 2, 'T1.2 right'],
-      ['TL1', microstripTopWithResistors, 2, 13, 'TL1.1 right'],
-      ['R1', seriesResistor1, 13, 14, 'R1.1 right'],
-      ['R2', seriesResistor2, 14, 15, 'R2.1 right'],
-      ['R3', seriesResistor3, 15, 16, 'R3.1 right'],
-      ['R4', seriesResistor4, 16, 3, 'R4.1 right'],
-      ['T2', microstripTee6, 6, 3, 4, 'T2.2 right'],
-      ['TL2', microstripLeftWithResistors, 5, 7, 'TL2.1 down'],
-      ['T3', microstripTee7, 7, 10, 9, 'T3.1 down'],
-      ['TL4', microstripBottomWithResistors, 10, 11, 'TL4.1 right'],
-      ['T4', microstripTee8, 8, 12, 11, 'T4.1 down'],
-      ['TL3', microstripRightWithResistors, 6, 8, 'TL3.1 down'],
+      ['T1', microstripTee5, 5, 1, 2, 'T1.3 right TL1.1'],
+      ['TL1', microstripTopWithResistors, 2, 13, 'TL1.2 right R1.1'],
+      ['R1', seriesResistor1, 13, 14, 'R1.2 right R2.1'],
+      ['R2', seriesResistor2, 14, 15, 'R2.2 right R3.1'],
+      ['R3', seriesResistor3, 15, 16, 'R3.2 right R4.1'],
+      ['R4', seriesResistor4, 16, 3, 'R4.2 right T2.2'],
+      ['T2', microstripTee6, 6, 3, 4, 'T2.1 down TL3.1'],
+      ['TL2', microstripLeftWithResistors, 5, 7, 'TL2.1 up T1.1'],
+      ['T3', microstripTee7, 7, 10, 9, 'T3.1 up TL2.2'],
+      ['TL4', microstripBottomWithResistors, 10, 11, 'TL4.1 left T3.2'],
+      ['T4', microstripTee8, 8, 12, 11, 'T4.3 left TL4.2'],
+      ['TL3', microstripRightWithResistors, 6, 8, 'TL3.2 down T4.1'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineMicrostripFourResistorsDrawing = nP.schematic(microstripBranchlineWithResistors, {

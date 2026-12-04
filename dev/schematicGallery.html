@@ -1,0 +1,397 @@
+<!doctype html>
+<!-- Modified: 2026-12-03 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nP schematic gallery</title>
+  <style>
+    body { margin: 2rem auto; padding: 0 1rem; max-width: 76rem; font: 1rem/1.5 system-ui, sans-serif; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding: 0; list-style: none; }
+    dt { font-weight: bold; }
+    dd { margin: 0 0 .75rem; }
+    section { margin: 2rem 0; }
+    h3 { margin: 1.1rem 0 .3rem; }
+    section ul { margin: .25rem 0; padding-inline-start: 1.3rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>nP schematic gallery</h1>
+    <nav aria-label="Circuit types">
+      <ul>
+        <li><a href="#basics">Basic networks</a></li>
+        <li><a href="#filters-couplers">Filters and couplers</a></li>
+        <li><a href="#dividers-combiners">Power dividers and combiners</a></li>
+        <li><a href="#active-circuits">Amplifiers and detectors</a></li>
+        <li><a href="#dc-mesh">DC and mesh circuits</a></li>
+        <li><a href="#composition">Cascade and layout examples</a></li>
+        <li><a href="#symbols">Symbols and documentation examples</a></li>
+      </ul>
+    </nav>
+    <h2>Drawing methods</h2>
+    <dl>
+      <dt>Paths</dt><dd>Wire routes in a drawing object passed to <code>nP.schematic()</code>.</dd>
+      <dt>Nodal sentences</dt><dd>From-to wire routes on the component rows in <code>nP.nodal()</code>.</dd>
+      <dt>Nodal shapes</dt><dd>Layout guided by a supplied shape or inferred from the nodal connections.</dd>
+      <dt>Cascade</dt><dd>Stages drawn in order, with detail and block views.</dd>
+    </dl>
+    <section id="basics">
+      <h2>Basic networks</h2>
+      <h3>Series and parallel resistors</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#parallel-resistors">Two parallel resistors</a>,
+          <a href="schematic.html#two-branch-loop">Two-resistor loop</a>,
+          <a href="schematic.html#series-resistors">Two resistors in series</a>,
+          <a href="schematic.html#three-lanes">Three distinct parallel lanes</a>,
+          <a href="schematic.html#four-lanes">Four distinct parallel lanes</a>,
+          <a href="schematic.html#four-port-star">Four-port resistor star</a>,
+          <a href="schematic.html#five-port-star">Five-port resistor star</a>,
+          <a href="../engineeringTest/shapesTest.html#series">Series (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/series.html#reference">Two resistors with explicit directions (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/series.html#bend">A path with a right-angle bend (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/series.html#expanded">Nested resistor networks as blocks (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/series.html#reference">Two resistors with blind series detection</a>,
+          <a href="shapes/series.html#automatic">Repeat drawing of the same network</a>,
+          <a href="shapes/series.html#bend">A path with a right-angle bend</a>,
+          <a href="shapes/series.html#expanded">Nested resistor networks as blocks</a>,
+          <a href="../engineeringTest/shapesTest/series.html#automatic">Same circuit with automatic layout (engineering test)</a>
+        </li>
+      </ul>
+      <h3>Ladders and shunts</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#series-then-ladder">Series path feeding a ladder</a>,
+          <a href="schematic.html#rl-shunt">Series R with a shunt inductor</a>,
+          <a href="schematic.html#two-shunt-ladder">Two-shunt L-C ladder</a>,
+          <a href="schematic.html#three-shunt-ladder">Three-shunt ladder</a>,
+          <a href="schematicAuthoring.html#ladder">Tee with a terminated shunt</a>,
+          <a href="../engineeringTest/shapesTest.html#ladder">Ladder (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/ladder.html#ladder">Ideal transmission line shunts (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/ladder.html#microstrip-ladder">Microstrip junction and lines (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/ladder.html#ladder">Ideal transmission line shunts</a>,
+          <a href="shapes/ladder.html#microstrip-ladder">Microstrip junction and lines</a>
+        </li>
+      </ul>
+      <h3>Bridges and rings</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#branch-series-top">Branch ring with a series resistor</a>,
+          <a href="schematic.html#branch-series-opposite">Branch ring with opposite resistors</a>,
+          <a href="schematic.html#ring-with-chord">Ring with a cross bridge</a>,
+          <a href="schematic.html#branch-reordered">Branch ring with reordered connections</a>,
+          <a href="schematicAuthoring.html#ring">Rectangular network with one component in each arm</a>,
+          <a href="../engineeringTest/shapesTest.html#bridgedT">Bridged-T (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/bridgedT.html#basic-bridge">Resistive bridged-T (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/bridgedT.html#multi-part-bridge">Five-part bridge and multi-component shunt (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/bridgedT.html#four-port-junctions">Four-port junctions with upper bridges and lower shunts (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/bridgedT.html#repeated-bridges">Two bridged sections in one nodal network (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/bridgedT.html#microstrip-bridge">Microstrip junctions, lines and ground via (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/bridgedT.html#basic-bridge">Resistive bridged-T</a>,
+          <a href="shapes/bridgedT.html#multi-part-bridge">Five-part bridge and multi-component shunt</a>,
+          <a href="shapes/bridgedT.html#four-port-junctions">Four-port junctions with upper bridges and lower shunts</a>,
+          <a href="shapes/bridgedT.html#repeated-bridges">Two bridged sections in one nodal network</a>,
+          <a href="shapes/bridgedT.html#microstrip-bridge">Microstrip junctions, lines and ground via</a>
+        </li>
+      </ul>
+      <h3>Attenuators and open stubs</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#t-attenuator">Resistive T attenuator</a>,
+          <a href="schematic.html#pi-attenuator">Resistive pi attenuator</a>,
+          <a href="schematicAuthoring.html#open-series">Open-ended series network, with distinct node and port numbers</a>
+        </li>
+      </ul>
+    </section>
+    <section id="filters-couplers">
+      <h2>Filters and couplers</h2>
+      <h3>Lumped filters</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#rc-low-pass">RC low-pass with a shunt branch</a>,
+          <a href="schematic.html#pi-filter">C-L-C pi filter</a>,
+          <a href="schematic.html#rlc-cascade">R-L-C cascade</a>,
+          <a href="schematic.html#rc-high-pass">RC high-pass with a shunt branch</a>
+        </li>
+      </ul>
+      <h3>Edge-coupled filters</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest.html#edgeCoupledFilter">Edge-coupled filter (paths test)</a>,
+          <a href="../engineeringTest/shapesTest/edgeCoupledFilter.html#ideal-filter">Three ideal coupled sections (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/edgeCoupledFilter.html#flipped-filter">The same network stepping upward (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/edgeCoupledFilter.html#microstrip-filter">Microstrip coupled sections (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/edgeCoupledFilter.html#longer-filter">Seven coupled sections (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/edgeCoupledFilter.html#alternate-terminations">Explicit short and load terminations (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/edgeCoupledFilter.html#ideal-filter">Three ideal coupled sections</a>,
+          <a href="shapes/edgeCoupledFilter.html#flipped-filter">The same network stepping upward</a>,
+          <a href="shapes/edgeCoupledFilter.html#microstrip-filter">Microstrip coupled sections</a>,
+          <a href="shapes/edgeCoupledFilter.html#longer-filter">Seven sections in one nodal network</a>,
+          <a href="shapes/edgeCoupledFilter.html#alternate-terminations">Explicit short and load terminations</a>
+        </li>
+      </ul>
+      <h3>Coupled lines and fixtures</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#coupled-line">Four-port coupled line</a>,
+          <a href="schematic.html#coupler-fixture">Coupler with two terminations</a>,
+          <a href="schematic.html#two-coupler-fixture">Two couplers and four loads</a>,
+          <a href="schematicAuthoring.html#coupled">Four-terminal coupled section</a>,
+          <a href="schematicAuthoring.html#mirrored">The same section with its two lines exchanged</a>
+        </li>
+      </ul>
+      <h3>Branchline and rat-race</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#rat-race-series">Rat-race with a series resistor</a>,
+          <a href="schematic.html#branchline-two-cell">Two-cell branchline</a>,
+          <a href="schematic.html#branchline-microstrip">Microstrip branchline</a>,
+          <a href="../engineeringTest/shapesTest.html#branchline">Branchline (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/branchline.html#branchline-one-cell">One-cell ideal branchline with series arm components (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/branchline.html#branchline-two-cell">Two-cell ideal branchline (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/branchline.html#branchline-microstrip">One-cell microstrip branchline (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/branchline.html#branchline-microstrip-four-resistors">One-cell microstrip branchline with four series resistors (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/branchline.html#branchline-one-cell">One-cell ideal branchline with series arm components</a>,
+          <a href="shapes/branchline.html#branchline-two-cell">Two-cell ideal branchline</a>,
+          <a href="shapes/branchline.html#branchline-microstrip">One-cell microstrip branchline</a>,
+          <a href="shapes/branchline.html#branchline-microstrip-four-resistors">One-cell microstrip branchline with four series resistors</a>
+        </li>
+      </ul>
+    </section>
+    <section id="dividers-combiners">
+      <h2>Power dividers and combiners</h2>
+      <h3>Dividers</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#three-port-divider">Three-port tee divider</a>,
+          <a href="schematic.html#wilkinson-divider">Wilkinson power divider</a>,
+          <a href="schematic.html#unequal-line-star">Unequal transmission-line star</a>,
+          <a href="schematic.html#two-stage-divider">Two-stage power divider</a>,
+          <a href="../engineeringTest/shapesTest.html#powerDivider">Power divider (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/powerDivider.html#ideal-divider">Ideal two-way Wilkinson divider at 2 GHz (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#microstrip-divider">Microstrip junctions and lines (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#extended-divider">Different component counts in the two arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#divider-combiner">Divider followed by a combiner and ladder — one nodal network (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#junction-two">Tee junction with two transmission-line arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#junction-microstrip">Microstrip junction and arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerDivider.html#junction-three">Tee4 junction with three arms (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/powerDivider.html#ideal-divider">Ideal two-way Wilkinson divider at 2 GHz</a>,
+          <a href="shapes/powerDivider.html#microstrip-divider">Microstrip junctions and lines</a>,
+          <a href="shapes/powerDivider.html#extended-divider">Different component counts in the two arms</a>,
+          <a href="shapes/powerDivider.html#divider-combiner">Divider followed by a combiner and ladder — one nodal network</a>,
+          <a href="shapes/powerDivider.html#junction-two">Tee junction with two transmission-line arms</a>,
+          <a href="shapes/powerDivider.html#junction-microstrip">Microstrip junction and arms</a>,
+          <a href="shapes/powerDivider.html#junction-three">Tee4 junction with three arms</a>
+        </li>
+      </ul>
+      <h3>Combiners</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest.html#powerCombiner">Power combiner (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#transformer-combiner">Transformer combiner (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#wilkinson-combiner">Ideal Wilkinson combiner at 2 GHz (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#microstrip-combiner">Microstrip junctions and lines (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#variable-arms-combiner">Different component counts in the two arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#junction-two">Tee junction with two transmission-line arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#junction-microstrip">Microstrip junction and arms (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/powerCombiner.html#junction-three">Tee4 junction with three arms (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/powerCombiner.html#transformer-combiner">Transformer combiner</a>,
+          <a href="shapes/powerCombiner.html#wilkinson-combiner">Ideal Wilkinson combiner at 2 GHz</a>,
+          <a href="shapes/powerCombiner.html#microstrip-combiner">Microstrip junctions and lines</a>,
+          <a href="shapes/powerCombiner.html#variable-arms-combiner">Different component counts in the two arms</a>,
+          <a href="shapes/powerCombiner.html#junction-two">Tee junction with two transmission-line arms</a>,
+          <a href="shapes/powerCombiner.html#junction-microstrip">Microstrip junction and arms</a>,
+          <a href="shapes/powerCombiner.html#junction-three">Tee4 junction with three arms</a>
+        </li>
+      </ul>
+      <h3>Transformer divider and splitter-combiner</h3>
+      <ul>
+        <li><strong>Nodal shapes</strong>
+          <a href="trf5Port.html#divider-schematic">Transformer power-divider schematic</a>,
+          <a href="trf5Port.html#splitter-combiner-schematic">Next test: splitter followed by a combiner</a>
+        </li>
+      </ul>
+      <h3>Three-way Wilkinson, crossover and vias</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#wilkinson-drawing">Three-way Wilkinson crossover study (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#wilkinson-nodal-drawing">Three-way Wilkinson with vias (engineering test)</a>
+        </li>
+      </ul>
+    </section>
+    <section id="active-circuits">
+      <h2>Amplifiers and detectors</h2>
+      <h3>Common-emitter and external bias</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest.html#commonEmitter">Common emitter (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/commonEmitter.html">Divider-biased NPN (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/commonEmitter.html">Divider-biased NPN</a>,
+          <a href="npnBias.html#schematic">NPN divider bias</a>
+        </li>
+      </ul>
+      <h3>BJT device harnesses</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="npn.html">NPN</a>,
+          <a href="pnp.html">PNP</a>
+        </li>
+      </ul>
+      <h3>Common-source amplifiers</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest.html#commonSource">Common source (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/commonSource.html">Self-biased JFET (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/mosfetCommonSource.html">MOSFET (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/mesfetCommonSource.html">MESFET reference model (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/mesfetNe760.html">NE760 MESFET (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/hemtCommonSource.html">Packaged ATF35143 pHEMT (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/hemtDieCommonSource.html">ATF35143 pHEMT die (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/commonSource.html">Self-biased JFET</a>,
+          <a href="shapes/mosfetCommonSource.html">MOSFET</a>,
+          <a href="shapes/mesfetCommonSource.html">MESFET reference model</a>,
+          <a href="shapes/mesfetNe760.html">NE760 MESFET</a>,
+          <a href="shapes/hemtCommonSource.html">Packaged ATF35143 pHEMT</a>,
+          <a href="shapes/hemtDieCommonSource.html">ATF35143 pHEMT die</a>
+        </li>
+      </ul>
+      <h3>Schottky detectors</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/shapesTest.html#diodeDetector">Diode detector (paths test)</a>,
+          <a href="../engineeringTest/shapesTest.html#differentialDetector">Differential detector (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="schottkyDetector.html#singleSchematic">Zero-bias detector</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="schottkyDetector.html#differentialSchematic">Detector and reference with shared bias</a>
+        </li>
+      </ul>
+      <h3>Diode bias and noise source</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="noiseDiode.html">Avalanche noise diode</a>,
+          <a href="pin.html">PIN bias</a>,
+          <a href="varactor.html">Varactor reverse bias</a>,
+          <a href="zener.html">Zener reverse bias</a>
+        </li>
+      </ul>
+    </section>
+    <section id="dc-mesh">
+      <h2>DC and mesh circuits</h2>
+      <h3>Resistor current and RF comparison</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/dcCurrent.html#one-port-supply">One-port network with DC supply</a>,
+          <a href="../engineeringTest/dcCurrent.html#series-two-port">Two resistors as an ordinary series two-port</a>
+        </li>
+      </ul>
+      <h3>FiveMesh</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="../engineeringTest/fiveMeshObject.html">FiveMesh drawing object</a>,
+          <a href="../engineeringTest/shapesTest.html#mesh">Mesh (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/fiveMesh.html">FiveMesh nodal network</a>
+        </li>
+      </ul>
+    </section>
+    <section id="composition">
+      <h2>Cascade and layout examples</h2>
+      <h3>Cascade views</h3>
+      <ul>
+        <li><strong>Cascade</strong>
+          <a href="cascadeSchematic.html#detail">Detail view</a>,
+          <a href="cascadeSchematic.html#blocks">Block view</a>
+        </li>
+      </ul>
+      <h3>Single bend and source/DUT layout</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#bend-path">Path with a microstrip bend</a>,
+          <a href="schematicAuthoring.html#figure-one">Figure 1: source, DUT and load</a>
+        </li>
+      </ul>
+      <h3>Grouped networks</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/groupedNetworks.html#series-ladder-series">Series–ladder–series (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/groupedNetworks.html#reused-resistor">Two series groups reuse the same resistor object four times (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/groupedNetworks.html#parallel-groups">Wilkinson divider and combiner around series and ladder paths (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/groupedNetworks.html#parallel-terminal-dots">The same network with component-terminal dots enabled (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/groupedNetworks.html#series-ladder-series">Series–ladder–series</a>,
+          <a href="shapes/groupedNetworks.html#reused-resistor">Two series groups reuse the same resistor object four times</a>,
+          <a href="shapes/groupedNetworks.html#parallel-groups">Wilkinson divider and combiner around series and ladder paths</a>,
+          <a href="shapes/groupedNetworks.html#parallel-terminal-dots">The same network with component-terminal dots enabled</a>
+        </li>
+      </ul>
+      <h3>Parallel sections</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#parallel">Two resistor paths between ideal tees (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#different-paths">Series and ladder paths between ideal tees (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#nested">Nested splitter, two amplifiers and a ladder feeding Tee4 (engineering test)</a>,
+          <a href="../engineeringTest/shapesTest/parallelComposition.html#separate-outputs">Three paths ending at separate output ports (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="shapes/parallelComposition.html#parallel">Two resistor paths between ideal tees</a>,
+          <a href="shapes/parallelComposition.html#different-paths">Series and ladder paths between ideal tees</a>,
+          <a href="shapes/parallelComposition.html#nested">Nested splitter, two amplifiers and a ladder feeding Tee4</a>,
+          <a href="shapes/parallelComposition.html#separate-outputs">Three paths ending at separate output ports</a>
+        </li>
+      </ul>
+    </section>
+    <section id="symbols">
+      <h2>Symbols and documentation examples</h2>
+      <ul>
+        <li><a href="canonicalSymbols.html">Canonical symbol library</a></li>
+        <li><a href="diode.html">1N4148</a> device harness</li>
+        <li><a href="schottky.html">SMS7630 Schottky</a> device harness</li>
+        <li><a href="../docs/circuit-examples.md">Guide circuit examples</a> (documentation source)</li>
+        <li><a href="../docs/.vitepress/theme/replExamples.js">Runnable REPL examples</a> (example source)</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

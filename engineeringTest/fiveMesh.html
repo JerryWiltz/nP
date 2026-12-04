@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 
 <head>
@@ -30,27 +30,27 @@
         var ground = nP.Short();
 
         var network = nP.nodal(
-            ['T1', tee, 4, 1, 2, 'T1.2 right'],
-            ['R1', r1, 2, 3, 'R1.1 right'],
-            ['V1', v1, 4, 5, 'V1.1 down'],
-            ['T2', tee, 9, 6, 5, 'T2.3 down'],
-            ['R2', r2, 9, 12, 'R2.1 right'],
-            ['V2', v2, 6, 7, 'V2.1 down'],
-            ['T3', tee, 10, 8, 7, 'T3.3 down'],
-            ['R3', r3, 10, 13, 'R3.1 right'],
-            ['V3', v3, 8, 14, 'V3.2 left corner up'],
-            ['T4', tee, 15, 12, 20, 'T4.2 right'],
-            ['R4', r4, 20, 22, 'R4.1 right'],
-            ['T5', tee, 22, 3, 25, 'T5.2 right corner down'],
-            ['R5', r5, 15, 16, 'R5.1 down'],
-            ['X1', tee4, 13, 16, 17, 18, 'X1.1 right'],
-            ['R6', r6, 17, 23, 'R6.1 right'],
-            ['T6', tee, 23, 26, 27, 'T6.2 down'],
-            ['R7', r7, 25, 26, 'R7.1 down'],
-            ['R8', r8, 27, 21, 'R8.2 right corner up'],
-            ['R9', r9, 18, 19, 'R9.1 down'],
-            ['X2', tee4, 19, 21, 0, 14, 'X2.1 down'],
-            ['S1', ground, 0, 'down'],
+            ['T1', tee, 4, 1, 2, 'T1.1 down V1.1'],
+            ['R1', r1, 2, 3, 'R1.1 left T1.3'],
+            ['V1', v1, 4, 5, 'V1.2 down T2.3'],
+            ['T2', tee, 9, 6, 5, 'T2.1 right R2.1'],
+            ['R2', r2, 9, 12, 'R2.2 right T4.2'],
+            ['V2', v2, 6, 7, 'V2.1 up T2.2'],
+            ['T3', tee, 10, 8, 7, 'T3.2 down V3.1', 'T3.3 up V2.2'],
+            ['R3', r3, 10, 13, 'R3.1 left T3.1'],
+            ['V3', v3, 8, 14, 'V3.2 down corner right X2.4'],
+            ['T4', tee, 15, 12, 20, 'T4.3 right R4.1'],
+            ['R4', r4, 20, 22, 'R4.2 right T5.1'],
+            ['T5', tee, 22, 3, 25, 'T5.2 up corner left R1.2'],
+            ['R5', r5, 15, 16, 'R5.1 up T4.1', 'R5.2 down X1.2'],
+            ['X1', tee4, 13, 16, 17, 18, 'X1.1 left R3.2'],
+            ['R6', r6, 17, 23, 'R6.1 left X1.3'],
+            ['T6', tee, 23, 26, 27, 'T6.1 left R6.2'],
+            ['R7', r7, 25, 26, 'R7.1 up T5.3', 'R7.2 down T6.2'],
+            ['R8', r8, 27, 21, 'R8.1 up T6.3'],
+            ['R9', r9, 18, 19, 'R9.1 up X1.4', 'R9.2 down X2.1'],
+            ['X2', tee4, 19, 21, 0, 14, 'X2.2 right corner up R8.2'],
+            ['S1', ground, 0, 'S1.1 up X2.3'],
             ['out', 1],
             { analysis: { dc: true } }
         );

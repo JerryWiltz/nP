@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -15,9 +15,9 @@
         var short1 = nP.Short();
         var pad1 = nP.Attn(10, 290);
         var source = nP.nodal(
-            [nd1, 1, 2],
-            [short1, 1],
-            [pad1, 2, 3],
+            ['ND1', nd1, 1, 2, 'ND1.2 left ATT1.1'],
+            ['SHORT1', short1, 1, 'SHORT1.1 left ND1.1'],
+            ['ATT1', pad1, 2, 3, 'ATT1.2 left port 1'],
             ['out', 3]
         );
 

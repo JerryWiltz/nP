@@ -1090,6 +1090,14 @@ In bundles supporting comma-form paths, use
 `['out', 1, 2]` in `paths` to number ports by position and infer their label
 sides at open wires. Use port annotations instead for explicit sides, port
 numbers or reference nodes. Older bundles may require route-first strings.
+In bundles with from-to support, use `'R1, R(50 Ω) 1 2, R1.2 right R2.1'`
+or `['R1', r1, 1, 2, 'R1.2 right R2.1']` in `nodal()`. Put each sentence on the
+row where its wire starts and account for every internal wire. More than one
+sentence can follow a row's node list. Use `corner` for each turn, `out` for
+straight port leads, and `X2.3 up corner right port 2` for a cornered lead.
+Append a separate field such as `CL2.1 mirror` on CL2's row for reflection.
+Use one routing grammar per drawing.
+In a supporting drawing bundle, `R1.1 left open` draws an unlabeled free end.
 In a bundle with crossover-row support, `[36, 21, 'cross']` draws wire 36
 under wire 21 at their single existing intersection. Use this row in `paths`
 or `nodal()` after `out` and before alignment rows. Keep the nodes separate.
@@ -1101,6 +1109,8 @@ components, straight wires and corners in blue. Current bundles support this
 for cascade, nodal and paths drawings. Set `view: 'blocks'` in the same options
 when requested to show each completed cascade supplied to `cascade()` as a
 separate block. Individual parts keep their symbols and stage order.
+Current detail view expands two-port nodal stages with their layout hints.
+Use block view for stages without clear straight connections at their ports.
 
 In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
 port1: 'south'}]})` points port 1 of a single placement of the original

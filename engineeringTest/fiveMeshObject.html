@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-01 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 
 <head>
@@ -13,35 +13,35 @@
         var description = {
             paths: [
                 // Top edge and upper-right corner
-                '1 right T1=Tee[1,2,3] 4 1 2',
-                '2 right R1=R(5670 Ω) 3',
-                '3 right corner down T5=Tee[1,2,3] 22 3 25',
+                'T1, Tee 4 1 2, T1.1 down V1.1',
+                'R1, R(5670 Ω) 2 3, R1.1 left T1.3',
+                'T5, Tee 22 3 25, T5.2 up corner left R1.2',
 
                 // Left edge and lower-left corner
-                '4 down V1=V(59.76 V) 5',
-                '5 down T2=Tee[1,2,3] 9 6 5',
-                '6 down V2=V(42.1 V) 7',
-                '7 down T3=Tee[1,2,3] 10 8 7',
-                '14 left corner up V3=V(38.9 V)[1,2] 8 14',
+                'V1, V(59.76 V) 4 5, V1.2 down T2.3',
+                'T2, Tee 9 6 5, T2.1 right R2.1',
+                'V2, V(42.1 V) 6 7, V2.1 up T2.2',
+                'T3, Tee 10 8 7, T3.2 down V3.1, T3.3 up V2.2',
+                'V3, V(38.9 V) 8 14, V3.2 down corner right X2.4',
 
                 // Horizontal dividers
-                '9 right R2=R(842 Ω) 12',
-                '12 right T4=Tee[1,2,3] 15 12 20',
-                '20 right R4=R(5732 Ω) 22',
-                '10 right R3=R(1017 Ω) 13',
-                '13 right X1=Tee4[1,2,3,4] 13 16 17 18',
-                '17 right R6=R(837 Ω) 23',
+                'R2, R(842 Ω) 9 12, R2.2 right T4.2',
+                'T4, Tee 15 12 20, T4.3 right R4.1',
+                'R4, R(5732 Ω) 20 22, R4.2 right T5.1',
+                'R3, R(1017 Ω) 10 13, R3.1 left T3.1',
+                'X1, Tee4 13 16 17 18, X1.1 left R3.2',
+                'R6, R(837 Ω) 17 23, R6.1 left X1.3',
 
                 // Right edge and lower-right corner
-                '25 down R7=R(986 Ω) 26',
-                '26 down T6=Tee[1,2,3] 23 26 27',
-                '21 right corner up R8=R(949 Ω)[1,2] 27 21',
+                'R7, R(986 Ω) 25 26, R7.1 up T5.3, R7.2 down T6.2',
+                'T6, Tee 23 26 27, T6.1 left R6.2',
+                'R8, R(949 Ω) 27 21, R8.1 up T6.3',
 
                 // Center column and ground
-                '15 down R5=R(4821 Ω) 16',
-                '18 down R9=R(3492 Ω) 19',
-                '19 down X2=Tee4[1,2,3,4] 19 21 0 14',
-                '0 down S1=Short',
+                'R5, R(4821 Ω) 15 16, R5.1 up T4.1, R5.2 down X1.2',
+                'R9, R(3492 Ω) 18 19, R9.1 up X1.4, R9.2 down X2.1',
+                'X2, Tee4 19 21 0 14, X2.2 right corner up R8.2',
+                'S1, Short 0, S1.1 up X2.3',
             ],
             annotations: [
                 { type: 'port', number: 1, node: 1, side: 'left' }

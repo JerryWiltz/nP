@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-03
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
@@ -69,12 +69,14 @@ test('series guidance accepts reordered components and a completed two-port netw
     assert.deepEqual(graph.components.map(part => part.symbol), ['nodal', 'inductor']);
 });
 
-test('series guidance draws a completed nodal as a block within a cascade', () => {
+test('series guidance expands a completed nodal within a cascade in detail view', () => {
     const block = nP.nodal([nP.R(50), 1, 2], ['out', 1, 2]);
     const circuit = block.cas(nP.L(5e-9));
     const graph = schematicGraph(circuit, {shapes: ['series']});
     assert.equal(graph.shape, 'series');
-    assert.deepEqual(graph.components.map(part => part.symbol), ['nodal', 'inductor']);
+    assert.deepEqual(graph.components.map(part => part.symbol), ['resistor', 'inductor']);
+    assert.deepEqual(schematicGraph(circuit, {shapes: ['series'], view: 'blocks'})
+        .components.map(part => part.symbol), ['nodal', 'inductor']);
 });
 
 test('ladder guidance places the main path and downward shunts', () => {

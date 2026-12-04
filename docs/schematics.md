@@ -96,8 +96,8 @@ For a note, article or presentation, pass a drawing description instead of const
 // Draw two resistors without an RF calculation
 var mySchematic = {
   paths: [
-    'R1, R(50 ohm) 45 37, R1.1 right',
-    'R2, R(75 ohm) 37 1, R2.1 right',
+    'R1, R(50 ohm) 45 37, R1.2 right R2.1',
+    'R2, R(75 ohm) 37 1',
     ['out', 45, 1]
   ]
 };
@@ -105,11 +105,13 @@ var mySchematic = {
 var mySchematicSVG = nP.schematic(mySchematic);
 ```
 
-The three fields give the designator, symbol and nodes, and drawing hint. List one node per terminal in terminal order. For example, `'T1, Tee 10 1 2, T1.2 right mirror'` puts node 10 on terminal 1 and approaches terminal 2. A hint with only directions approaches terminal 1. Values in parentheses are display text. Shared node numbers join the paths.
+Each row gives the designator, symbol and terminal nodes, followed by any wire sentences. `R1.2 right R2.1` starts at R1 terminal 2, goes right, and ends at R2 terminal 1. Both terminals share node 37. A component can have zero or several sentences, and each sentence starts at a terminal on its row. Append the same sentence as a trailing string in a named `nodal()` row. Values in parentheses are display text.
+
+From-to drawings require a route for each internal wire. The renderer checks that both terminals share a node, that the directions fit the leads, and that duplicate sentences agree. A bend in a port lead can be written as `X2.3 up corner right port 2`, using the port number from `out`. In a drawing object, `R1.1 left open` leaves the end of a wire unlabeled. Add a field such as `CL2.1 mirror` to reflect a component across the axis of terminal 1.
 
 The `out` row numbers ports in order, just like `nodal()`. Here port 1 is at node 45 and port 2 is at node 1. At an open end, the renderer derives the label side from the wire direction. Use port annotations instead of the `out` row when you need explicit port numbers, reference nodes, or label sides. Other annotations work with either form.
 
-Existing path sentences such as `'1 right T1=Tee[1,2,3] 10 1 2 mirror'` also work. Use the same alignment row in `paths` and `nodal()`, for example `['Vin.1', 'R6.1', 'alignY']`. Bare designators select symbol centers. Older verb-first strings such as `'alignY Vin.1 R6.1'` still work for terminals.
+Approach hints such as `'T1, Tee 10 1 2, T1.2 right mirror'` and route-first paths such as `'1 right T1=Tee[1,2,3] 10 1 2 mirror'` remain available. Use one routing grammar per drawing. Use the same alignment row in `paths` and `nodal()`, for example `['Vin.1', 'R6.1', 'alignY']`. Bare designators select symbol centers. Older verb-first strings such as `'alignY Vin.1 R6.1'` still work for terminals.
 
 Write `corner` between perpendicular wire directions, as in `'11 up corner right R1=R 6'`. A single direction draws a straight wire. Each `corner` specifies exactly one turn. Drawing objects and hinted networks report a path error if a route conflicts with a terminal, alignment, or obstacle, or if distinct wires overlap or touch along the same straight line.
 
@@ -359,7 +361,9 @@ Set `showBox: true` in the options to show thin blue outlines around components,
 
 A cascade connects successive two-port symbols with straight wires. A physical bend component turns the chain. Each internal node dot is centered on its wire.
 
-The default detail view expands completed cascade stages. Use `nP.schematic(network, {view: 'blocks'})` to show each completed cascade passed to `nP.cascade()` as its own two-port block, in the order supplied. Individual components keep their symbols. A completed nodal stage appears as a nodal block in either view.
+The default detail view expands completed cascade and two-port nodal stages. Write from-to wire sentences in each stage's `nodal()` rows. The detail view keeps those internal routes and can rotate the entire stage to meet the preceding wire. The argument order in `cascade()` sets the straight connections between stages. If a name is reused, later occurrences get a stage prefix such as `stage2.R1`.
+
+Use `nP.schematic(network, {view: 'blocks'})` to draw completed stages as two-port blocks in the order supplied. Individual components keep their symbols. Use block view when a nodal stage has a port on an internal wire or its port leads cannot be joined by clear straight wires.
 
 ## Dot options
 

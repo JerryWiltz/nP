@@ -1053,11 +1053,22 @@ plugin pin does not. New standalone bundles can also use comma-form component
 lines and an `out` row inside `paths`. A drawing object contains `paths` and optional `annotations`
 (records). Name it before `var drawing = nP.schematic(description)`.
 For an analyzed network use `var drawing = nP.schematic(network)`.
+With a bundle that supports from-to sentences, use `R1.2 right R2.1` after
+the terminal nodes in a named nodal row or a comma-form paths line. Write each
+internal wire on its starting component's row and include all internal wires.
+Use `out` for straight port leads. A cornered lead can use
+`X2.3 up corner right port 2`, and reflection can use a separate field such as
+`CL2.1 mirror`. Use one routing grammar per drawing. The inspected plugin pin
+requires its existing drawing syntax.
+In supporting drawing bundles, `R1.1 left open` draws an unlabeled free end.
 
 With a compatible newer bundle, set `showBox: true` to show blue box outlines
 on cascade, nodal or paths drawings. Current bundles use `view: 'blocks'` to
 give each completed cascade passed to `cascade()` its own block. Check the
 installed runtime before generating either option for an Obsidian note.
+Current detail view can expand two-port nodal stages with their layout hints.
+Use block view for stages without clear straight connections at their ports
+when supported by the installed bundle.
 In current bundles, crowded port labels can use nearby space beside their
 dots. An explicit port annotation with `side` keeps the requested side.
 

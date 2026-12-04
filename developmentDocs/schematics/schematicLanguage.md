@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 # Schematic authoring language
 
-This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers runnable syntax. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the proposed syntax from the design discussions.
+This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers the accepted inputs. [From-to wire sentences](#from-to-wire-sentences) name both ends of an authored wire. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the separate proposal for passing a drawing object to an analyzer.
 
 See [Schematic system](schematicSystem.md) for the renderer and [Schematic shape vocabulary](schematicShapeVocabulary.md) for reusable circuit arrangements.
 
@@ -122,9 +122,9 @@ Drawing input requires no `global.fList`, `tList`, source waveform, nPort constr
 | `nodal()` network without hints | The renderer uses shape groups, an explicit shape option, or automatic layout. |
 | `cascade()` network | Two-port stages run from left to right in cascade order. |
 
-In a hinted nodal network, each direction string follows the component's node list. An approach such as `T1.2 right corner down` identifies the entry terminal and its one turn. The drawing preserves the specified turns and uses a straight wire for a single direction. Both `paths` and hinted nodal networks accept alignment rows with the verb last. In these rows, a designator by itself refers to the symbol center and a designator with a terminal number refers to that terminal. In `nodal()`, place alignments after the `out` row.
+In a hinted nodal network, route strings follow the component's node list. A [from-to sentence](#from-to-wire-sentences) names both terminals. An approach such as `T1.2 right corner down` identifies the entry terminal and its one turn. Both `paths` and hinted nodal networks accept alignment rows with the verb last. In these rows, a designator by itself refers to the symbol center and a designator with a terminal number refers to that terminal. In `nodal()`, place alignments after the `out` row.
 
-The nPort route reads the network's actual connection metadata. A nodal stage in a cascade appears as a block at its network boundary. Cascades assign designators automatically. Named nodal rows preserve the supplied designators, with one designator per component placement. A collection of independently supplied networks remains a separate API decision.
+The nPort route reads the network's actual connection metadata. A two-port nodal stage in a cascade retains its hints in detail view and appears as a block in block view. Named nodal rows preserve the supplied designators. Repeated designators in cascade detail receive a stage prefix at later occurrences.
 
 The inputs share the drawing graph and SVG facilities. The authoring parser and layout work on data. Browser mounting and toolbar actions happen after the drawing is built.
 
@@ -405,6 +405,8 @@ Component names and values belong above horizontal symbols or beside vertical on
 
 Drawing objects and hinted networks use the same rules. Symbol placement and routing come first. Each straight segment starts with a minimum of 40 drawing units. For a one-corner connection to a one-terminal part with no authored alignment, the engine searches for the shortest pair of legs that clears the symbols and wires already placed. Rotated and mirrored connections use the same rule. Caption length, node labels, arrows, port labels and enclosures affect annotation placement after the wiring is fixed.
 
+With approach hints, the renderer can draw an unhinted straight wire between terminals that share a node and have compatible leads. From-to drawings account for every internal wire in the node list.
+
 A **node wire** is one straight horizontal or vertical SVG line. Successive wires within a run meet at a corner. A symbol separates the runs connected to its terminals. Between two connected symbol terminals there must be at least one node wire. A continuous, unbranched run with **N wires has N − 1 corners**. Its wires and corners belong to the same electrical node.
 
 Write `corner` between perpendicular directions. In `1 up corner right R1=R(50 ohm) 2`, node 1 runs up, turns once, then runs right into R1. A single direction is one straight wire. If two approach statements share the same node, their first wires must meet along a straight line.
@@ -412,6 +414,67 @@ Write `corner` between perpendicular directions. In `1 up corner right R1=R(50 o
 Paths preserve the written turns or report a path error. The engine supplies lengths and positions. `1 right R1=R(50 ohm) 2` reports a conflict with Vin's upward-facing terminal.
 
 Placing the node marker strictly on the first wire in the written direction remains a proposal. The current behavior is described under [Numbered markers](#numbered-markers).
+
+## From-to wire sentences
+
+Keep one row per component. List its nodes in terminal order, then write any wire sentences that start on that component. Read each sentence as you trace it on the sketch. Start at the first terminal, follow the directions in order, and stop at the last terminal. A row can have zero, one, or several sentences. A sentence describes drawing direction. The terminal order and the connected node still define the electrical connection.
+
+### Three distinct parallel lanes
+
+In `paths`, append each sentence as another comma-separated field in the same component string.
+
+```js
+var description = {
+    paths: [
+        'X1, Tee4 1 4 3 2, X1.4 down corner right R1.1',
+        'R1, R(50 Ω) 2 5, R1.2 right corner up X2.2',
+        'L1, L(5 nH) 3 6, L1.1 left X1.3, L1.2 right X2.3',
+        'C1, C(1 pF) 4 7, C1.1 left corner down X1.2',
+        'X2, Tee4 8 5 6 7, X2.4 up corner left C1.2',
+        ['out', 1, 8]
+    ]
+};
+
+var drawing = nP.schematic(description);
+```
+
+In `nodal()`, append the exact same sentences as strings after the nodes. Each sentence gets its own array entry.
+
+```js
+nP.global.fList = [1e9];
+
+var tee4 = nP.Tee4();
+var r1 = nP.R(50);
+var l1 = nP.L(5e-9);
+var c1 = nP.C(1e-12);
+
+var network = nP.nodal(
+    ['X1', tee4, 1, 4, 3, 2, 'X1.4 down corner right R1.1'],
+    ['R1', r1, 2, 5, 'R1.2 right corner up X2.2'],
+    ['L1', l1, 3, 6, 'L1.1 left X1.3', 'L1.2 right X2.3'],
+    ['C1', c1, 4, 7, 'C1.1 left corner down X1.2'],
+    ['X2', tee4, 8, 5, 6, 7, 'X2.4 up corner left C1.2'],
+    ['out', 1, 8]
+);
+
+var drawing = nP.schematic(network);
+```
+
+All six internal wires have a sentence on one of the five component rows. The second sentence on L1 explicitly describes node 6. `out` assigns port 1 to node 1 and port 2 to node 8.
+
+### Route checks and port leads
+
+- Resolve both terminal names after reading every row. The starting terminal must belong to the component on that row. Both terminals must share one node, and the first and last directions must fit the two symbol leads.
+- Check that every internal wire has a route before drawing it. For a missing route, report the node and both terminals, for example “Missing route for node 6 between L1.2 and X2.3.”
+- Treat equivalent reversed sentences as one wire. `L1.2 right X2.3` and `X2.3 left L1.2` agree. Report both sentences if their paths conflict.
+- Each `corner` joins two perpendicular straight segments. The renderer chooses the segment lengths and reports a conflict when the specified directions cannot fit or a wire end touches a different node. Different wires may cross through the interiors of both straight segments.
+- `out` defines the external port numbers and nodes and supplies straight port leads by default. A lead with a turn needs a sentence on the component row, such as `X2.3 up corner right port 2` in the three-way Wilkinson. The port number in the sentence refers to the existing `out` entry.
+- To reflect a component, add a field such as `'CL2.1 mirror'` on the CL2 row. The numbered terminal sets the reflection axis. Use the same alignment and crossover rows as in drawings with approach hints.
+- Use one routing grammar throughout a drawing. A `nodal()` call with no layout fields uses automatic layout. In a drawing object, `R1.1 left open` gives a wire an unlabeled free end. Use an `Open` symbol for a termination in an analyzed network. Put a Tee symbol at a junction in a from-to drawing. Drawing objects with bare junctions can use the approach grammar. A port annotation on an existing wire remains an annotation.
+
+### Converting an existing drawing
+
+Remove the approach hints. Start with one route on each symbol row, with that symbol's terminal first. Track the wires those sentences cover, then add a route for each wire still uncovered. If both ends describe the same wire, the two sentences must agree. Keep the original terminals, node labels, turns, alignments, crossovers, and external port order.
 
 ## Proposed shared schematic and analysis input
 

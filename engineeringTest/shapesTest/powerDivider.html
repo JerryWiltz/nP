@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 
 <head>
@@ -23,7 +23,7 @@
 
 <body>
   <h1>Power-divider schematic guidance</h1>
-  <p>Direction and alignment hints in the nodal rows lay out the dividers and the combined circuit.
+  <p>Wire routes and alignments in the nodal rows lay out the dividers and the combined circuit.
     See the <a href="../../dev/trf5Port.html">transformer divider</a> for another variant.</p>
   <section>
     <h2>Ideal two-way Wilkinson divider at 2 GHz</h2>
@@ -82,12 +82,12 @@
     var lowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r1 = nP.R(100);
     var idealDivider = nP.nodal(
-      ['T1', inputTee, 1, 10, 11, 'T1.1 right'],
-      ['TL1', upperLine, 10, 20, 'TL1.1 up corner right'],
-      ['TL2', lowerLine, 11, 21, 'TL2.1 down corner right'],
-      ['T2', upperTee, 30, 20, 2, 'T2.2 right'],
-      ['T3', lowerTee, 31, 3, 21, 'T3.3 right'],
-      ['R1', r1, 30, 31, 'R1.1 down'],
+      ['T1', inputTee, 1, 10, 11, 'T1.2 up corner right TL1.1'],
+      ['TL1', upperLine, 10, 20, 'TL1.2 right T2.2'],
+      ['TL2', lowerLine, 11, 21, 'TL2.1 left corner up T1.3'],
+      ['T2', upperTee, 30, 20, 2, 'T2.1 down R1.1'],
+      ['T3', lowerTee, 31, 3, 21, 'T3.3 left TL2.2'],
+      ['R1', r1, 30, 31, 'R1.2 down T3.1'],
       ['out', 1, 2, 3],
       ['T1', 'R1', 'alignY']
     );
@@ -105,12 +105,12 @@
     var lowerMicrostrip = nP.mlin();
     var r2 = nP.R(100);
     var microstripDivider = nP.nodal(
-      ['T1', inputMtee, 1, 10, 11, 'T1.1 right'],
-      ['TL1', upperMicrostrip, 10, 20, 'TL1.1 up corner right'],
-      ['TL2', lowerMicrostrip, 11, 21, 'TL2.1 down corner right'],
-      ['T2', upperMtee, 30, 20, 2, 'T2.2 right'],
-      ['T3', lowerMtee, 31, 3, 21, 'T3.3 right'],
-      ['R1', r2, 30, 31, 'R1.1 down'],
+      ['T1', inputMtee, 1, 10, 11, 'T1.2 up corner right TL1.1'],
+      ['TL1', upperMicrostrip, 10, 20, 'TL1.2 right T2.2'],
+      ['TL2', lowerMicrostrip, 11, 21, 'TL2.1 left corner up T1.3'],
+      ['T2', upperMtee, 30, 20, 2, 'T2.1 down R1.1'],
+      ['T3', lowerMtee, 31, 3, 21, 'T3.3 left TL2.2'],
+      ['R1', r2, 30, 31, 'R1.2 down T3.1'],
       ['out', 1, 2, 3],
       //['TL1.1', 'TL2.1', 'alignX'],
       ['T1', 'R1', 'alignY']
@@ -132,15 +132,15 @@
     var c1 = nP.C(2e-12);
     var r4 = nP.R(100);
     var extendedDivider = nP.nodal(
-      ['T1', extendedInputTee, 1, 10, 11, 'T1.1 right'],
-      ['TL1', upperLine1, 10, 12, 'TL1.1 up corner right'],
-      ['R1', r3, 12, 13, 'R1.1 right'],
-      ['TL2', upperLine2, 13, 20, 'TL2.1 right'],
-      ['TL3', lowerLine1, 11, 14, 'TL3.1 down corner right'],
-      ['C1', c1, 14, 21, 'C1.1 right'],
-      ['T2', extendedUpperTee, 30, 20, 2, 'T2.2 right'],
-      ['T3', extendedLowerTee, 31, 3, 21, 'T3.3 right'],
-      ['R2', r4, 30, 31, 'R2.1 down'],
+      ['T1', extendedInputTee, 1, 10, 11, 'T1.2 up corner right TL1.1'],
+      ['TL1', upperLine1, 10, 12, 'TL1.2 right R1.1'],
+      ['R1', r3, 12, 13, 'R1.2 right TL2.1'],
+      ['TL2', upperLine2, 13, 20, 'TL2.2 right T2.2'],
+      ['TL3', lowerLine1, 11, 14, 'TL3.1 left corner up T1.3'],
+      ['C1', c1, 14, 21, 'C1.1 left TL3.2'],
+      ['T2', extendedUpperTee, 30, 20, 2, 'T2.1 down R2.1'],
+      ['T3', extendedLowerTee, 31, 3, 21, 'T3.3 left C1.2'],
+      ['R2', r4, 30, 31, 'R2.2 down T3.1'],
       ['out', 1, 2, 3],
       ['T1', 'R2', 'alignY']
     );
@@ -166,23 +166,23 @@
     // Nodes 40 and 41 join the divider outputs to the combiner inputs.
     // Node 50 joins the combiner output to the ladder input.
     var dividerCombinerLadder = nP.nodal(
-      ['T1', inputTee, 1, 10, 11, 'T1.1 right'],
-      ['TL1', upperLine, 10, 20, 'TL1.1 up corner right'],
-      ['TL2', lowerLine, 11, 21, 'TL2.1 down corner right'],
-      ['T2', upperTee, 30, 20, 40, 'T2.2 right'],
-      ['T3', lowerTee, 31, 41, 21, 'T3.3 right'],
-      ['R1', r1, 30, 31, 'R1.1 down'],
-      ['T4', combinerCommonTee, 50, 111, 110, 'T4.1 left'],
-      ['TL3', combinerUpperLine, 110, 120, 'TL3.1 up corner left'],
-      ['TL4', combinerLowerLine, 111, 121, 'TL4.1 down corner left'],
-      ['T5', combinerUpperTee, 130, 40, 120, 'T5.3 left'],
-      ['T6', combinerLowerTee, 131, 121, 41, 'T6.2 left'],
-      ['R2', r5, 130, 131, 'R2.1 down'],
-      ['L1', l1, 50, 60, 'L1.1 right'],
-      ['T7', ladderTee, 62, 60, 61, 'T7.2 right'],
-      ['C1', c2, 62, 63, 'C1.1 down'],
-      ['S1', ladderShort, 63, 'down'],
-      ['L2', l2, 61, 2, 'L2.1 right'],
+      ['T1', inputTee, 1, 10, 11, 'T1.2 up corner right TL1.1'],
+      ['TL1', upperLine, 10, 20, 'TL1.2 right T2.2'],
+      ['TL2', lowerLine, 11, 21, 'TL2.1 left corner up T1.3'],
+      ['T2', upperTee, 30, 20, 40, 'T2.1 down R1.1'],
+      ['T3', lowerTee, 31, 41, 21, 'T3.2 right T6.3', 'T3.3 left TL2.2'],
+      ['R1', r1, 30, 31, 'R1.2 down T3.1'],
+      ['T4', combinerCommonTee, 50, 111, 110, 'T4.3 up corner left TL3.1'],
+      ['TL3', combinerUpperLine, 110, 120, 'TL3.2 left T5.3'],
+      ['TL4', combinerLowerLine, 111, 121, 'TL4.1 right corner up T4.2'],
+      ['T5', combinerUpperTee, 130, 40, 120, 'T5.2 left T2.3'],
+      ['T6', combinerLowerTee, 131, 121, 41, 'T6.1 up R2.2', 'T6.2 right TL4.2'],
+      ['R2', r5, 130, 131, 'R2.1 up T5.1'],
+      ['L1', l1, 50, 60, 'L1.1 left T4.1'],
+      ['T7', ladderTee, 62, 60, 61, 'T7.2 left L1.2'],
+      ['C1', c2, 62, 63, 'C1.1 up T7.1'],
+      ['S1', ladderShort, 63, 'S1.1 up C1.2'],
+      ['L2', l2, 61, 2, 'L2.1 left T7.3'],
       ['out', 1, 2],
       ['T1', 'T4', 'T7', 'R1', 'R2', 'alignY']
     );
@@ -199,9 +199,9 @@
     var junctionUpper = nP.Tlin(50, 0.0254);
     var junctionLower = nP.Tlin(50, 0.0254);
     var junctionTwo = nP.nodal(
-      ['T1', junctionTee, 1, 2, 3, 'T1.1 right'],
-      ['TL1', junctionUpper, 2, 4, 'TL1.1 up corner right'],
-      ['TL2', junctionLower, 3, 5, 'TL2.1 down corner right'],
+      ['T1', junctionTee, 1, 2, 3, 'T1.2 up corner right TL1.1'],
+      ['TL1', junctionUpper, 2, 4, 'TL1.2 right port 2'],
+      ['TL2', junctionLower, 3, 5, 'TL2.1 left corner up T1.3'],
       ['out', 1, 4, 5]
     );
     nP.schematic(junctionTwo, {
@@ -213,9 +213,9 @@
     var junctionMupper = nP.mlin();
     var junctionMlower = nP.mlin();
     var junctionMicrostrip = nP.nodal(
-      ['T1', junctionMtee, 1, 2, 3, 'T1.1 right'],
-      ['TL1', junctionMupper, 2, 4, 'TL1.1 up corner right'],
-      ['TL2', junctionMlower, 3, 5, 'TL2.1 down corner right'],
+      ['T1', junctionMtee, 1, 2, 3, 'T1.2 up corner right TL1.1'],
+      ['TL1', junctionMupper, 2, 4, 'TL1.2 right port 2'],
+      ['TL2', junctionMlower, 3, 5, 'TL2.1 left corner up T1.3'],
       ['out', 1, 4, 5]
     );
     nP.schematic(junctionMicrostrip, {
@@ -228,10 +228,10 @@
     var junctionMiddle = nP.Tlin(50, 0.0254);
     var junctionBottom = nP.Tlin(50, 0.0254);
     var junctionThree = nP.nodal(
-      ['X1', junctionTee4, 1, 2, 3, 4, 'X1.1 right'],
-      ['TL1', junctionTop, 2, 5, 'TL1.1 up corner right'],
-      ['TL2', junctionMiddle, 3, 6, 'TL2.1 right'],
-      ['TL3', junctionBottom, 4, 7, 'TL3.1 down corner right'],
+      ['X1', junctionTee4, 1, 2, 3, 4, 'X1.2 up corner right TL1.1'],
+      ['TL1', junctionTop, 2, 5, 'TL1.2 right port 2'],
+      ['TL2', junctionMiddle, 3, 6, 'TL2.1 left X1.3'],
+      ['TL3', junctionBottom, 4, 7, 'TL3.1 left corner up X1.4'],
       ['out', 1, 5, 6, 7],
       ['TL1.1', 'TL2.1', 'TL3.1', 'alignX']
     );

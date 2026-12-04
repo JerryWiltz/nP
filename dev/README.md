@@ -1,5 +1,8 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-03 -->
 # Development pages
+
+Open the [schematic gallery](schematicGallery.html) to browse drawings by
+circuit type and drawing method across `dev/` and `engineeringTest/`.
 
 `schottky.html` shows SMS7630 per-junction DC curves, fixed-bias RF and the
 Schottky symbol using `D({model: 'SMS7630'})`.

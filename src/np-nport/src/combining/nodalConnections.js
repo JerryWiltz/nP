@@ -1,10 +1,10 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
-import {parseAlignmentRow, parseCrossoverRow, parseDrawingHint} from '../../../schematicDirections';
+import {parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields} from '../../../schematicDirections';
 
-function drawingSuffix(value, name, portCount) {
-    return parseDrawingHint(value, name, portCount, (message, kind) => {
+function drawingSuffix(fields, name, portCount) {
+    return parseComponentDrawingFields(fields, name, portCount, (message, kind) => {
         if (kind === 'terminal') throw new RangeError('nodal() ' + message);
         const context = kind === 'direction' ? 'drawing hint' + (name ? ' for ' + name : '') + ': ' : '';
         throw new TypeError('nodal() ' + context + message);
@@ -26,10 +26,10 @@ function connectionRow(row, placements, usedDesignators) {
         usedDesignators.add(name);
     }
     const nodesEnd = offset + 1 + Math.sqrt((row[offset].spars[0]?.length ?? 1) - 1);
-    const hasDirection = row.length === nodesEnd + 1 && typeof row.at(-1) === 'string';
-    const approach = hasDirection ? drawingSuffix(row.at(-1), name, nodesEnd - offset - 1) : undefined;
-    placements.push({name, approach});
-    return row.slice(offset, hasDirection ? -1 : undefined);
+    const fields = row.slice(nodesEnd);
+    const hasDrawing = fields.length && fields.every(field => typeof field === 'string');
+    placements.push({name, ...(hasDrawing ? drawingSuffix(fields, name, nodesEnd - offset - 1) : {})});
+    return row.slice(offset, hasDrawing ? nodesEnd : undefined);
 }
 
 function popDrawingRows(args, parse) {

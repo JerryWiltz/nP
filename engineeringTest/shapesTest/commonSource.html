@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-02 -->
+<!-- Modified: 2026-12-03 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -25,24 +25,24 @@
         var t4 = nP.Tee();
         var short1 = nP.Short();
         var network = nP.nodal(
-            ['C1', c1, 100, 1, 'C1.1 right'],
-            ['T1', t1, 3, 1, 2, 'T1.2 right'],
-            ['R1', r1, 3, 4, 'R1.1 down'],
-            ['S1', short1, 4, 'down'],
-            ['Q1', q1, 2, 5, 6, 'Q1.1 right'],
-            ['T2', t2, 8, 5, 7, 'T2.2 up'],
-            ['R2', r2, 9, 7, 'R2.1 down'],
-            ['V1', v1, 15, 10, 'V1.1 right'],
-            ['S2', short1, 10, 'right'],
-            ['C4', c4, 8, 101, 'C4.1 right'],
-            ['T3', t3, 16, 15, 9, 'T3.3 up corner right'],
-            ['C2', c2, 16, 17, 'C2.1 up'],
-            ['S3', short1, 17, 'up'],
-            ['T4', t4, 6, 13, 11, 'T4.1 down'],
-            ['R3', r3, 11, 12, 'R3.1 left corner down'],
-            ['S4', short1, 12, 'down'],
-            ['C3', c3, 13, 14, 'C3.1 right corner down'],
-            ['S5', short1, 14, 'down'],
+            ['C1', c1, 100, 1, 'C1.1 left port 1'],
+            ['T1', t1, 3, 1, 2, 'T1.2 left C1.2'],
+            ['R1', r1, 3, 4, 'R1.1 up T1.1'],
+            ['S1', short1, 4, 'S1.1 up R1.2'],
+            ['Q1', q1, 2, 5, 6, 'Q1.1 left T1.3', 'Q1.2 up T2.2'],
+            ['T2', t2, 8, 5, 7, 'T2.1 right C4.1'],
+            ['R2', r2, 9, 7, 'R2.2 down T2.3'],
+            ['V1', v1, 15, 10, 'V1.1 left T3.2'],
+            ['S2', short1, 10, 'S2.1 left V1.2'],
+            ['C4', c4, 8, 101, 'C4.2 right port 2'],
+            ['T3', t3, 16, 15, 9, 'T3.3 left corner down R2.1'],
+            ['C2', c2, 16, 17, 'C2.1 down T3.1'],
+            ['S3', short1, 17, 'S3.1 down C2.2'],
+            ['T4', t4, 6, 13, 11, 'T4.1 up Q1.3'],
+            ['R3', r3, 11, 12, 'R3.1 up corner right T4.3'],
+            ['S4', short1, 12, 'S4.1 up R3.2'],
+            ['C3', c3, 13, 14, 'C3.1 up corner left T4.2'],
+            ['S5', short1, 14, 'S5.1 up C3.2'],
             ['out', 100, 101],
             ['Q1.1', 'R3.1', 'alignX'],
             ['S4', 'S5', 'alignY']

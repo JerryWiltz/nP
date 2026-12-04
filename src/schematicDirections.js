@@ -1,6 +1,11 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-03
 
 export const drawingDirections = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
+const oppositeDirection = {right: 'left', left: 'right', up: 'down', down: 'up'};
+
+export function reverseWireDirections(directions) {
+    return directions.slice().reverse().map(direction => oppositeDirection[direction]);
+}
 
 export function parseWireDirections(words, fail) {
     const directions = [];
@@ -27,6 +32,48 @@ export function parseDrawingHint(value, name, portCount, fail) {
     }
     const directions = parseWireDirections(match[3].split(/\s+/), message => fail(message, 'direction'));
     return {port: port || undefined, directions, mirror: Boolean(match[4])};
+}
+
+export function parseComponentDrawingFields(fields, name, portCount, fail) {
+    if (!fields.length) return {};
+    const suffixes = fields.map(field => {
+        if (typeof field !== 'string' || !field.trim()) fail('expected a nonempty drawing sentence.', 'syntax');
+        return field.trim().split(/\s+/).join(' ');
+    });
+    const ownTerminal = reference => {
+        const match = /^([A-Za-z_][\w-]*)\.([1-9]\d*)$/.exec(reference);
+        const port = Number(match?.[2]);
+        if (!match || match[1] !== name || !Number.isSafeInteger(port) || port > portCount) {
+            fail(`drawing sentence must start at a terminal on its own component row; received "${reference}".`, 'terminal');
+        }
+        return port;
+    };
+    const routes = [], approaches = [];
+    let mirrorPort;
+    for (const text of suffixes) {
+        const mirror = /^(\S+) mirror$/.exec(text);
+        if (mirror && mirror[1].includes('.')) {
+            if (mirrorPort !== undefined) fail('a component can declare only one mirror axis.', 'syntax');
+            mirrorPort = ownTerminal(mirror[1]);
+            continue;
+        }
+        const route = /^(\S+) (.+?) ([A-Za-z_][\w-]*\.[1-9]\d*|port [1-9]\d*|open)$/.exec(text);
+        if (!route) {
+            approaches.push(text);
+            continue;
+        }
+        const [, from, words, to] = route;
+        ownTerminal(from);
+        const directions = parseWireDirections(words.split(' '), message => fail(message, 'direction'));
+        routes.push({from, to, directions, text});
+    }
+    if (approaches.length) {
+        if (routes.length || mirrorPort !== undefined || approaches.length !== 1) {
+            fail('use one approach hint or from-to wire sentences with an optional terminal mirror field.', 'syntax');
+        }
+        return {approach: parseDrawingHint(approaches[0], name, portCount, fail)};
+    }
+    return {wireSentences: routes, ...(mirrorPort !== undefined ? {mirrorPort} : {})};
 }
 
 export function parseAlignmentRow(row, fail) {
