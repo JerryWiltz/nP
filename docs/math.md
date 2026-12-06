@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-06 -->
 # Math
+
+For signatures, array ownership, and a two-loop DC current example, see the [Engineering math reference](./reference/engineering-math.md).
 
 The math API provides complex numbers, matrices, and Fourier transforms. These functions are also used by the RF and digital calculations, but you can call them directly through `nP`.
 
@@ -26,18 +28,38 @@ nP.log(magnitudeOhms); // magnitude in ohms
 nP.log(phaseDegrees);  // angle in degrees
 ```
 
-The real and imaginary parts are available as `.x` and `.y`, or through `getR()` and `getI()`. Arithmetic methods return **new** complex values; `setR()` and `setI()` change the existing value and return it.
+**Signature**
 
-| Method | Result |
+```js
+nP.complex(
+    real,
+    imaginary
+)
+```
+
+**Returns** a complex object. Arithmetic methods return new complex values.
+
+| Returned member | Value or behavior |
 | --- | --- |
-| `add(other)`, `sub(other)` | Sum and difference. |
-| `mul(other)`, `div(other)` | Product and quotient. |
-| `inv()`, `neg()`, `copy()` | Reciprocal, negative, and copy. |
+| `.x` | Real component. |
+| `.y` | Imaginary component. |
+| `getR()` | Reads the real component. |
+| `getI()` | Reads the imaginary component. |
+| `setR(real)` | Updates the real component and returns the same object. |
+| `setI(imaginary)` | Updates the imaginary component and returns the same object. |
+| `add(other)` | Sum. |
+| `sub(other)` | Difference. |
+| `mul(other)` | Product. |
+| `div(other)` | Quotient. |
+| `inv()` | Reciprocal. |
+| `neg()` | Negative. |
+| `copy()` | Copy. |
 | `mag()` | Magnitude. |
 | `ang()` | Angle in degrees. |
 | `mag20dB()` | `20 log₁₀(magnitude)`, useful for voltage or wave amplitude ratios. |
 | `mag10dB()` | `10 log₁₀(magnitude)`, useful when the magnitude represents a power ratio. |
-| `sinhCplx()`, `coshCplx()` | Complex hyperbolic sine and cosine. |
+| `sinhCplx()` | Complex hyperbolic sine. |
+| `coshCplx()` | Complex hyperbolic cosine. |
 
 Pass another `nP.complex()` value to the binary arithmetic methods, including for a purely real operand such as `nP.complex(2, 0)`.
 
@@ -99,7 +121,15 @@ nP.log(inverseImaginary); // -0.04
 
 ## Create and copy arrays
 
-`nP.dim(rows, columns, initial)` returns a plain two-dimensional array filled with the initial value. `nP.dup(array2d)` copies its rows into a new array. They are array helpers, so wrap their result in `nP.matrix()` when you need matrix methods.
+```js
+nP.dim(
+    rows,
+    columns,
+    initial
+)
+```
+
+**Returns** a plain two-dimensional array filled with the initial value. Use `nP.dup(array2d)` to copy the rows into a new array. Wrap either result in `nP.matrix()` when you need matrix methods.
 
 ```js
 var values = nP.dim(2, 2, 0);

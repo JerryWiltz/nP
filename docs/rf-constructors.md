@@ -1,7 +1,9 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-06 -->
 # RF Constructors
 
 Set the frequencies first. Then make each part of the circuit. These calls return [nPort objects](./nport-object.md) that you can [connect](./connecting-nports.md).
+
+See the [Basic components reference](./reference/basic-components.md) for signatures, defaults, terminal order, and the DC and RF behavior of lumped parts, sources, junctions, and terminations.
 
 Semiconductor constructors also accept a supplied parameter record in `model`,
 alongside built-in part names. See [custom device parameters](./diodes-and-active-components.md#your-own-device-parameters)
@@ -34,9 +36,17 @@ var c2 = nP.C(2.2e-12); // 2.2 pF
 ```
 
 A resistor uses the selected circuit temperature for noise. To give one resistor a different temperature, use `nP.R(430, 290)` for 430 Ω at 290 K.
-The first argument to `R()` is a number in ohms; an options object in that
-position is rejected. An optional frequency grid remains the third argument:
-`nP.R(430, 290, {fList: frequencies})`.
+**Signature**
+
+```js
+nP.R(
+    resistance = 75,
+    temperature = nP.global.Temp,
+    options = {}
+)
+```
+
+Use a number in ohms for `resistance`. Set `options.fList` to use a separate frequency grid.
 
 The `se` names are equivalent series forms. The `pa` names make parallel branches:
 
@@ -74,6 +84,22 @@ var seriesTee = nP.seriesTee(); // three-port series junction
 
 Use `Tee()` where a branch joins the main path. In `seriesTee()`, ports 1 and 2 form the through path; port 3 connects a floating series branch. The [Connecting nPorts](./connecting-nports.md#add-a-shunt-branch) page shows how to wire a Tee and shunt component.
 
+## DC voltage sources
+
+| Constructor | Connection |
+| --- | --- |
+| `V(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`voltage = 1,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options`<br>`)` | Floating two-port source. Port 1 is positive relative to port 2. |
+| `paV(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`voltage = 1,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options`<br>`)` | Shunt two-port source. Its through node is held at the specified voltage relative to ground. |
+
+Both accept a single object with these fields.
+
+| Option | Meaning |
+| --- | --- |
+| `voltage` | Supply voltage in volts. Defaults to 1. |
+| `fList` | Frequency array in Hz. Defaults to the selected circuit list. |
+See [DC bias analysis](./dc-bias-analysis.md#supply-behavior-and-supported-models)
+for their RF equivalents and a shunt-source cascade example.
+
 ## Ideal transmission lines
 
 Lengths are entered in **meters**. The inch equivalents below make the defaults easier to recognize.
@@ -89,7 +115,17 @@ var line1 = nP.Tlin();           // default: 60 Ω, 0.0127 m (0.5 in)
 var line2 = nP.Tlin(50, 0.0254); // 50 Ω, 0.0254 m (1 in)
 ```
 
-The first argument is characteristic impedance in ohms; the second is length in meters.
+**Signature**
+
+```js
+nP.Tlin(
+    impedance = 60,
+    length = 0.0127,
+    options = {}
+)
+```
+
+Use ohms for the characteristic impedance and meters for length.
 
 ### Four-port coupled line: `Tclin()`
 
@@ -100,7 +136,18 @@ var coupled2 = nP.Tclin(90, 35, 0.0254);
 // 90 Ω even mode, 35 Ω odd mode, 0.0254 m (1 in) long
 ```
 
-The arguments are even-mode impedance, odd-mode impedance, and length. `Tclin()` ports are numbered clockwise from the upper left: 1, 2, 3, 4.
+**Signature**
+
+```js
+nP.Tclin(
+    evenModeImpedance = 100,
+    oddModeImpedance = 30,
+    length = 0.037338,
+    options = {}
+)
+```
+
+Use ohms for the impedances and meters for length. Ports are numbered clockwise from the upper left.
 
 ### Ideal four-port coupler: `Coupler180()`
 
@@ -112,6 +159,23 @@ var coupler2 = nP.Coupler180({couplingDb: 10}); // 10 dB coupled path
 `Coupler180()` has a frequency-independent, lossless 180° hybrid S-matrix, including at DC. Port 1 drives port 2 through and port 4 coupled; port 3 is isolated from port 1 and receives a return entering port 2. Unlike `Tclin()`, it does not take even-mode impedance, odd-mode impedance, or length. See [Ideal components](./ideal-components.md#an-ideal-directional-coupler) for the time-domain use.
 
 ## Attenuator and amplifier
+
+**Signatures**
+
+```js
+nP.Attn(
+    attenuationDb = 3,
+    temperature = nP.global.Temp,
+    options = {}
+)
+
+nP.Amp(
+    gainDb = 20,
+    noiseFigureDb = 4,
+    referenceTemperature = 290,
+    options = {}
+)
+```
 
 ```js
 var attenuator1 = nP.Attn();  // default: 3 dB loss

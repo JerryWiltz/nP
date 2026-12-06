@@ -2,7 +2,7 @@
 aside: false
 ---
 
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-04 -->
 
 <script setup>
 import CanonicalSymbols from './.vitepress/theme/CanonicalSymbols.vue'
@@ -13,6 +13,10 @@ import CanonicalSymbols from './.vitepress/theme/CanonicalSymbols.vue'
 These are the canonical SVG symbols used by nP schematics. Each drawing shows its terminal or connector numbering. Names above a drawing identify the constructors or drawing names that share it. Select a symbol to open the original SVG at full size.
 
 RF terminal numbers follow the constructor's public port order. Signal-block connectors describe signal flow and are not RF ports. Source and device artwork listed separately has no numerical constructor; selecting that artwork does not create an electrical model.
+
+`paV()` uses the **parallel-voltage-source.svg** symbol. Port 1 is on the
+left and Port 2 on the right. The source's positive terminal connects to
+their shared through node, with its negative terminal grounded.
 
 `NJF` and `PJF` are implemented JFET constructors and drawing names, with terminals **1 gate, 2 drain, 3 source**. These numbers describe the drawing, not a physical package pinout. They work in schematic descriptions without a frequency grid:
 

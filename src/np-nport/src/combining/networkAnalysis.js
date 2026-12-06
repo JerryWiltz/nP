@@ -1,4 +1,4 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 import {detect} from '../rectification';
 import {solveDC} from '../dcSolver';
 import {outputTable, outputUnitInfo} from '../../../np-global/src/outputUnits';
@@ -17,9 +17,16 @@ export function analysisRequests(options) {
     if (!isRecord(requests)) throw new TypeError('analysis must be an object.');
     for (const [name, request] of Object.entries(requests)) {
         if (!names.includes(name)) throw new TypeError('Unknown network analysis: ' + name + '.');
-        if (name === 'dc' ? request !== true : name === 'detection' ? !isRecord(request) :
-            request !== true && !isRecord(request)) {
+        if (name === 'detection' ? !isRecord(request) : request !== true && !isRecord(request)) {
             throw new TypeError('Invalid request for analysis.' + name + '.');
+        }
+        if (name === 'dc' && request !== true) {
+            for (const key of Object.keys(request)) {
+                if (key !== 'port' && key !== 'voltage') throw new TypeError('Unknown analysis.dc option: ' + key + '.');
+            }
+            if (!Number.isInteger(request.port) || request.port < 1 || !Number.isFinite(request.voltage)) {
+                throw new RangeError('analysis.dc needs a positive integer port number and a finite voltage in volts.');
+            }
         }
     }
     return requests;
@@ -61,7 +68,18 @@ function networkIntermodulation(network, request, ports) {
     return {inputPort, outputPort, products: products.slice(), table};
 }
 
-export function retainNetworkAnalysis(network, requests) {
+export function retainNetworkAnalysis(network, requests, preparedPoint) {
+    if (network.spars[0].length === 1 && (requests.noise || requests.intermodulation || requests.detection)) {
+        throw new RangeError('Noise, intermodulation and detection require external ports.');
+    }
+    const portVoltage = requests.dc === true ? undefined : requests.dc;
+    const portPoint = portVoltage && (preparedPoint ?? solveDC(network, portVoltage));
+    if (portPoint) {
+        if (!preparedPoint && portPoint.operatingPoints?.length) {
+            network = network._withOperatingPoints(portPoint.operatingPoints);
+        }
+        network.operatingPoint = portPoint;
+    }
     const rows = network.spars;
     const ports = Math.sqrt(rows[0].length - 1);
     const analysis = {sParameters: {frequencyHz: rows.map(row => row[0]), ports, rows}};
@@ -69,8 +87,8 @@ export function retainNetworkAnalysis(network, requests) {
     if (requests.noise) analysis.noise = networkNoise(network, requests.noise, ports);
     if (requests.intermodulation) analysis.intermodulation =
         networkIntermodulation(network, requests.intermodulation, ports);
-    if (requests.detection) analysis.detection = detect(network, requests.detection);
-    if (requests.dc) analysis.dc = network.operatingPoint ??
+    if (requests.detection) analysis.detection = detect(network, requests.detection, portVoltage);
+    if (requests.dc) analysis.dc = portPoint ?? network.operatingPoint ??
         analysis.detection?.operatingPoint ?? analysis.detection?.results[0].operatingPoint ?? solveDC(network);
     return network;
 }

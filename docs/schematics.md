@@ -1,7 +1,20 @@
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-06 -->
 # Schematics
 
-`nP.schematic(network)` draws an RF network using its component symbols and electrical connections. You can draw a component, a network returned by `nP.nodal()` or `nP.cascade()`, or a transmitter–circuit–receiver path. Each call adds a drawing to the page; in the REPL, it appears in Output.
+**Signature**
+
+```js
+nP.schematic(
+    input,
+    options
+)
+```
+
+The drawing uses component symbols and electrical connections. The second argument is optional. You can draw a component, a network returned by `nP.nodal()` or `nP.cascade()`, or a transmitter–circuit–receiver path. Each call adds a drawing to the page; in the REPL, it appears in Output.
+
+Browse drawings by circuit family in the [Schematic gallery](./schematic-gallery.md).
+
+For the drawing grammar, accepted options, and return fields, see the [Schematics API Reference](./reference/schematics.md).
 
 A named nodal row such as `['R17', r1, 2, 3]` keeps the designator `R17`
 in every layout. The resistor value still comes from `r1`. The renderer
@@ -11,14 +24,10 @@ supplied by named rows. Drawing descriptions use the designators in their
 
 ## Put directions and alignments in a nodal network
 
-Append a direction string after the component's node numbers and put alignment
-rows after `['out', ...]`. Draw the same network you use for analysis.
-
-Use `[36, 21, 'cross']` to draw wire 36 passing under wire 21. In either
-`nodal()` or `paths`, put crossover rows after the `out` row and before
-alignment rows. The two distinct nodes must already cross exactly once on
-perpendicular wire segments. The row changes which wire has the visible gap.
-Both electrical connections and their routes stay intact.
+Add each from-to route sentence as a string after the component's node
+numbers. Start the sentence at a terminal of the component named on that row.
+Give the wire's direction and end at a terminal or port on the same node.
+Use the same network for analysis and drawing.
 
 ```js
 nP.global.fList = [1e9];
@@ -27,29 +36,29 @@ var tee = nP.Tee();
 var short = nP.Short();
 
 var network = nP.nodal(
-    ['R1', r1, 1, 2, 'right'],
-    ['T1', tee, 4, 2, 3, 'T1.2 right'],
-    ['S1', short, 4, 'down'],
+    ['R1', r1, 1, 2, 'R1.2 right T1.2'],
+    ['T1', tee, 4, 2, 3, 'T1.1 down S1.1', 'T1.3 right port 2'],
+    ['S1', short, 4],
     ['out', 1, 3],
     ['R1', 'T1', 'alignY']
 );
 var drawing = nP.schematic(network);
 ```
 
-Use `right`, `left`, `up`, or `down`. Put `corner` between perpendicular
-directions, as in `'T5.2 right corner down'`. Append `mirror` to reflect a
-symbol across its approach.
-The renderer can infer the terminal at network port 1 or from a single established
-incoming connection for a multiport part. Qualify the direction with
-`designator.terminal` when the choice is ambiguous. Two-terminal rows with a
-plain direction default to terminal 1 when they are away from network port 1.
-An omitted direction follows an earlier connected run where available.
+`R1.2 right T1.2` runs right on node 2, from resistor terminal 2 to tee
+terminal 2. The tee row routes node 4 down to the short and node 3 right to
+port 2. The renderer infers the straight lead from port 1 to R1. The short's
+row needs no sentence because the tee row already describes that wire.
 
-Alignment references such as `T1` use the symbol center, while `T1.2` uses
-terminal 2. Hinted networks use the same layout rules as `paths`. The renderer
-places symbols and routes wires before placing captions and labels. A single
-direction requires a straight wire. For drawings that use named or automatic
-shapes, use ordinary rows without drawing instructions.
+Use `right`, `left`, `up`, or `down` for a straight wire. Put `corner` between
+perpendicular directions for a turn. Alignment rows go after `out`.
+`['R1', 'T1', 'alignY']` keeps the symbol centers at the same height. Use a
+reference such as `T1.2` to align a specific terminal.
+
+Use `[36, 21, 'cross']` to draw wire 36 passing under wire 21. Put crossover
+rows after `out` and before alignment rows. The two distinct nodes must
+already cross once on perpendicular segments. The row sets which wire has
+the visible gap while preserving the electrical connections.
 
 ## Point a junction in a specific direction
 
@@ -107,15 +116,21 @@ var mySchematicSVG = nP.schematic(mySchematic);
 
 Each row gives the designator, symbol and terminal nodes, followed by any wire sentences. `R1.2 right R2.1` starts at R1 terminal 2, goes right, and ends at R2 terminal 1. Both terminals share node 37. A component can have zero or several sentences, and each sentence starts at a terminal on its row. Append the same sentence as a trailing string in a named `nodal()` row. Values in parentheses are display text.
 
-From-to drawings require a route for each internal wire. The renderer checks that both terminals share a node, that the directions fit the leads, and that duplicate sentences agree. A bend in a port lead can be written as `X2.3 up corner right port 2`, using the port number from `out`. In a drawing object, `R1.1 left open` leaves the end of a wire unlabeled. Add a field such as `CL2.1 mirror` to reflect a component across the axis of terminal 1.
+Start with a sentence for the first turn. For example, `R1.2 right corner down R2.1` turns into R2 from above. The renderer carries that direction through a straight series chain of additional parts and draws straight port leads from `out`. Add a sentence when a wire needs a turn or when the terminal directions leave its route unresolved.
+
+When a from-to sentence names endpoints on the same electrical node but its directions cannot be drawn as written, the renderer tries to show the recognized directions in order on a dashed wire. For example, `R2.2 down corner up R3.1` can show a down leg, a sideways jog, and an up leg before meeting R3. The renderer uses a safe provisional route if the requested legs cannot fit. A sentence that names incompatible electrical endpoints reports an error. Provisional wires are marked with `provisional: true` in `drawing.graph.wires`.
+
+When a route is unresolved, the page shows the available drawing and identifies the next wire by its node and terminals. The returned `drawing.graph.unresolvedRoutes` lists the remaining `{node, terminals}` records. Add the route and render again. In a drawing object, `R1.1 left open` leaves the end of a wire unlabeled. A turn in a port lead can be written as `X2.3 up corner right port 2`, using the port number from `out`. Add a field such as `CL2.1 mirror` to reflect a component across the axis of terminal 1.
 
 The `out` row numbers ports in order, just like `nodal()`. Here port 1 is at node 45 and port 2 is at node 1. At an open end, the renderer derives the label side from the wire direction. Use port annotations instead of the `out` row when you need explicit port numbers, reference nodes, or label sides. Other annotations work with either form.
 
 Approach hints such as `'T1, Tee 10 1 2, T1.2 right mirror'` and route-first paths such as `'1 right T1=Tee[1,2,3] 10 1 2 mirror'` remain available. Use one routing grammar per drawing. Use the same alignment row in `paths` and `nodal()`, for example `['Vin.1', 'R6.1', 'alignY']`. Bare designators select symbol centers. Older verb-first strings such as `'alignY Vin.1 R6.1'` still work for terminals.
 
-Write `corner` between perpendicular wire directions, as in `'11 up corner right R1=R 6'`. A single direction draws a straight wire. Each `corner` specifies exactly one turn. Drawing objects and hinted networks report a path error if a route conflicts with a terminal, alignment, or obstacle, or if distinct wires overlap or touch along the same straight line.
+Write `corner` between perpendicular wire directions, as in `'11 up corner right R1=R 6'`. A single direction draws a straight wire. Each `corner` specifies exactly one turn. The older approach and route-first grammars report an error when their geometry conflicts with a terminal, alignment, or obstacle. From-to sentences can use dashed provisional routes instead.
 
 For drawing objects and hinted networks, the engine places symbols and wires first. Unaligned one-terminal parts on a one-corner route are placed close to the connected symbol, starting with 40 drawing units per straight segment. When a series branch leaves a junction through one corner, the engine tries the shortest clear first leg, starting at 40 drawing units. It moves the branch together and respects explicit alignments. Circled node numbers have first choice of label space near their wire dots. They share a baseline where there is room near each dot. The engine places component captions, port labels and arrows afterward.
+
+For an open series chain with from-to routes, pass `{wireClearance: 60}` to `nP.schematic()` to reserve at least 60 drawing units between parallel runs. Clearance is measured between the envelopes of their wire centerlines and symbol bodies. The layout lengthens straight runs as needed and honors declared corners and alignments. This applies to drawing objects and directly drawn `nodal()` networks. Straight chains, branched layouts, and drawings with declared crossovers use their ordinary spacing. Omit the option or set it to `0` for the default layout. Node numbers and captions are placed afterward and their visibility is independent of spacing.
 
 Port labels line up with their port dots, with a preferred gap of 20 drawing units. If the preferred spot is occupied, the renderer tries nearby positions around the dot before moving the label farther away. An explicit port annotation with a `side` keeps the label on that side. The SVG view expands to fit the labels while the symbols and wires stay in place.
 
@@ -351,7 +366,18 @@ These newer shapes may be absent from older/pinned bundles.
 
 ## Returned API, labels and controls
 
-The return object contains `{svg, graph, topology, detected, error}`. `svg` is the displayed SVG element; `graph` contains drawing geometry and `topology` summarizes electrical connections. The detected object has the same form as the existing shape options and can be reused. It records the structural match, while `graph.layout` identifies the layout that rendered, including a generic fallback. On failure, the function displays an inline error and returns null drawing properties with an `Error` in `error`; its independent detected result is retained and later JavaScript continues. A drawing error does not change the already-computed network's electrical results.
+**Returns** a drawing object.
+
+| Returned field | Value |
+| --- | --- |
+| `svg` | Displayed SVG element. |
+| `svgText` | SVG markup for saving or editing. |
+| `graph` | Drawing geometry. `graph.layout` identifies the layout that rendered. |
+| `topology` | Summary of components and connections. |
+| `detected` | Independently detected shape options or `null`. You can pass the options to a later drawing. |
+| `error` | `null` for a drawing or usable partial preview. A rendering failure shows an inline message and returns an `Error`. |
+
+On a rendering failure, `svg`, `svgText`, `graph`, and `topology` are `null`. The independent detection result is retained. The circuit’s computed electrical results remain available.
 
 ## Show layout boxes
 
@@ -360,6 +386,9 @@ Set `showBox: true` in the options to show thin blue outlines around components,
 ## Cascade detail and block views
 
 A cascade connects successive two-port symbols with straight wires. A physical bend component turns the chain. Each internal node dot is centered on its wire.
+
+A final one-port ends the last wire at the termination symbol and leaves
+only Port 1 exposed.
 
 The default detail view expands completed cascade and two-port nodal stages. Write from-to wire sentences in each stage's `nodal()` rows. The detail view keeps those internal routes and can rotate the entire stage to meet the preceding wire. The argument order in `cascade()` sets the straight connections between stages. If a name is reused, later occurrences get a stage prefix such as `stage2.R1`.
 
@@ -386,7 +415,9 @@ nP.schematic(network, {
 | `dots.nodes` | `true` | Solid dots on wires identifying numbered electrical nodes |
 | `dots.terminals` | `false` | Solid dots where wires meet component leads |
 
-Omitted fields keep their defaults. Use `dots: {terminals: true}` to show the component connections as well. Each field accepts a boolean. These switches apply to nodal, grouped, cascade, and MOD/DEMOD drawings. They change the rendered dots without changing the layout, topology or circuit calculation. Circled node-number labels are separate and remain visible. Actual wire-junction dots and dots inside canonical symbol artwork remain visible so connection meaning and symbol artwork are preserved.
+Omitted fields keep their defaults. Use `dots: {terminals: true}` to show the component connections as well. Each field accepts a boolean. These switches apply to nodal, grouped, cascade, and MOD/DEMOD drawings. They change the rendered dots without changing the layout, topology or circuit calculation. Actual wire-junction dots and dots inside canonical symbol artwork remain visible so connection meaning and symbol artwork are preserved.
+
+Set `showNodeNumbers: false` to hide the circled numbers, and `showLabels: false` to hide component captions. Both default to `true` and work independently of `dots`. External-port labels and explicit drawing annotations remain visible.
 
 A connection retains one electrical node identity through all its straight wires and corners. It receives one numbered marker, regardless of how many wire boxes describe its route. Junction dots mark actual branches; external-port dots and optional component-terminal dots identify endpoints on those same nodes. They do not introduce extra node numbers. In nodal drawings, `drawing.graph.nodes` contains the numbered marker positions. The wire and corner records in `drawing.graph.board.boxes` carry their shared `node` identity and no longer contain per-box `nodeDot` coordinates.
 

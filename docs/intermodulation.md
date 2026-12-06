@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-06 -->
 # Intermodulation
 
 An amplifier can carry output intercept specifications for a one-pass, two-tone intermodulation analysis. Connect components with `nP.nodal()` or `nP.cascade()`, then request product powers or intercepts with `.out(...)`. For noise figure and output noise density, see [Noise](./noise.md).
@@ -51,7 +51,9 @@ The product options for `Amp()` are:
 | `oip2dBm` | Omitted | Two-tone second-order sum and difference products. |
 | `oip3dBm` | Omitted | Two-tone third-order lower and upper products. |
 | `harmonicOip2dBm` | Omitted | Second harmonics of the individual tones. |
-| `im2PhaseDeg`, `im3PhaseDeg`, `harmonic2PhaseDeg` | `0` | Phase of each generated product family in degrees. |
+| `im2PhaseDeg` | `0` | Phase of two-tone second-order products in degrees. |
+| `im3PhaseDeg` | `0` | Phase of two-tone third-order products in degrees. |
+| `harmonic2PhaseDeg` | `0` | Phase of second harmonics in degrees. |
 
 An omitted intercept generates no product of that family in that amplifier. For the amplifier by itself, its product-power selector returns `-Infinity` dBm and its OIP selector returns `Infinity` dBm. Those values can be read with `nP.log()`, but chart and table helpers require finite numeric input. `Amp()` can calibrate these OIP values only for matched, unilateral S-parameters with positive real forward gain.
 
@@ -59,12 +61,18 @@ An omitted intercept generates no product of that family in that amplifier. For 
 
 | Selector for ports 2 ← 1 | Output |
 | --- | --- |
-| `IM2diff21dBm`, `IM2sum21dBm` | Power at `f₂ − f₁` and `f₁ + f₂` |
-| `IM3lower21dBm`, `IM3upper21dBm` | Power at `2f₁ − f₂` and `2f₂ − f₁` |
-| `H2f121dBm`, `H2f221dBm` | Power at `2f₁` and `2f₂` |
-| `OIP2diff21dBm`, `OIP2sum21dBm` | Extrapolated two-tone second-order output intercepts |
-| `OIP3lower21dBm`, `OIP3upper21dBm` | Extrapolated two-tone third-order output intercepts |
-| `OIP2f121dBm`, `OIP2f221dBm` | Extrapolated harmonic output intercepts |
+| `IM2diff21dBm` | Power at `f₂ − f₁`. |
+| `IM2sum21dBm` | Power at `f₁ + f₂`. |
+| `IM3lower21dBm` | Power at `2f₁ − f₂`. |
+| `IM3upper21dBm` | Power at `2f₂ − f₁`. |
+| `H2f121dBm` | Power at `2f₁`. |
+| `H2f221dBm` | Power at `2f₂`. |
+| `OIP2diff21dBm` | Extrapolated difference-product output intercept. |
+| `OIP2sum21dBm` | Extrapolated sum-product output intercept. |
+| `OIP3lower21dBm` | Extrapolated lower third-order output intercept. |
+| `OIP3upper21dBm` | Extrapolated upper third-order output intercept. |
+| `OIP2f121dBm` | Extrapolated output intercept for the first tone’s second harmonic. |
+| `OIP2f221dBm` | Extrapolated output intercept for the second tone’s second harmonic. |
 
 The final two digits are **output port, input port**. Replace `21` for another pair. For a port numbered 10 or higher use parentheses, for example `IM3lower(10,1)dBm`. Each sweep point is analyzed separately, including when product frequencies from different points coincide. An OIP selector raises an error when a product coincides with a fundamental or another product at that sweep point, because the separate intercept cannot then be recovered from the combined wave.
 

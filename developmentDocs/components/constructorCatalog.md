@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -27,6 +27,11 @@ Frequency lists may include 0 Hz for digital waveform analysis. Ideal RLC branch
 Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
 take an optional trailing options object. A packed list of nodal rows is also
 accepted as `nP.nodal(rows, options)`; include the final `['out', ...]` row.
+A bare `['out']` closes the circuit without external ports. A zero-port nPort
+retains its connections for DC and schematics, with one empty S matrix per
+frequency. `cascade(loop, options)` accepts it as the sole stage. When
+connecting stages, supply two-port stages followed by an optional
+one-port termination. A terminated cascade exposes only Port 1.
 A component row can be `[r1, 1, 2]` or `['R1', r1, 1, 2]`. The optional
 first string is a unique schematic designator for that occurrence. It does
 not participate in electrical analysis. Named rows also work inside shape
@@ -41,8 +46,8 @@ with the schematic metadata. They use the same renderer as the standalone
 `paths` input and leave the electrical results unchanged.
 
 For example, set `var options = {analysis: {dc: true, noise: true}};` and pass
-it when building a supported two-port. S-parameters are always computed and
-can be displayed with `network.out('s21dB')`.
+it when building a supported two-port. Read its S-parameters with
+`network.out('s21dB')`.
 
 Use `network.out(...selectors, options)` for all network tables. Each call
 returns one table. Combine frequency-based RF, noise and intermodulation
@@ -52,6 +57,10 @@ measurements in the same call. Read DC and detection in their own calls.
   `network.out('resistorOhms', 'v12', 'i1mA', {component: r1})`. Omit
   `component` for all `nP.R()` placements. The same call works with an
   automatically solved operating point.
+- `dc: {port: 1, voltage: 75}` holds external Port 1 at +75 V relative to
+  ground during DC analysis. Port numbers start at 1 and follow the network's
+  external order. Provide a DC return path. The source affects RF only through
+  the solved bias of supported nonlinear devices and adds no schematic branch.
 - `noise: true` requests whole-network noise figure and output noise density.
   Read them with `network.out('NF', 'noiseFloor')`.
 - `intermodulation: true` requests network IM2/IM3, second harmonics and output
@@ -131,7 +140,7 @@ rather than overflowing fixed circles. See [detector shapes](../schematics/detec
 
 `nP.schematic(network)` defaults to `dots: {ports: true, nodes: true, terminals: false}`. Set `dots: {terminals: true}` to add dots where wires meet component leads; fields omitted from `dots` keep their defaults. These boolean options change presentation only and work with nodal, grouped, cascade and signal-path drawings. Circled node-number labels, actual wire-junction dots and intrinsic canonical-symbol artwork remain visible. See [Dot options](../../docs/schematics.md#dot-options).
 
-The default detail view expands completed cascade and two-port nodal stages. A nodal stage retains its internal layout and designators, with a stage prefix on repeated names. The combined drawing uses numbered cascade connection nodes at stage boundaries. Its topology lists component ports and external ports by node when it includes an expanded nodal stage. With `view: 'blocks'`, completed stages supplied to `nP.cascade()` appear as two-port blocks and individual components keep their symbols. Block view supports stages whose ports have no clear straight-wire connection in detail view. Chained `.cas()` uses the binary construction tree and recognizes reused subcircuits for block view. Use `showBox: true` in either view for blue box outlines.
+The default detail view expands completed cascade and nodal stages, including a one-port termination. A nodal stage retains its internal layout and designators, with a stage prefix on repeated names. The combined drawing uses numbered cascade connection nodes at stage boundaries. Its topology lists component ports and external ports by node when it includes an expanded nodal stage. With `view: 'blocks'`, completed stages supplied to `nP.cascade()` appear as blocks with their port counts and individual components keep their symbols. Block view supports stages whose ports have no clear straight-wire connection in detail view. Chained `.cas()` uses the binary construction tree and recognizes reused subcircuits for block view. Use `showBox: true` in either view for blue box outlines.
 
 Named `nodal()` rows also accept from-to wire sentences after the terminal nodes. For example, `['R1', r1, 1, 2, 'R1.2 right R2.1']` gives the route on node 2. These strings remain drawing metadata. The electrical connection comes from the node list. See [from-to wire sentences](../schematics/schematicLanguage.md#from-to-wire-sentences) for the shared `paths` and `nodal()` syntax.
 
@@ -507,6 +516,16 @@ At 0 Hz the source's incremental S entries are `[s11, s12, s21, s22] = [0, 1, 1,
 `.source` reports `{type: 'voltage', voltage, positivePort: 1, negativePort: 2, rfModel: 'open', noiseModel: 'noiseless'}`. The immutable `_dcModel` separately records `V1 - V2 = voltage`; neither port is grounded internally. The source uses the canonical `voltage-source` symbol with the same terminal polarity.
 
 The through S row is only an incremental model: the example above reports `s11Re = -1` at 0 Hz and `1` at 1 MHz. To solve the 1 V rail, request `{analysis: {dc: true}}` in the construction call. `V()` does not add an RF/FFT signal. DC source constraints and the resulting resistor currents are separate from S-parameters.
+
+### `paV`
+
+`paV(voltage = 1, options)` or `paV({voltage, fList})` is the shunt source.
+Ports 1 and 2 share a through node held at the signed DC voltage relative
+to ground. The incremental RF model is a through at positive frequencies
+and a shunt short at 0 Hz. The source adds zero noise. The canonical
+`parallel-voltage-source.svg` symbol shows the branch and its ground.
+A cascade of `paV(75)` and `paR(75)` gives 75 V at both external ports
+and 1 A through the resistor when DC analysis is requested.
 
 ## DC operating point
 

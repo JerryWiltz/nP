@@ -1,4 +1,4 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 import {withDcOutput} from './dcOutput';
 import {dcModelOf, dcSnapshot} from './dcModel';
 import {solveDcLinearSystem, dcLinearValue, dcLinearError} from './dcLinearSystem';
@@ -206,8 +206,12 @@ function componentResult(component, solution) {
             ...(element.reduction ? {reduction: element.reduction} : {})}))};
 }
 
-export function dcOperatingState(part) {
-    const model = dcModelOf(part), issues = unsupportedModels(model);
+export function dcOperatingState(part, portVoltage) {
+    const model = dcModelOf(part);
+    if (portVoltage && portVoltage.port > model.portCount) {
+        throw new RangeError('analysis.dc port ' + portVoltage.port + ' is outside the network port range.');
+    }
+    const issues = unsupportedModels(model);
     if (issues.length) {
         const error = dcLinearError('DC_UNSUPPORTED_MODELS', 'DC solve needs additional model support:\n' +
             issues.map(issue => (issue.path || '(root)') + ' ' + issue.constructorName + ': ' + issue.reason).join('\n'));
@@ -215,17 +219,23 @@ export function dcOperatingState(part) {
         throw error;
     }
     const assembly = new DcAssembly(), root = assembly.instantiate(model, '');
+    let drive;
+    if (portVoltage) {
+        const {port, voltage} = portVoltage;
+        drive = {port, current: assembly.branch(root.nodes[port - 1], null, 0, voltage)};
+        assembly.constraints.at(-1).source = true;
+    }
     const equations = [...assembly.kcl.values()].map(terms => ({terms, value: 0, kind: 'kcl'})).concat(assembly.constraints);
     const nonlinear = assembly.devices.length ? solveDcNonlinear(assembly) : undefined;
     const solution = nonlinear ? nonlinear.solution : solveDcLinearSystem(equations, assembly.variables.length);
-    const state = {model, assembly, root, nonlinear, solution};
+    const state = {model, assembly, root, drive, nonlinear, solution};
     state.operatingPoint = operatingPointResult(state);
     return state;
 }
 
-export function solveDC(part) { return dcOperatingState(part).operatingPoint; }
+export function solveDC(part, portVoltage) { return dcOperatingState(part, portVoltage).operatingPoint; }
 
-function operatingPointResult({model, assembly, root, nonlinear, solution}) {
+function operatingPointResult({model, assembly, root, drive, nonlinear, solution}) {
     const nodes = assembly.nodes.map(node => ({path: node.path, node: node.node, internal: node.internal,
         voltage: dcLinearValue(solution, new Map([[node.index, 1]]))}));
     const components = assembly.components.map(component => componentResult(component, solution));
@@ -302,7 +312,8 @@ function operatingPointResult({model, assembly, root, nonlinear, solution}) {
         reference: 'g', nodes, components,
         ports: root.nodes.map((node, port) => ({port: port + 1,
             node: model.kind === 'connection' ? model.definition.externalNodes[port] : port + 1,
-            voltage: dcLinearValue(solution, new Map([[node, 1]])), current: 0})),
+            voltage: dcLinearValue(solution, new Map([[node, 1]])),
+            current: drive?.port === port + 1 ? dcLinearValue(solution, new Map([[drive.current, -1]])) : 0})),
         diagnostics: assembly.diagnostics, residuals: nonlinear ? {maxKclAmps: nonlinear.residuals.maxKclAmps,
             maxVoltageResidual: nonlinear.residuals.maxVoltageResidual, maxScaledResidual: nonlinear.residuals.maxScaledResidual,
             maxNormalizedResidual: nonlinear.residuals.norm} : solution.residuals,

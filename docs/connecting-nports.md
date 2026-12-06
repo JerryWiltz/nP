@@ -1,14 +1,16 @@
-<!-- Modified: 2026-11-28 -->
+<!-- Modified: 2026-12-06 -->
 # Connecting nPorts
 
 Constructors such as `nP.R()`, `nP.L()`, and `nP.Tee()` return [nPort objects](./nport-object.md). Connect those objects to make a larger circuit, then call `.out()` on the result. Set the [analysis frequencies](./global-settings.md#frequency-list) before creating the components.
+
+For the signatures, connection rules, and analysis options for both functions, see [Networks and analyses](./reference/networks.md).
 
 ## Choose a connection method
 
 | Method | Use it for |
 | --- | --- |
-| `nP.nodal(...connections)` | Circuit wiring, shunt branches, junctions, and multiport networks. |
-| `nP.cascade(first, second, ...)` | A chain of two-port stages in signal-flow order. |
+| `nP.nodal(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`...connections,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options`<br>`)` | Circuit wiring, shunt branches, junctions, and multiport networks. Supply the optional options object last. |
+| `nP.cascade(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`first,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`second,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`...moreStages`<br>`)` | A chain of two-port stages in signal-flow order, with an optional final one-port termination. |
 | `first.cas(second)` | Cascading exactly two two-port nPorts; returns a new nPort and can be chained. |
 
 Each method returns an nPort with the combined S-parameters. The result also carries the combined noise and any compatible attached signal or known intermodulation sources. See [Noise](./noise.md) and [Intermodulation](./intermodulation.md) for those measurements.
@@ -140,6 +142,24 @@ var response = chain.out('s11dB', 's21dB');
 ```
 
 For two stages, `line1.cas(line2)` produces the same connection. `cas()` returns a new nPort, so `line1.cas(line2).cas(line3)` is also possible. Use `nodal()` when the circuit has a shunt branch or more than two external ports.
+
+### End a cascade with a one-port
+
+A final one-port terminates the chain and leaves Port 1 exposed. Use
+`Short()`, `Open()`, `Load()`, or a custom one-port. The termination
+participates in S11 and in DC analysis.
+
+```js
+nP.global.fList = [1e9];
+var r1 = nP.R(75);
+var short = nP.Short();
+var network = nP.cascade(r1, short, {analysis: {dc: {port: 1, voltage: 75}}});
+var current = network.out('i1', {component: r1});
+nP.schematic(network);
+```
+
+This draws a 75 Ω resistor followed by the short. The DC current entering
+the resistor at Port 1 is **1 A**.
 
 Name an RF trace directly in `.out()`:
 

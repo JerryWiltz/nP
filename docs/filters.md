@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-18 -->
+<!-- Modified: 2026-12-06 -->
 # Filters
 
 The low-pass helpers calculate a Chebyshev prototype, scale it to component values, and build a two-port filter. Set the analysis frequencies before creating the final n-port.
@@ -22,7 +22,16 @@ nP.lineChart({
 
 ## Choose the Chebyshev order
 
-`nP.chebyLPNsec(passFreq, rejectionFreq, rippleDb, rejectionDb)` calculates the integer section count. Its defaults are `0.2`, `1.5`, **0.1 dB** ripple, and **30 dB** rejection. The first two values must use the same frequency units, and the rejection frequency must be above the passband frequency.
+```js
+nP.chebyLPNsec(
+    passFreq = 0.2,
+    rejectionFreq = 1.5,
+    rippleDb = 0.1,
+    rejectionDb = 30
+)
+```
+
+**Returns** the integer section count. Use the same units for both frequencies, with the rejection frequency above the passband frequency. Ripple and rejection are in dB.
 
 ```js
 var sections = nP.chebyLPNsec(0.2e9, 1.5e9, 0.1, 30);
@@ -31,7 +40,24 @@ nP.log(sections);
 
 ## Calculate prototype and components
 
-`nP.chebyLPgk(sections, rippleDb)` returns the normalized `g` values, including source and load. Its defaults are **3 sections** and **0.1 dB** ripple. `nP.chebyLPLCs(gValues, cutoffHz, impedanceOhms)` then returns `[source Ω, shunt C F, series L H, …, load Ω]`. Its default cutoff is **200 MHz** and its default impedance is **50 Ω**.
+```js
+nP.chebyLPgk(
+    sections = 3,
+    rippleDb = 0.1
+)
+```
+
+**Returns** the normalized `g` values, including source and load.
+
+```js
+nP.chebyLPLCs(
+    gValues,
+    cutoffHz = 200e6,
+    impedanceOhms = 50
+)
+```
+
+**Returns** `[source Ω, shunt C F, series L H, …, load Ω]`. The prototype defaults to three sections with 0.1 dB ripple.
 
 ```js
 var gValues = nP.chebyLPgk(3, 0.1);
@@ -44,6 +70,15 @@ nP.log(values);
 The first and last values are source and load resistances. They are design endpoints; `lpfGen()` uses the internal C/L values to make the filter n-port.
 
 ## Build a filter from your values
+
+```js
+nP.lpfGen(
+    values,
+    options = {}
+)
+```
+
+**Returns** a two-port nPort. Supply a prototype array or omit it to use the default filter. Set `options.fList` to use a separate frequency grid.
 
 Pass the scaled array directly to `lpfGen()`. The function copies its input;
 the original values are preserved and can be reused or frozen. The array must

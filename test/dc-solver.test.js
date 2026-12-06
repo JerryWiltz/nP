@@ -1,10 +1,11 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import * as electrical from '../src/np-nport/src/index.js';
 import {nPort} from '../src/np-nport/src/nPort';
 import {dcModel} from '../src/np-nport/src/dcModel';
+import {schematicGraph} from '../src/np-chart/src/schematic';
 
 function close(actual, expected, tolerance = 1e-10) {
     assert.notEqual(actual, null);
@@ -12,6 +13,110 @@ function close(actual, expected, tolerance = 1e-10) {
 }
 function component(result, path) { return result.components.find(part => part.path === path); }
 function voltage(result, node, path = '') { return result.nodes.find(entry => entry.node === node && entry.path === path).voltage; }
+
+test('DC port voltage drives a one-port load without changing passive RF or its wiring', () => {
+    const settings = {fList: [1e9]};
+    const resistor = nP.R(75, undefined, settings), short = nP.Short(settings);
+    const rows = [[resistor, 'input', 'return'], [short, 'return'], ['out', 'input']];
+    const passive = nP.nodal(rows, {analysis: {dc: true}});
+    const options = {analysis: {dc: {port: 1, voltage: 75}}};
+    const nodal = nP.nodal(rows, options);
+
+    for (const driven of [nodal, nP.cascade(passive, options)]) {
+        assert.deepEqual(driven.out('v12', 'i1', {component: resistor})[1].slice(1), [75, 1]);
+        assert.deepEqual(driven.analysis.dc.ports, [{port: 1, node: 'input', voltage: 75, current: 1}]);
+        assert.deepEqual(driven.out('s11mag'), passive.out('s11mag'));
+        assert.deepEqual(driven.noise, passive.noise);
+        assert.deepEqual(driven._schematic, passive._schematic);
+        assert.deepEqual(driven._dcModel, passive._dcModel);
+    }
+    assert.deepEqual(passive.out('v12', 'i1', {component: resistor})[1].slice(1), [0, 0]);
+    for (const drive of [{port: 0, voltage: 75}, {port: 1}, {port: 1, voltage: Infinity}, {port: 1, voltage: '75'}]) {
+        assert.throws(() => nP.nodal(rows, {analysis: {dc: drive}}), /positive integer port number and a finite voltage/);
+    }
+    assert.throws(() => nP.nodal(rows, {analysis: {dc: {port: 1, voltage: 75, typo: true}}}), /Unknown analysis\.dc option/);
+    assert.throws(() => nP.nodal(rows, {analysis: {dc: {port: 2, voltage: 75}}}), /outside the network port range/);
+    assert.throws(() => nP.cascade(short, options), {code: 'DC_INCONSISTENT'});
+});
+
+test('DC port number selects the external port in a two-stage cascade', () => {
+    const settings = {fList: [1e9]};
+    const resistor = nP.R(25, undefined, settings), load = nP.paR(75, undefined, settings);
+    const network = nP.cascade(resistor, load, {analysis: {dc: {port: 2, voltage: -75}}});
+    assert.deepEqual(network.analysis.dc.ports.map(({voltage, current}) => [voltage, current]), [[-75, 0], [-75, -1]]);
+    assert.deepEqual(network.out('s21mag'), nP.cascade(resistor, load).out('s21mag'));
+});
+
+test('nodal and cascade use the port-driven diode bias in their RF response', () => {
+    const settings = {fList: [1e9]};
+    const diode = nP.D({model: '1N4148', ...settings}), r = nP.R(100, undefined, settings);
+    const tee = nP.Tee(settings), short = nP.Short(settings);
+    const stage = nP.nodal([tee, 3, 1, 2], [diode, 3, 4], [short, 4], ['out', 1, 2]);
+    const options = {analysis: {dc: {port: 1, voltage: 0.7}}};
+    const nodal = nP.nodal([r, 'input', 'join'], [stage, 'join', 'output'], ['out', 'input', 'output'], options);
+    const cascade = nP.cascade(r, stage, options);
+    const unbiased = nP.cascade(r, stage);
+    const current = network => network.analysis.dc.components.find(part => part.constructorName === 'D').terminalCurrents[0];
+    assert.ok(current(nodal) > 0);
+    close(current(cascade), current(nodal));
+    close(cascade.out('s21mag')[1][1], nodal.out('s21mag')[1][1]);
+    assert.ok(Math.abs(cascade.out('s21mag')[1][1] - unbiased.out('s21mag')[1][1]) > 1e-3);
+    const detector = nP.cascade(r, stage, {analysis: {...options.analysis,
+        detection: {frequencyHz: 1e9, inputPowerDbm: -Infinity, outputNodes: [1, 3]}}});
+    close(detector.analysis.detection.operatingPoint.ports[0].voltage, 0.7);
+});
+
+test('closed networks keep their DC topology and have empty S matrices and schematic ports', () => {
+    const settings = {fList: [0, 1e9]};
+    const source = nP.V(75, settings), resistor = nP.R(75, undefined, settings);
+    const dc = {analysis: {dc: true}};
+    const rows = [
+        ['V1', source, 1, 2, 'V1.1 up corner right R1.1'],
+        ['R1', resistor, 1, 2, 'R1.2 right corner down corner left corner up V1.2'],
+        ['out']
+    ];
+    const loop = nP.nodal(rows);
+    for (const network of [nP.nodal(...rows, dc), nP.cascade(loop, dc)]) {
+        assert.deepEqual(network.spars, [[0], [1e9]]);
+        assert.deepEqual(network.noise.map(row => row.C), [[], []]);
+        assert.equal(network.analysis.sParameters.ports, 0);
+        assert.deepEqual(network.analysis.dc.ports, []);
+        assert.deepEqual(network.out('v12', 'i1', {component: resistor, label: 'R1'})[1], ['R1', 75, 1]);
+        assert.deepEqual(network.analysis.dc.nodes.map(node => node.voltage), [null, null]);
+        const graph = schematicGraph(network);
+        assert.deepEqual(graph.externalPorts, []);
+        assert.deepEqual(graph.components.map(part => part.id).sort(), ['R1', 'V1']);
+        assert.throws(() => network.out('s11mag'), /outside the n-port dimensions/);
+    }
+    assert.equal(loop.analysis.dc, undefined);
+    assert.throws(() => nP.cascade(loop, resistor), /needs two-port stages/);
+    assert.throws(() => nP.nodal(rows, {analysis: {dc: {port: 1, voltage: 75}}}), /outside the network port range/);
+    assert.throws(() => nP.cascade(loop, {analysis: {noise: true}}), /require external ports/);
+});
+
+test('cascade accepts a final one-port and retains its RF and DC network', () => {
+    const settings = {fList: [0, 1e9]};
+    const resistor = nP.R(75, undefined, settings);
+    const wire = nP.Thru(settings);
+    const short = nP.Short(settings), open = nP.Open(settings), load = nP.Load(settings);
+    const dc = {analysis: {dc: {port: 1, voltage: 75}}};
+    const examples = [[short, 1, 0.2], [open, 0, 1], [load, 0.6, 3 / 7],
+        [nP.cascade(nP.R(25, undefined, settings), short), 0.75, 1 / 3]];
+    for (const [termination, amps, reflection] of examples) {
+        const network = nP.cascade(wire, resistor, termination, dc);
+        const expected = nP.nodal([wire, 1, 2], [resistor, 2, 3], [termination, 3], ['out', 1], dc);
+        assert.equal(network.analysis.dc.model.constructorName, 'cascade');
+        assert.deepEqual(network.analysis.dc.ports, expected.analysis.dc.ports);
+        close(network.out('i1', {component: resistor})[1][1], amps);
+        close(network.out('s11Re')[1][1], reflection);
+        assert.deepEqual(network.spars, expected.spars);
+        assert.deepEqual(network.noise, expected.noise);
+    }
+    assert.throws(() => nP.cascade(short, resistor), /one-port termination at the end/);
+    assert.throws(() => nP.cascade(resistor, short, open), /one-port termination at the end/);
+    assert.throws(() => nP.cascade(resistor, nP.Tee(settings)), /one-port termination at the end/);
+});
+
 function resistorDC(supply = true) {
     const c1 = nP.C(1e-9), c2 = nP.C(1e-9), r1 = nP.R(50), r2 = nP.R(75), r3 = nP.R(50);
     const rows = supply ? [[c1, 6, 1], [nP.Tee(), 8, 1, 2], [nP.V(1), 8, 9], [nP.Short(), 9]] : [[c1, 6, 2]];

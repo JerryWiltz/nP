@@ -1179,6 +1179,61 @@ export const schematicSymbols = {
         ],
         "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <!-- Twenty-unit pins join the grid-aligned terminals to the source body. -->\n    <path d=\"M140 70 V90 M140 150 V170\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n  </g>"
     },
+    "parallel-voltage-source": {
+        "ports": [
+            [
+                120,
+                70
+            ],
+            [
+                160,
+                70
+            ]
+        ],
+        "bounds": [
+            106,
+            66,
+            174,
+            192
+        ],
+        "bodyBounds": [
+            110,
+            70,
+            170,
+            190
+        ],
+        "leads": [
+            [
+                [
+                    120,
+                    70
+                ],
+                [
+                    140,
+                    70
+                ]
+            ],
+            [
+                [
+                    160,
+                    70
+                ],
+                [
+                    140,
+                    70
+                ]
+            ]
+        ],
+        "entry": [
+            1,
+            0
+        ],
+        "exit": [
+            1,
+            0
+        ],
+        "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M120 70 H160 M140 70 V90 M140 150 V170\"/>\n    <circle cx=\"140\" cy=\"70\" r=\"4\" fill=\"#202020\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n    <path d=\"M130 170 H150 M134 180 H146 M138 190 H142\"/>\n  </g>"
+    },
     "current-source": {
         "ports": [
             [

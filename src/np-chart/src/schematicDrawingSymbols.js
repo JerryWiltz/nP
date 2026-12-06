@@ -61,6 +61,7 @@ export const schematicDrawingSymbols = {
     "PNP": "pnp",
     "D": "diode-1n4148",
     "V": "voltage-source",
+    "paV": "parallel-voltage-source",
     "NJF": "njf",
     "MESFET": "njf",
     "PJF": "pjf",

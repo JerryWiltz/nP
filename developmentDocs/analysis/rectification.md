@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-04 -->
 # Weak-signal RF detection
 
 Measurement tables support the common [output-unit map](outputUnits.md):
@@ -133,7 +133,8 @@ The square-law dependence and role of circuit impedances are also described in
 
 ## Loads, differential detectors and scope
 
-External RF ports add **no DC source or load**. Include real DC return paths,
+RF excitation adds no DC source or load. An explicit `analysis.dc` port
+voltage stays fixed through the detection solve. Include real DC return paths,
 bias components and loads explicitly. For example, an AC-coupled diode with
 no DC return at its input cannot sustain load current merely because its RF
 source is matched. At steady DC external capacitors open and inductors short;

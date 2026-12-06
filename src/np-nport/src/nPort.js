@@ -12,7 +12,7 @@ import {outputTable, unitColumn} from '../../np-global/src/outputUnits';
 import {isDcSelector} from './dcOutput';
 import {isDetectionSelector} from './rectification';
 
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 function outputHeadings(selectors, options) {
@@ -173,7 +173,7 @@ function cascadeRf(n2, description) { // cascade two 2-ports along with method c
 		return casOut;
 }
 
-function rebuildCascade(components) {
+export function rebuildCascade(components) {
 	validateNetworkComponents(components, 'cas()');
 	return cascadeRf.call(components[0], components[1]);
 }

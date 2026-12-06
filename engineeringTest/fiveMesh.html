@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 <html lang="en">
 
 <head>
@@ -30,8 +30,7 @@
         var ground = nP.Short();
 
         var network = nP.nodal(
-            ['T1', tee, 4, 1, 2, 'T1.1 down V1.1'],
-            ['R1', r1, 2, 3, 'R1.1 left T1.3'],
+            ['R1', r1, 4, 3, 'R1.1 left corner down V1.1'],
             ['V1', v1, 4, 5, 'V1.2 down T2.3'],
             ['T2', tee, 9, 6, 5, 'T2.1 right R2.1'],
             ['R2', r2, 9, 12, 'R2.2 right T4.2'],
@@ -51,7 +50,7 @@
             ['R9', r9, 18, 19, 'R9.1 up X1.4', 'R9.2 down X2.1'],
             ['X2', tee4, 19, 21, 0, 14, 'X2.2 right corner up R8.2'],
             ['S1', ground, 0, 'S1.1 up X2.3'],
-            ['out', 1],
+            ['out'],
             { analysis: { dc: true } }
         );
 
@@ -62,9 +61,6 @@
             inputTable: [resistorTable],
             title: 'Resistor values, DC voltages and currents', metricPrefix: 'none'
         });
-
-        var reflection = network.out('s11mag', { units: { frequency: 'GHz' } });
-        nP.lineTable({ inputTable: [reflection], title: 'One-port |S11| at 1 GHz', metricPrefix: 'none' });
     </script>
 </body>
 

@@ -1,15 +1,17 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nP schematic gallery</title>
   <style>
+    a:any-link { color: #13558d; }
     body { margin: 2rem auto; padding: 0 1rem; max-width: 76rem; font: 1rem/1.5 system-ui, sans-serif; }
     nav ul { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; padding: 0; list-style: none; }
     dt { font-weight: bold; }
     dd { margin: 0 0 .75rem; }
+    pre { margin: .5rem 0 1rem; padding: .75rem; overflow-x: auto; background: #f4f6f8; }
     section { margin: 2rem 0; }
     h3 { margin: 1.1rem 0 .3rem; }
     section ul { margin: .25rem 0; padding-inline-start: 1.3rem; }
@@ -30,12 +32,63 @@
       </ul>
     </nav>
     <h2>Drawing methods</h2>
+    <p>Each example draws two series resistors. Define these parts first for the nodal and cascade examples.</p>
+    <pre><code>nP.global.fList = [1e9];
+var r1 = nP.R(25);
+var r2 = nP.R(75);</code></pre>
     <dl>
-      <dt>Paths</dt><dd>Wire routes in a drawing object passed to <code>nP.schematic()</code>.</dd>
-      <dt>Nodal sentences</dt><dd>From-to wire routes on the component rows in <code>nP.nodal()</code>.</dd>
-      <dt>Nodal shapes</dt><dd>Layout guided by a supplied shape or inferred from the nodal connections.</dd>
-      <dt>Cascade</dt><dd>Stages drawn in order, with detail and block views.</dd>
+      <dt>Paths</dt>
+      <dd>
+        Wire routes in a drawing object passed to <code>nP.schematic()</code>.
+        <pre><code>var drawing = {
+  paths: [
+    'R1, R(25 Ω) 1 2, R1.2 right R2.1',
+    'R2, R(75 Ω) 2 3, R2.2 right port 2',
+    ['out', 1, 3]
+  ]
+};
+nP.schematic(drawing);</code></pre>
+      </dd>
+      <dt>Nodal sentences</dt>
+      <dd>
+        From-to wire routes on the component rows in <code>nP.nodal()</code>.
+        <pre><code>var network = nP.nodal(
+  ['R1', r1, 1, 2, 'R1.2 right R2.1'],
+  ['R2', r2, 2, 3, 'R2.2 right port 2'],
+  ['out', 1, 3]
+);
+nP.schematic(network);</code></pre>
+      </dd>
+      <dt>Nodal shapes</dt>
+      <dd>
+        Layout guided by a supplied shape or inferred from the nodal connections.
+        Here the <code>series</code> group guides the route.
+        <pre><code>var network = nP.nodal(
+  {series: [
+    ['R1', r1, 1, 2],
+    ['R2', r2, 2, 3]
+  ]},
+  ['out', 1, 3]
+);
+nP.schematic(network);</code></pre>
+      </dd>
+      <dt>Cascade</dt>
+      <dd>
+        Stages drawn in argument order, with detail and block views.
+        <pre><code>// Port 1 → r1 → r2 → Port 2
+var network = nP.cascade(r1, r2);
+nP.schematic(network);</code></pre>
+      </dd>
     </dl>
+    <!-- engineering-test-links:start -->
+    <section id="additional-engineering-tests">
+      <h2>Additional engineering tests</h2>
+      <ul>
+        <li><a href="../engineeringTest/meander.html">meander.html</a></li>
+        <li><a href="../engineeringTest/resistors.html">resistors.html</a></li>
+      </ul>
+    </section>
+    <!-- engineering-test-links:end -->
     <section id="basics">
       <h2>Basic networks</h2>
       <h3>Series and parallel resistors</h3>

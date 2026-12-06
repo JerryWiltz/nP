@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-06 -->
 # Digital signals
+
+For signatures, defaults, receiver outputs, and a low-pass filter waveform comparison, see the [Time-domain and digital signals reference](./reference/signals.md).
 
 Use `nP.mod()` to make a signal, send it through an n-port circuit, and use `nP.demod()` to recover the output. `nP.PN()` makes a clocked pseudorandom bit pattern when you need control over the clock ticks. `nP.bitErrorRate()` measures the fraction of received bits in error.
 
@@ -94,7 +96,15 @@ For this sampled digital mode, `mod()` requires one uniformly spaced `tList` ent
 
 ## Make a transmitter with `mod()`
 
-With no options after selecting a 1,016-point time grid, `nP.mod()` makes one period of PN7 bits at **1 Gbit/s**, with **8 samples per bit**, **0 V for zero**, and **1 V for one**. The carrier defaults to **0 Hz**, giving a baseband signal. The resulting object describes a signal; it is not itself an n-port.
+`nP.mod(options = {})` returns a transmitter object. With no options and a 1,016-point time grid, it makes one period of PN7 bits. The following settings control how those bits are sampled.
+
+| Option | Default |
+| --- | --- |
+| `bitRate` | 1 Gbit/s |
+| `samplesPerBit` | 8 |
+| `lowVolts` | 0 V for zero |
+| `highVolts` | 1 V for one |
+| `carrierHz` | 0 Hz for baseband |
 
 ```js
 var g = nP.global;
@@ -145,18 +155,26 @@ For these RF modes, `message` or `bits` chooses the data automatically; otherwis
 
 ## Inspect the transmitter
 
-`tx.out('waveform')` returns a chart-ready table with `Time (ns)` and `Output (V)` columns. Other useful selectors are:
+The transmitter exposes the sent bits and a method for reading results.
+
+| Returned member | Value |
+| --- | --- |
+| `.bits` | Transmitted bits for bit modes. |
+| `.out(selector)` | Reads a result for the selected mode. |
 
 | Selector | Result |
 | --- | --- |
+| `'waveform'` | Chart table with `Time (ns)` and `Output (V)` columns. |
 | `'settings'` | Mode, rates, levels, carrier, sample count, and other applicable settings. |
 | `'mode'` | Selected mode name. |
-| `'bit count'`, `'sample count'`, `'frequency count'` | Counts. |
+| `'bit count'` | Number of transmitted bits. |
+| `'sample count'` | Number of waveform samples. |
+| `'frequency count'` | Number of analysis frequencies. |
 | `'frequencies'` | FFT frequencies in hertz. |
 | `'frequency table'` | Table of FFT bin numbers and frequencies. |
 | `'spectrum'` | Array of complex FFT values. |
 
-For bit modes, `tx.bits` contains the transmitted bits. For separate circuits, create a new context with `nP.global()` before each `mod()` call; its frequency list can start empty. If you pass `fftList: someArray`, `mod()` fills that array instead of the selected context's `fList`.
+For separate circuits, create a new context with `nP.global()` before each `mod()` call. Its frequency list can start empty. If you pass `fftList: someArray`, `mod()` fills that array.
 
 ## Make a clocked PN pattern
 
@@ -181,7 +199,18 @@ nP.lineChart({
 
 ## Recover a signal with `demod()`
 
-`nP.demod(chain)` reads the signal attached to the completed n-port. For a quick ideal connection, `nP.demod(tx)` accepts a transmitter directly. Receiver noise is **on by default** for sampled digital signals; each `demod()` call draws a new noise waveform. Outputs read from one `rx` object use the same draw.
+```js
+nP.demod(
+    stage,
+    options = {}
+)
+```
+
+Pass a completed network carrying a signal or pass the transmitter directly for an ideal connection.
+
+**Returns** a receiver object with `.out(selector)` for decoded data, waveforms, and mode-specific measurements.
+
+Receiver noise is **on by default** for sampled digital signals; each `demod()` call draws a new noise waveform. Outputs read from one `rx` object use the same draw.
 
 ```js
 var rx = nP.demod(chain, {
@@ -195,11 +224,46 @@ nP.log(receivedText);
 nP.log(receivedBits);
 ```
 
-The output port defaults to **2**, and the input port defaults to **1**. Set `outputPort` or `inputPort` for a different circuit port. `thresholdVolts` overrides the automatically estimated bit-decision threshold. `rx.out('waveform')` returns received voltage versus time in nanoseconds; `out('bits')` returns decided bits, `out('bit string')` returns those bits as consecutive characters, and `out('ASCII text')` decodes complete eight-bit bytes. Transmitters from `mod()` also support `out('bit string')`. Other useful outputs include `'bit count'`, `'sample count'`, `'frequency count'`, `'frequencies'`, and `'spectrum'`. For carrier modes, `'carrier waveform'` returns the received passband samples while `'waveform'` returns the recovered levels. ASCII decoding has no clock recovery or error correction.
+| Receiver option | Meaning |
+| --- | --- |
+| `outputPort` | External port to measure. Defaults to 2. |
+| `inputPort` | Input port used for receiver noise. Defaults to 1. |
+| `noise` | Enables or disables receiver noise. |
+| `thresholdVolts` | Overrides the automatically estimated bit-decision threshold where applicable. |
+
+| `rx.out()` selector | Result |
+| --- | --- |
+| `'waveform'` | Received voltage or recovered levels versus time in ns. |
+| `'carrier waveform'` | Received passband samples for carrier modes. |
+| `'bits'` | Decided bits. |
+| `'bit string'` | Decided bits as consecutive characters. |
+| `'ASCII text'` | Text decoded from complete eight-bit bytes. |
+| `'bit count'` | Number of received bits. |
+| `'sample count'` | Number of waveform samples. |
+| `'frequency count'` | Number of analysis frequencies. |
+| `'frequencies'` | Frequencies in Hz. |
+| `'spectrum'` | Complex spectrum. |
+
+Transmitters from `mod()` also support `out('bit string')`. ASCII decoding uses the transmitter timing without clock recovery or error correction.
 
 ## Measure bit error rate
 
-`nP.bitErrorRate(tx, chain)` compares the known transmitted bits with **100 independent receptions** by default and returns the error fraction from **0 to 1**. Set `receptions` to change the number of trials. Receiver options such as `noise`, `outputPort`, and `thresholdVolts` can be passed in the same object.
+```js
+nP.bitErrorRate(
+    transmitter,
+    stage,
+    options = {}
+)
+```
+
+**Returns** the error fraction from 0 to 1. It compares the known bits with 100 independent receptions by default. Pass options in the third argument.
+
+| Option | Purpose |
+| --- | --- |
+| `receptions` | Number of trials. |
+| `noise` | Enables or disables receiver noise. |
+| `outputPort` | External port to measure. |
+| `thresholdVolts` | Decision threshold where applicable. |
 
 ```js
 // Bit error rate: create a matching transmitter and circuit together

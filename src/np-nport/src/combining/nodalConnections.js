@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
 import {parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields} from '../../../schematicDirections';
@@ -74,8 +74,8 @@ export function nodalConnections(input) {
     const alignments = popDrawingRows(args, parseAlignmentRow);
     const crossovers = popDrawingRows(args, parseCrossoverRow);
     const output = args.pop();
-    if (!Array.isArray(output) || output[0] !== 'out' || output.length < 2) {
-        throw new TypeError('nodal() needs an ["out", node, ...] row, optionally followed by crossovers, alignments and network options.');
+    if (!Array.isArray(output) || output[0] !== 'out') {
+        throw new TypeError('nodal() needs an ["out", ...nodes] row, optionally followed by crossovers, alignments and network options.');
     }
     for (const argument of args) {
         if (Array.isArray(argument)) {

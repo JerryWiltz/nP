@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-05
 // General graph operations for ORI's automatic board. No RF circuit patterns.
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {separateComponents, compactComponents} from './schematicPlacementConstraints';
@@ -663,12 +663,15 @@ export function automaticRoute(start, finish, bounds, obstacles, occupied, node,
     const points = [start, finish].concat(bounds.flatMap(box => [[box[0], box[1]], [box[2], box[3]]]));
     const min = [0, 1].map(axis => Math.floor((Math.min(...points.map(p => p[axis])) - board.routingMargin) / board.grid) * board.grid);
     const max = [0, 1].map(axis => Math.ceil((Math.max(...points.map(p => p[axis])) + board.routingMargin) / board.grid) * board.grid);
-    const key = (point, direction) => `${point[0]},${point[1]},${direction}`;
+    const requested = (board.requiredDirections || []).map(vector => AXES.findIndex(axis => same(axis, vector)));
+    const runSteps = Math.ceil((board.requiredRunLength || board.grid) / board.grid);
+    const key = (point, direction, matched, run) => requested.length ?
+        `${point[0]},${point[1]},${direction},${matched},${run}` : `${point[0]},${point[1]},${direction}`;
     const initialDirection = board.startDirection ? AXES.findIndex(axis => same(axis, board.startDirection)) : -1;
     const finishDirection = board.finishDirection ? AXES.findIndex(axis => same(axis, board.finishDirection)) : -1;
-    const startKey = key(start, initialDirection), queue = [];
+    const startKey = key(start, initialDirection, 0, 0), queue = [];
     const best = new Map([[startKey, 0]]), previous = new Map();
-    heapPush(queue, {point: start, cost: 0, score: 0, direction: initialDirection, key: startKey});
+    heapPush(queue, {point: start, cost: 0, score: 0, direction: initialDirection, matched: 0, run: 0, key: startKey});
     while (queue.length) {
         const item = heapPop(queue), currentKey = item.key;
         if (item.cost !== best.get(currentKey)) continue;
@@ -683,7 +686,10 @@ export function automaticRoute(start, finish, bounds, obstacles, occupied, node,
         }
         AXES.forEach((direction, index) => {
             const point = [item.point[0] + direction[0] * board.grid, item.point[1] + direction[1] * board.grid];
-            const nextKey = key(point, index);
+            if (board.strictTerminalDirections &&
+                (same(point, start) || (item.direction !== -1 && index === (item.direction + 2) % 4) ||
+                (currentKey === startKey && index !== initialDirection) ||
+                (same(point, finish) && finishDirection !== -1 && index !== finishDirection))) return;
             const pointKey = point.join(',');
             if (point.some((value, axis) => value < min[axis] || value > max[axis]) ||
                 blocked(point, bounds, board.clearance) ||
@@ -691,11 +697,20 @@ export function automaticRoute(start, finish, bounds, obstacles, occupied, node,
             const axis = direction[0] ? 1 : 2;
             if ([point, item.point].some(at => [...(occupied.get(at.join(',')) || [])].some(([id, mask]) =>
                 id !== node && (board.allowCrossings === false || mask & axis || mask === 3)))) return;
+            // An authored direction counts once per uninterrupted run, after
+            // enough steps to make the attempted leg visible in the drawing.
+            const requestPending = item.matched < requested.length;
+            const preceding = index === item.direction ? item.run : 0;
+            const run = requestPending ? Math.min(runSteps, preceding + 1) : 0;
+            const matched = item.matched + Number(index === requested[item.matched] &&
+                preceding < runSteps && run === runSteps);
+            if (same(point, finish) && matched !== requested.length) return;
+            const nextKey = key(point, index, matched, matched === requested.length ? 0 : run);
             const cost = item.cost + board.grid + (item.direction !== -1 && item.direction !== index ? board.bendCost : 0) +
                 (same(point, finish) && finishDirection !== -1 && index !== finishDirection ? board.bendCost : 0);
             if (best.has(nextKey) && best.get(nextKey) <= cost) return;
             best.set(nextKey, cost); previous.set(nextKey, {key: currentKey, point: item.point});
-            heapPush(queue, {point, cost, direction: index,
+            heapPush(queue, {point, cost, direction: index, matched, run,
                 score: cost + Math.abs(point[0] - finish[0]) + Math.abs(point[1] - finish[1]), key: nextKey});
         });
     }

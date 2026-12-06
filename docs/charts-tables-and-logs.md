@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-06 -->
 # Charts, tables, and logs
+
+For input formats and a single example that draws S11 as a line plot, Smith chart, and table, see the [Charts, tables, and logs reference](./reference/charts-and-tables.md).
 
 [Output-unit options](./output-units.md) let `.out()` supply already converted
 measurement tables. Original unit-selected tables bypass the legacy default
@@ -110,7 +112,13 @@ nP.lineChart({
 
 ### Returned API
 
-`nP.lineChart()` returns an object for working with the chart it just added to the page. It contains DOM elements and methods for changing their styles. It does not return the input data or an image.
+**Signature**
+
+```js
+nP.lineChart(options = {})
+```
+
+**Returns** an object with the mounted chart elements and their styling methods.
 
 ```js
 var chart = nP.lineChart({ title: 'Example' });
@@ -127,26 +135,37 @@ The returned element properties are:
 | --- | --- |
 | `container` | Outer HTML `div` containing the chart and its copy button. |
 | `svg` | Chart SVG element. |
-| `background`, `chartBackground` | The same SVG background rectangle. |
-| `title`, `txtChartTitle` | The same chart-title text element. |
+| `background` | SVG background rectangle. |
+| `chartBackground` | Alias of `background`. |
+| `title` | Chart title text element. |
+| `txtChartTitle` | Alias of `title`. |
 | `plotBorder` | Border around the plot area. |
-| `txtXAxisTitle`, `txtYAxisTitle` | Axis-title text elements. |
+| `txtXAxisTitle` | Horizontal axis title element. |
+| `txtYAxisTitle` | Vertical axis title element. |
 | `txtChartLabels` | Array of trace-label text elements; empty when labels are hidden. |
-| `xAxisGroup`, `yAxisGroup` | SVG axis groups. |
-| `xGridGroup`, `yGridGroup` | SVG grid groups. |
+| `xAxisGroup` | Horizontal SVG axis group. |
+| `yAxisGroup` | Vertical SVG axis group. |
+| `xGridGroup` | SVG grid group for horizontal-axis ticks. |
+| `yGridGroup` | SVG grid group for vertical-axis ticks. |
 
 The style methods accept a CSS declaration string, such as `'fill:red;font-style:italic'`, or an object, such as `{ fill: 'red', fontStyle: 'italic' }`:
 
 | Method | What it styles |
 | --- | --- |
-| `setBackgroundStyle()`, `setChartBackgroundStyle()` | Chart background; these are aliases. |
-| `setTitleStyle()`, `setTxtChartTitleStyle()` | Chart title; these are aliases. |
-| `setPlotBorderStyle()` | Plot border. |
-| `setTxtXAxisTitleStyle()`, `setTxtYAxisTitleStyle()` | Axis titles. |
-| `setTxtXAxisNumbersStyle()`, `setTxtYAxisNumbersStyle()` | Axis tick labels. |
-| `setXAxisLineStyle()`, `setYAxisLineStyle()` | Axis lines and ticks. |
-| `setXGridLineStyle()`, `setYGridLineStyle()` | Grid lines. |
-| `setTxtChartLabelsStyle()` | Trace labels. |
+| `setBackgroundStyle(style)` | Chart background. |
+| `setChartBackgroundStyle(style)` | Alias of `setBackgroundStyle(style)`. |
+| `setTitleStyle(style)` | Chart title. |
+| `setTxtChartTitleStyle(style)` | Alias of `setTitleStyle(style)`. |
+| `setPlotBorderStyle(style)` | Plot border. |
+| `setTxtXAxisTitleStyle(style)` | Horizontal axis title. |
+| `setTxtYAxisTitleStyle(style)` | Vertical axis title. |
+| `setTxtXAxisNumbersStyle(style)` | Horizontal axis tick labels. |
+| `setTxtYAxisNumbersStyle(style)` | Vertical axis tick labels. |
+| `setXAxisLineStyle(style)` | Horizontal axis line and ticks. |
+| `setYAxisLineStyle(style)` | Vertical axis line and ticks. |
+| `setXGridLineStyle(style)` | Grid lines at horizontal-axis ticks. |
+| `setYGridLineStyle(style)` | Grid lines at vertical-axis ticks. |
+| `setTxtChartLabelsStyle(style)` | Trace labels. |
 
 These methods change the existing display. Their return value is `undefined`; keep the `chart` object if you want to make more changes later.
 
@@ -228,7 +247,13 @@ For multiple traces, add more adjacent pairs, for example `out('s11Re', 's11Im',
 
 ### Returned API
 
-`nP.smithChart()` returns an object containing DOM elements and methods for styling the chart it just added to the page.
+**Signature**
+
+```js
+nP.smithChart(options = {})
+```
+
+**Returns** an object with the mounted Smith chart elements and their styling methods.
 
 ```js
 var smith = nP.smithChart({ title: 'Input reflection' });
@@ -242,8 +267,10 @@ smith.setSmithGridStyle('stroke:#bbb');
 | --- | --- |
 | `container` | Outer HTML `div` containing the chart and its copy button. |
 | `svg` | Smith-chart SVG element. |
-| `background`, `chartBackground` | The same SVG background rectangle. |
-| `title`, `txtChartTitle` | The same chart-title text element. |
+| `background` | SVG background rectangle. |
+| `chartBackground` | Alias of `background`. |
+| `title` | Chart title text element. |
+| `txtChartTitle` | Alias of `title`. |
 | `unitCircle` | Unit-circle outline. |
 | `smithGridGroup` | SVG group containing resistance and reactance grid lines. |
 | `traceGroup` | SVG group containing plotted traces. |
@@ -252,11 +279,13 @@ smith.setSmithGridStyle('stroke:#bbb');
 
 | Method | What it styles |
 | --- | --- |
-| `setBackgroundStyle()`, `setChartBackgroundStyle()` | Chart background; these are aliases. |
-| `setTitleStyle()`, `setTxtChartTitleStyle()` | Chart title; these are aliases. |
-| `setUnitCircleStyle()` | Unit-circle outline. |
-| `setSmithGridStyle()` | Resistance and reactance grid lines. |
-| `setTxtChartLabelsStyle()` | Trace labels. |
+| `setBackgroundStyle(style)` | Chart background. |
+| `setChartBackgroundStyle(style)` | Alias of `setBackgroundStyle(style)`. |
+| `setTitleStyle(style)` | Chart title. |
+| `setTxtChartTitleStyle(style)` | Alias of `setTitleStyle(style)`. |
+| `setUnitCircleStyle(style)` | Unit-circle outline. |
+| `setSmithGridStyle(style)` | Resistance and reactance grid lines. |
+| `setTxtChartLabelsStyle(style)` | Trace labels. |
 
 Each style method accepts a CSS declaration string or an object of CSS properties, as in the examples above. It changes the existing chart and returns `undefined`.
 
@@ -322,7 +351,13 @@ The table scales its first numeric column for display without changing the suppl
 
 ### Returned API
 
-`nP.lineTable()` returns an object containing DOM elements and methods for styling the table it just added to the page.
+**Signature**
+
+```js
+nP.lineTable(options = {})
+```
+
+**Returns** an object with the mounted table elements and their styling methods.
 
 ```js
 var table = nP.lineTable({ title: 'Sample data' });
@@ -336,19 +371,23 @@ table.setTableBorderStyle('stroke:#666;stroke-width:2');
 | --- | --- |
 | `container` | Outer HTML `div` containing the table and its copy buttons. |
 | `svg` | Table SVG element. |
-| `background`, `tableBackground` | The same SVG background rectangle. |
-| `title`, `txtTableTitle` | The same table-title text element. |
+| `background` | SVG background rectangle. |
+| `tableBackground` | Alias of `background`. |
+| `title` | Table title text element. |
+| `txtTableTitle` | Alias of `title`. |
 | `tableBorder` | Border around the table. |
 | `txtHeaders` | Array of header-cell text elements. |
 | `txtData` | Array of data-cell text elements. |
 
 | Method | What it styles |
 | --- | --- |
-| `setBackgroundStyle()`, `setTableBackgroundStyle()` | Table background; these are aliases. |
-| `setTitleStyle()`, `setTxtTableTitleStyle()` | Table title; these are aliases. |
-| `setTableBorderStyle()` | Table border. |
-| `setTxtTableHeadersStyle()` | Header-cell text. |
-| `setTxtTableDataStyle()` | Data-cell text. |
+| `setBackgroundStyle(style)` | Table background. |
+| `setTableBackgroundStyle(style)` | Alias of `setBackgroundStyle(style)`. |
+| `setTitleStyle(style)` | Table title. |
+| `setTxtTableTitleStyle(style)` | Alias of `setTitleStyle(style)`. |
+| `setTableBorderStyle(style)` | Table border. |
+| `setTxtTableHeadersStyle(style)` | Header-cell text. |
+| `setTxtTableDataStyle(style)` | Data-cell text. |
 
 Each style method accepts a CSS declaration string or an object of CSS properties, as in the examples above. It changes the existing table and returns `undefined`.
 
@@ -360,10 +399,13 @@ Each style method accepts a CSS declaration string or an object of CSS propertie
 | `mount` | CSS selector or DOM element that receives the display; defaults to `'body'`. |
 | `title` | Text above the chart or table. |
 | `metricPrefix` | Scale applied to the first numeric column for display; defaults to `'giga'`. |
-| `width`, `height` | Requested chart size; charts fit narrower mounts when needed. |
-| `fontFamily`, `fontSize` | Display typography. |
+| `width` | Requested chart width. Charts fit narrower mounts when needed. |
+| `height` | Requested chart height. |
+| `fontFamily` | Display typeface. |
+| `fontSize` | Display text size. |
 | `backgroundColor` | Background color used when copying a PNG; `'transparent'` is the default. |
-| `containerId`, `svgId` | Optional IDs for the generated container and SVG. |
+| `containerId` | Optional ID for the generated container. |
+| `svgId` | Optional ID for the generated SVG. |
 
 `width` and `height` are chart options; `lineTable()` sizes itself from its rows and columns. Legacy option names such as `chartTitle`, `tableTitle`, and `pngBackground` remain supported. The returned-API sections above list the available styling methods.
 
@@ -379,7 +421,16 @@ See [Schematics](./schematics.md) for circuit drawings, shape guidance, node dot
 
 ## Quick output with `nP.log()`
 
-`nP.log(value)` adds a readable result to the page. Use it when you want to inspect a value while building a circuit, without setting up a chart or table. It takes **one value per call**.
+**Signature**
+
+```js
+nP.log(
+    value,
+    options = {}
+)
+```
+
+Pass one value per call. Use the optional `mount` setting to choose where the output appears.
 
 ### Values it can display
 

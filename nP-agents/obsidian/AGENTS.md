@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 
 ## Read this complete file first
 
@@ -171,6 +171,7 @@ impedances between their terminals, not automatic connections to ground.
 | `trf4Port(N, options)` | Ideal four-port transformer; N defaults to 0.5; winding pairs 1–3 and 2–4. |
 | `trfAuto()` | Three-port center-tapped autotransformer; port 1 center tap, 2/3 winding ends. Full winding to half winding is 2:1. |
 | `V(voltage, options)` (optional) | Floating two-terminal DC source; default 1 V; positive terminal 1 relative to terminal 2. |
+| `paV(voltage, options)` (newer standalone only) | Ground-referenced shunt DC source with two through ports. The pinned worker lacks this constructor. |
 
 Numeric validation in current standalone bundles covers R/L/C and their
 combined forms, ideal lines, transformers, ideal fixtures and Chebyshev helpers.
@@ -222,7 +223,9 @@ Standalone bundles that support the trailing `{analysis: {...}}` options
 object can request `dc`, `noise`, `intermodulation` and `detection` from
 `nodal()` or `cascade()`, with tables read through `network.out()`. The pinned
 Obsidian worker lacks this API. Use only the network and output methods
-available in the installed plugin.
+available in the installed plugin. The standalone DC port-voltage request
+`{analysis: {dc: {port: 1, voltage: 75}}}` and the closed-circuit `['out']`
+row also require a newer runtime.
 
 Use `nP.nodal(...)` for explicit wiring, branches and multiport networks.
 Current standalone bundles accept named rows such as `['R1', r1, 1, 2]` to fix
@@ -231,6 +234,8 @@ a schematic designator. The pinned Obsidian worker uses `[r1, 1, 2]`.
 Standalone nodal drawing suffixes, alignment rows and crossover rows such as
 `[36, 21, 'cross']` require a newer runtime than the pinned Obsidian worker.
 Use `nP.cascade(first, second, ...)` for two-port stages in signal-flow order.
+Standalone bundles may accept a final one-port termination in `cascade()`.
+The pinned worker requires two-port stages.
 `first.cas(second)` connects two two-ports and returns a new nPort. Name that
 result before another `.cas()` call. A completed network may be used as a
 component in a larger network with its declared external port order.

@@ -1,7 +1,9 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-06 -->
 # Microstrip
 
 Physical microstrip constructors use substrate, conductor, and geometry inputs to produce frequency-dependent n-ports. Use lowercase names such as `nP.mlin()` for these models. For a lossless line with no physical substrate, use [`nP.Tlin()`](./ideal-components.md#a-lossless-line).
+
+The [Transmission lines and coupled lines reference](./reference/transmission-lines.md) gives the full line options and shows how to measure the through, coupled, and isolated ports.
 
 ## Units and common defaults
 
@@ -31,12 +33,12 @@ nP.lineChart({
 
 | Constructor | Ports | Default geometry | Main options |
 | --- | ---: | --- | --- |
-| `nP.mlin()` | 2 | 23 mil width, 0.5 in length | `width`, `length` |
-| `nP.mclin()` | 4 | 19.1155 mil width, 5.82185 mil gap, 719.794 mil length | `width`, `spacing`, `length` |
-| `nP.mtee()` | 3 | Three 23 mil arms | `commonWidth`, `branch1Width`, `branch2Width` |
-| `nP.mstep()` | 2 | 46 mil input, 23 mil output | `inputWidth`, `outputWidth` |
-| `nP.mbend()` | 2 | 23 mil width, no miter | `width`, `miterLength` |
-| `nP.mcross()` | 4 | Four 23 mil arms | `leftWidth`, `topWidth`, `rightWidth`, `bottomWidth` |
+| `nP.mlin()` | 2 | 23 mil width, 0.5 in length | `width`<br>`length` |
+| `nP.mclin()` | 4 | 19.1155 mil width, 5.82185 mil gap, 719.794 mil length | `width`<br>`spacing`<br>`length` |
+| `nP.mtee()` | 3 | Three 23 mil arms | `commonWidth`<br>`branch1Width`<br>`branch2Width` |
+| `nP.mstep()` | 2 | 46 mil input, 23 mil output | `inputWidth`<br>`outputWidth` |
+| `nP.mbend()` | 2 | 23 mil width, no miter | `width`<br>`miterLength` |
+| `nP.mcross()` | 4 | Four 23 mil arms | `leftWidth`<br>`topWidth`<br>`rightWidth`<br>`bottomWidth` |
 
 All six accept the common substrate and material options above. `mclin()` uses the clockwise coupled-line order: port 1 upper left, port 2 upper right, port 3 lower right, port 4 lower left. `mtee()` uses port 1 as the common arm and ports 2 and 3 as branches, matching ideal `Tee()`.
 
@@ -54,9 +56,9 @@ var coupled = nP.mclin({spacing: 10 * 25.4e-6});
 
 | Constructor | Ports | Default geometry | Main options |
 | --- | ---: | --- | --- |
-| `nP.mtfr()` | 2 | 50 Ω/square, 10 × 10 mil film | `ohmsPerSquare`, `width`, `length`, `temperatureCoefficient` |
-| `nP.mvgnd()` | 1 | 100 µm diameter, 25 mil height | `diameter`, `height`, `resistivity` |
-| `nP.mvia()` | 2 | 100 µm diameter, 25 mil connection height, no pads or stubs | `diameter`, `connectionHeight`, `padDiameter`, `antipadDiameter` |
+| `nP.mtfr()` | 2 | 50 Ω/square, 10 × 10 mil film | `ohmsPerSquare`<br>`width`<br>`length`<br>`temperatureCoefficient` |
+| `nP.mvgnd()` | 1 | 100 µm diameter, 25 mil height | `diameter`<br>`height`<br>`resistivity` |
+| `nP.mvia()` | 2 | 100 µm diameter, 25 mil connection height, no pads or stubs | `diameter`<br>`connectionHeight`<br>`padDiameter`<br>`antipadDiameter` |
 
 `mtfr()` also uses a 25 mil substrate, relative permittivity 10, and loss tangent 0.001 by default. Its temperature coefficient defaults to zero. The vias default to copper resistivity; `mvia()` also defaults to relative permittivity 10.
 
@@ -68,7 +70,16 @@ var transition = nP.mvia({diameter: 200e-6});
 
 ## Inspect a physical model
 
-These constructors return ordinary n-ports with `.out(...)`. They also expose `.physicalModel` metadata describing the model family, geometry, material, and analysis settings:
+**Returns** an nPort with the additional `.physicalModel` metadata.
+
+| Member | Value |
+| --- | --- |
+| `.out(...selectors)` | Measurement table for the selected quantities. |
+| `.physicalModel.geometry` | Resolved dimensions. |
+| `.physicalModel.material` | Resolved substrate and conductor properties. |
+| `.physicalModel.analysis` | Per-frequency model data for lines and coupled lines. |
+
+Read the geometry and material for a line as shown below.
 
 ```js
 var line = nP.mlin();

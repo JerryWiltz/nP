@@ -1,4 +1,4 @@
-// Modified: 2026-11-16
+// Modified: 2026-12-04
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -69,4 +69,17 @@ test('source symbols render from drawing metadata without S-parameters or a freq
     } finally {
         nP.global.fList = frequencies;
     }
+});
+
+test('paV has a distinct symbol with horizontal through ports and a grounded source', () => {
+    const filename = catalog.constructors.paV;
+    assert.equal(filename, 'parallel-voltage-source.svg');
+    const source = readFileSync(new URL('../schematics/symbols/' + filename, import.meta.url), 'utf8');
+    const canonical = parseSymbol(source, filename);
+    assert.deepEqual(canonical.ports, {1: {x: 120, y: 70}, 2: {x: 160, y: 70}});
+    const supply = nP.paV(75);
+    const runtime = schematicSymbols[supply._schematic.symbol];
+    assert.deepEqual(runtime.leads, [[[120, 70], [140, 70]], [[160, 70], [140, 70]]]);
+    assert.equal(runtime.geometry, canonical.geometry);
+    assert.match(schematicSvg(supply), /75 V/);
 });

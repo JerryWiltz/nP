@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-04 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -14,7 +14,7 @@
     p { line-height: 1.5; }
     nav a { margin-right: 1.5rem; }
     main { overflow-x: auto; }
-    .symbol-sheet { display: block; width: 520px; height: 25500px; }
+    .symbol-sheet { display: block; width: 520px; height: 25790px; }
     a { color: #13558d; }
     a:focus-visible { outline: 3px solid #13558d; outline-offset: 2px; }
   </style>
@@ -22,13 +22,13 @@
 <body>
   <header>
     <h1>Canonical symbols</h1>
-    <p>All 83 canonical SVGs, ordered like the Guide API. Select a symbol to open its editable source drawing.</p>
+    <p>All 84 canonical SVGs, ordered like the Guide API. Select a symbol to open its editable source drawing.</p>
     <nav aria-label="Symbol groups"><a href="#rf">RF constructors</a><a href="#digital">Digital signals</a><a href="#math">Math</a><a href="#combining">Circuit combining</a><a href="#sources">Source primitives</a><a href="#devices">Transistors</a><a href="#specialized-diodes">Specialized diodes</a></nav>
   </header>
   <main>
-    <svg class="symbol-sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 25500" role="img" aria-labelledby="sheet-title sheet-description">
+    <svg class="symbol-sheet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 25790" role="img" aria-labelledby="sheet-title sheet-description">
       <title id="sheet-title">Canonical nPort symbols</title>
-      <desc id="sheet-description">All 83 canonical symbols in Guide API order on one shared SVG canvas.</desc>
+      <desc id="sheet-description">All 84 canonical symbols in Guide API order on one shared SVG canvas.</desc>
       <rect width="100%" height="100%" fill="#ffffff"/>
       <g fill="#202020" font-family="Arial, Helvetica, sans-serif">
     <text id="rf" x="40" y="50" font-size="22" font-weight="bold">RF constructors (51)</text>
@@ -463,7 +463,7 @@
 {{SYMBOL:nodal.svg}}
       </g>
     </a>
-    <text id="sources" x="40" y="18260" font-size="22" font-weight="bold">Source primitives (6)</text>
+    <text id="sources" x="40" y="18260" font-size="22" font-weight="bold">Source primitives (7)</text>
     <text x="40" y="18310" font-size="16">V() — DC voltage source</text>
     <text x="480" y="18330" font-size="13" text-anchor="end">voltage-source.svg</text>
     <a href="../schematics/symbols/voltage-source.svg" aria-label="Open voltage-source.svg">
@@ -471,159 +471,166 @@
 {{SYMBOL:voltage-source.svg}}
       </g>
     </a>
-    <text x="40" y="18600" font-size="16">I — symbol only</text>
-    <text x="480" y="18620" font-size="13" text-anchor="end">current-source.svg</text>
+    <text x="40" y="18600" font-size="16">paV() — shunt DC voltage source</text>
+    <text x="480" y="18620" font-size="13" text-anchor="end">parallel-voltage-source.svg</text>
+    <a href="../schematics/symbols/parallel-voltage-source.svg" aria-label="Open parallel-voltage-source.svg">
+      <g data-symbol-source="parallel-voltage-source.svg" transform="translate(120 18630)">
+{{SYMBOL:parallel-voltage-source.svg}}
+      </g>
+    </a>
+    <text x="40" y="18890" font-size="16">I — symbol only</text>
+    <text x="480" y="18910" font-size="13" text-anchor="end">current-source.svg</text>
     <a href="../schematics/symbols/current-source.svg" aria-label="Open current-source.svg">
-      <g data-symbol-source="current-source.svg" transform="translate(120 18630)">
+      <g data-symbol-source="current-source.svg" transform="translate(120 18920)">
 {{SYMBOL:current-source.svg}}
       </g>
     </a>
-    <text x="40" y="18890" font-size="16">VCVS — symbol only</text>
-    <text x="480" y="18910" font-size="13" text-anchor="end">voltage-controlled-voltage-source.svg</text>
+    <text x="40" y="19180" font-size="16">VCVS — symbol only</text>
+    <text x="480" y="19200" font-size="13" text-anchor="end">voltage-controlled-voltage-source.svg</text>
     <a href="../schematics/symbols/voltage-controlled-voltage-source.svg" aria-label="Open voltage-controlled-voltage-source.svg">
-      <g data-symbol-source="voltage-controlled-voltage-source.svg" transform="translate(120 18920)">
+      <g data-symbol-source="voltage-controlled-voltage-source.svg" transform="translate(120 19210)">
 {{SYMBOL:voltage-controlled-voltage-source.svg}}
       </g>
     </a>
-    <text x="40" y="19180" font-size="16">VCCS — symbol only</text>
-    <text x="480" y="19200" font-size="13" text-anchor="end">voltage-controlled-current-source.svg</text>
+    <text x="40" y="19470" font-size="16">VCCS — symbol only</text>
+    <text x="480" y="19490" font-size="13" text-anchor="end">voltage-controlled-current-source.svg</text>
     <a href="../schematics/symbols/voltage-controlled-current-source.svg" aria-label="Open voltage-controlled-current-source.svg">
-      <g data-symbol-source="voltage-controlled-current-source.svg" transform="translate(120 19210)">
+      <g data-symbol-source="voltage-controlled-current-source.svg" transform="translate(120 19500)">
 {{SYMBOL:voltage-controlled-current-source.svg}}
       </g>
     </a>
-    <text x="40" y="19470" font-size="16">CCVS — symbol only</text>
-    <text x="480" y="19490" font-size="13" text-anchor="end">current-controlled-voltage-source.svg</text>
+    <text x="40" y="19760" font-size="16">CCVS — symbol only</text>
+    <text x="480" y="19780" font-size="13" text-anchor="end">current-controlled-voltage-source.svg</text>
     <a href="../schematics/symbols/current-controlled-voltage-source.svg" aria-label="Open current-controlled-voltage-source.svg">
-      <g data-symbol-source="current-controlled-voltage-source.svg" transform="translate(120 19500)">
+      <g data-symbol-source="current-controlled-voltage-source.svg" transform="translate(120 19790)">
 {{SYMBOL:current-controlled-voltage-source.svg}}
       </g>
     </a>
-    <text x="40" y="19760" font-size="16">CCCS — symbol only</text>
-    <text x="480" y="19780" font-size="13" text-anchor="end">current-controlled-current-source.svg</text>
+    <text x="40" y="20050" font-size="16">CCCS — symbol only</text>
+    <text x="480" y="20070" font-size="13" text-anchor="end">current-controlled-current-source.svg</text>
     <a href="../schematics/symbols/current-controlled-current-source.svg" aria-label="Open current-controlled-current-source.svg">
-      <g data-symbol-source="current-controlled-current-source.svg" transform="translate(120 19790)">
+      <g data-symbol-source="current-controlled-current-source.svg" transform="translate(120 20080)">
 {{SYMBOL:current-controlled-current-source.svg}}
       </g>
     </a>
-    <text id="devices" x="40" y="20170" font-size="22" font-weight="bold">Transistors (12)</text>
-    <text x="40" y="20220" font-size="16">NPN — three-port bipolar transistor</text>
-    <text x="480" y="20240" font-size="13" text-anchor="end">npn.svg</text>
+    <text id="devices" x="40" y="20460" font-size="22" font-weight="bold">Transistors (12)</text>
+    <text x="40" y="20510" font-size="16">NPN — three-port bipolar transistor</text>
+    <text x="480" y="20530" font-size="13" text-anchor="end">npn.svg</text>
     <a href="../schematics/symbols/npn.svg" aria-label="Open npn.svg">
-      <g data-symbol-source="npn.svg" transform="translate(120 20260)">
+      <g data-symbol-source="npn.svg" transform="translate(120 20550)">
 {{SYMBOL:npn.svg}}
       </g>
     </a>
-    <text x="40" y="20520" font-size="16">PNP — three-port bipolar transistor</text>
-    <text x="480" y="20540" font-size="13" text-anchor="end">pnp.svg</text>
+    <text x="40" y="20810" font-size="16">PNP — three-port bipolar transistor</text>
+    <text x="480" y="20830" font-size="13" text-anchor="end">pnp.svg</text>
     <a href="../schematics/symbols/pnp.svg" aria-label="Open pnp.svg">
-      <g data-symbol-source="pnp.svg" transform="translate(120 20560)">
+      <g data-symbol-source="pnp.svg" transform="translate(120 20850)">
 {{SYMBOL:pnp.svg}}
       </g>
     </a>
-    <text x="40" y="20820" font-size="16">NJF, MESFET, HEMT — shared N-channel FET</text>
-    <text x="480" y="20840" font-size="13" text-anchor="end">njf.svg</text>
+    <text x="40" y="21110" font-size="16">NJF, MESFET, HEMT — shared N-channel FET</text>
+    <text x="480" y="21130" font-size="13" text-anchor="end">njf.svg</text>
     <a href="../schematics/symbols/njf.svg" aria-label="Open njf.svg">
-      <g data-symbol-source="njf.svg" transform="translate(120 20860)">
+      <g data-symbol-source="njf.svg" transform="translate(120 21150)">
 {{SYMBOL:njf.svg}}
       </g>
     </a>
-    <text x="40" y="21120" font-size="16">PJF — P-channel JFET</text>
-    <text x="480" y="21140" font-size="13" text-anchor="end">pjf.svg</text>
+    <text x="40" y="21410" font-size="16">PJF — P-channel JFET</text>
+    <text x="480" y="21430" font-size="13" text-anchor="end">pjf.svg</text>
     <a href="../schematics/symbols/pjf.svg" aria-label="Open pjf.svg">
-      <g data-symbol-source="pjf.svg" transform="translate(120 21160)">
+      <g data-symbol-source="pjf.svg" transform="translate(120 21450)">
 {{SYMBOL:pjf.svg}}
       </g>
     </a>
-    <text x="40" y="21420" font-size="16">NMOS — N enhancement, 3 terminals</text>
-    <text x="480" y="21440" font-size="13" text-anchor="end">nmos.svg</text>
+    <text x="40" y="21710" font-size="16">NMOS — N enhancement, 3 terminals</text>
+    <text x="480" y="21730" font-size="13" text-anchor="end">nmos.svg</text>
     <a href="../schematics/symbols/nmos.svg" aria-label="Open nmos.svg">
-      <g data-symbol-source="nmos.svg" transform="translate(120 21460)">
+      <g data-symbol-source="nmos.svg" transform="translate(120 21750)">
 {{SYMBOL:nmos.svg}}
       </g>
     </a>
-    <text x="40" y="21720" font-size="16">PMOS — P enhancement, 3 terminals</text>
-    <text x="480" y="21740" font-size="13" text-anchor="end">pmos.svg</text>
+    <text x="40" y="22010" font-size="16">PMOS — P enhancement, 3 terminals</text>
+    <text x="480" y="22030" font-size="13" text-anchor="end">pmos.svg</text>
     <a href="../schematics/symbols/pmos.svg" aria-label="Open pmos.svg">
-      <g data-symbol-source="pmos.svg" transform="translate(120 21760)">
+      <g data-symbol-source="pmos.svg" transform="translate(120 22050)">
 {{SYMBOL:pmos.svg}}
       </g>
     </a>
-    <text x="40" y="22020" font-size="16">NMOS({body: 'external'}) — N enhancement, 4 terminals</text>
-    <text x="480" y="22040" font-size="13" text-anchor="end">nmos-four-terminal.svg</text>
+    <text x="40" y="22310" font-size="16">NMOS({body: 'external'}) — N enhancement, 4 terminals</text>
+    <text x="480" y="22330" font-size="13" text-anchor="end">nmos-four-terminal.svg</text>
     <a href="../schematics/symbols/nmos-four-terminal.svg" aria-label="Open nmos-four-terminal.svg">
-      <g data-symbol-source="nmos-four-terminal.svg" transform="translate(120 22060)">
+      <g data-symbol-source="nmos-four-terminal.svg" transform="translate(120 22350)">
 {{SYMBOL:nmos-four-terminal.svg}}
       </g>
     </a>
-    <text x="40" y="22320" font-size="16">PMOS({body: 'external'}) — P enhancement, 4 terminals</text>
-    <text x="480" y="22340" font-size="13" text-anchor="end">pmos-four-terminal.svg</text>
+    <text x="40" y="22610" font-size="16">PMOS({body: 'external'}) — P enhancement, 4 terminals</text>
+    <text x="480" y="22630" font-size="13" text-anchor="end">pmos-four-terminal.svg</text>
     <a href="../schematics/symbols/pmos-four-terminal.svg" aria-label="Open pmos-four-terminal.svg">
-      <g data-symbol-source="pmos-four-terminal.svg" transform="translate(120 22360)">
+      <g data-symbol-source="pmos-four-terminal.svg" transform="translate(120 22650)">
 {{SYMBOL:pmos-four-terminal.svg}}
       </g>
     </a>
-    <text x="40" y="22620" font-size="16">NMOSD — N depletion, 3 terminals, symbol only</text>
-    <text x="480" y="22640" font-size="13" text-anchor="end">nmos-depletion.svg</text>
+    <text x="40" y="22910" font-size="16">NMOSD — N depletion, 3 terminals, symbol only</text>
+    <text x="480" y="22930" font-size="13" text-anchor="end">nmos-depletion.svg</text>
     <a href="../schematics/symbols/nmos-depletion.svg" aria-label="Open nmos-depletion.svg">
-      <g data-symbol-source="nmos-depletion.svg" transform="translate(120 22660)">
+      <g data-symbol-source="nmos-depletion.svg" transform="translate(120 22950)">
 {{SYMBOL:nmos-depletion.svg}}
       </g>
     </a>
-    <text x="40" y="22920" font-size="16">PMOSD — P depletion, 3 terminals, symbol only</text>
-    <text x="480" y="22940" font-size="13" text-anchor="end">pmos-depletion.svg</text>
+    <text x="40" y="23210" font-size="16">PMOSD — P depletion, 3 terminals, symbol only</text>
+    <text x="480" y="23230" font-size="13" text-anchor="end">pmos-depletion.svg</text>
     <a href="../schematics/symbols/pmos-depletion.svg" aria-label="Open pmos-depletion.svg">
-      <g data-symbol-source="pmos-depletion.svg" transform="translate(120 22960)">
+      <g data-symbol-source="pmos-depletion.svg" transform="translate(120 23250)">
 {{SYMBOL:pmos-depletion.svg}}
       </g>
     </a>
-    <text x="40" y="23220" font-size="16">NMOSD4 — N depletion, 4 terminals, symbol only</text>
-    <text x="480" y="23240" font-size="13" text-anchor="end">nmos-depletion-four-terminal.svg</text>
+    <text x="40" y="23510" font-size="16">NMOSD4 — N depletion, 4 terminals, symbol only</text>
+    <text x="480" y="23530" font-size="13" text-anchor="end">nmos-depletion-four-terminal.svg</text>
     <a href="../schematics/symbols/nmos-depletion-four-terminal.svg" aria-label="Open nmos-depletion-four-terminal.svg">
-      <g data-symbol-source="nmos-depletion-four-terminal.svg" transform="translate(120 23260)">
+      <g data-symbol-source="nmos-depletion-four-terminal.svg" transform="translate(120 23550)">
 {{SYMBOL:nmos-depletion-four-terminal.svg}}
       </g>
     </a>
-    <text x="40" y="23520" font-size="16">PMOSD4 — P depletion, 4 terminals, symbol only</text>
-    <text x="480" y="23540" font-size="13" text-anchor="end">pmos-depletion-four-terminal.svg</text>
+    <text x="40" y="23810" font-size="16">PMOSD4 — P depletion, 4 terminals, symbol only</text>
+    <text x="480" y="23830" font-size="13" text-anchor="end">pmos-depletion-four-terminal.svg</text>
     <a href="../schematics/symbols/pmos-depletion-four-terminal.svg" aria-label="Open pmos-depletion-four-terminal.svg">
-      <g data-symbol-source="pmos-depletion-four-terminal.svg" transform="translate(120 23560)">
+      <g data-symbol-source="pmos-depletion-four-terminal.svg" transform="translate(120 23850)">
 {{SYMBOL:pmos-depletion-four-terminal.svg}}
       </g>
     </a>
-    <text id="specialized-diodes" x="40" y="23900" font-size="22" font-weight="bold">Specialized diodes (5)</text>
-    <text x="40" y="23950" font-size="16">Schottky — symbol only</text>
-    <text x="480" y="23970" font-size="13" text-anchor="end">schottky-diode.svg</text>
+    <text id="specialized-diodes" x="40" y="24190" font-size="22" font-weight="bold">Specialized diodes (5)</text>
+    <text x="40" y="24240" font-size="16">Schottky — symbol only</text>
+    <text x="480" y="24260" font-size="13" text-anchor="end">schottky-diode.svg</text>
     <a href="../schematics/symbols/schottky-diode.svg" aria-label="Open schottky-diode.svg">
-      <g data-symbol-source="schottky-diode.svg" transform="translate(150 23990)">
+      <g data-symbol-source="schottky-diode.svg" transform="translate(150 24280)">
 {{SYMBOL:schottky-diode.svg}}
       </g>
     </a>
-    <text x="40" y="24250" font-size="16">Zener — symbol only</text>
-    <text x="480" y="24270" font-size="13" text-anchor="end">zener-diode.svg</text>
+    <text x="40" y="24540" font-size="16">Zener — symbol only</text>
+    <text x="480" y="24560" font-size="13" text-anchor="end">zener-diode.svg</text>
     <a href="../schematics/symbols/zener-diode.svg" aria-label="Open zener-diode.svg">
-      <g data-symbol-source="zener-diode.svg" transform="translate(150 24290)">
+      <g data-symbol-source="zener-diode.svg" transform="translate(150 24580)">
 {{SYMBOL:zener-diode.svg}}
       </g>
     </a>
-    <text x="40" y="24550" font-size="16">Varactor — symbol only</text>
-    <text x="480" y="24570" font-size="13" text-anchor="end">varactor-diode.svg</text>
+    <text x="40" y="24840" font-size="16">Varactor — symbol only</text>
+    <text x="480" y="24860" font-size="13" text-anchor="end">varactor-diode.svg</text>
     <a href="../schematics/symbols/varactor-diode.svg" aria-label="Open varactor-diode.svg">
-      <g data-symbol-source="varactor-diode.svg" transform="translate(150 24590)">
+      <g data-symbol-source="varactor-diode.svg" transform="translate(150 24880)">
 {{SYMBOL:varactor-diode.svg}}
       </g>
     </a>
-    <text x="40" y="24850" font-size="16">NoiseDiode() — avalanche noise diode</text>
-    <text x="480" y="24870" font-size="13" text-anchor="end">noise-diode.svg</text>
+    <text x="40" y="25140" font-size="16">NoiseDiode() — avalanche noise diode</text>
+    <text x="480" y="25160" font-size="13" text-anchor="end">noise-diode.svg</text>
     <a href="../schematics/symbols/noise-diode.svg" aria-label="Open noise-diode.svg">
-      <g data-symbol-source="noise-diode.svg" transform="translate(150 24890)">
+      <g data-symbol-source="noise-diode.svg" transform="translate(150 25180)">
 {{SYMBOL:noise-diode.svg}}
       </g>
     </a>
-    <text x="40" y="25150" font-size="16">PIN() — PIN diode</text>
-    <text x="480" y="25170" font-size="13" text-anchor="end">pin-diode.svg</text>
+    <text x="40" y="25440" font-size="16">PIN() — PIN diode</text>
+    <text x="480" y="25460" font-size="13" text-anchor="end">pin-diode.svg</text>
     <a href="../schematics/symbols/pin-diode.svg" aria-label="Open pin-diode.svg">
-      <g data-symbol-source="pin-diode.svg" transform="translate(150 25190)">
+      <g data-symbol-source="pin-diode.svg" transform="translate(150 25480)">
 {{SYMBOL:pin-diode.svg}}
       </g>
     </a>

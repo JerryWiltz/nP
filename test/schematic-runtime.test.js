@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,6 +7,24 @@ import * as nP from '../src/index.js';
 import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
 import {schematicSymbols} from '../src/np-chart/src/schematicSymbols.js';
 import {nodalBlockSymbol} from '../src/np-chart/src/nodalBlockSymbol.js';
+
+test('hiding schematic captions and node numbers retains ports and dots', () => {
+    const path = {paths: ['R1, R(15 Ω) 1 2, R1.2 right port 2', ['out', 1, 2]]};
+    for (const circuit of [path, nP.cascade(nP.R(15), nP.R(25))]) {
+        const dots = {ports: true, nodes: true, terminals: true};
+        const defaults = schematicSvg(circuit, {dots});
+        assert.match(defaults, />1<\/text>/);
+        assert.match(defaults, />Port 1<\/text>/);
+        assert.match(schematicSvg(circuit, {dots, showNodeNumbers: false}), />Port 1<\/text>/);
+        assert.match(schematicSvg(circuit, {dots, showLabels: false}), />1<\/text>/);
+        const options = {dots, showNodeNumbers: false, showLabels: false};
+        const hidden = schematicSvg(circuit, options);
+        const text = new DOMParser().parseFromString(hidden, 'image/svg+xml').getElementsByTagName('text');
+        assert.deepEqual(Array.from(text, label => label.textContent), ['Port 1', 'Port 2']);
+        assert.deepEqual(hidden.match(/data-schematic-dot="[^"]+"/g), defaults.match(/data-schematic-dot="[^"]+"/g));
+        assert.deepEqual(schematicGraph(circuit, options), schematicGraph(circuit));
+    }
+});
 
 test('completed multiport nodal circuits render as blocks inside another circuit', () => {
     nP.global.fList = [2e9];
@@ -24,6 +42,24 @@ test('completed multiport nodal circuits render as blocks inside another circuit
         assert.equal(new DOMParser().parseFromString(svg, 'image/svg+xml')
             .getElementsByTagName('parsererror').length, 0);
         assert.equal(inner._schematic.kind, 'nodal');
+    }
+});
+
+test('a cascade terminates its last wire at the one-port symbol in detail and block views', () => {
+    nP.global.fList = [2e9];
+    const line = nP.R(75), bend = nP.mbend(), short = nP.Short();
+    const customLoad = nP.nodal([line, 7, 9], [short, 9], ['out', 7]);
+    for (const termination of [short, nP.Open(), nP.Load(), customLoad, nP.cascade(line, short)]) {
+        const chain = nP.cascade(line, bend, termination);
+        for (const view of ['detail', 'blocks']) {
+            const graph = schematicGraph(chain, {view});
+            const last = graph.components.at(-1);
+            assert.equal(graph.externalPorts.length, 1);
+            assert.equal(last.ports.length, 1);
+            assert.ok(graph.wires.some(wire => wire.node === last.ports[0].node &&
+                wire.points.some(point => point.every((value, axis) => value === last.ports[0].at[axis]))));
+            assert.doesNotMatch(schematicSvg(chain, {view}), />Port 2</);
+        }
     }
 });
 

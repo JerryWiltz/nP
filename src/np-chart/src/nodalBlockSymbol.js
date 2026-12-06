@@ -1,4 +1,4 @@
-// Modified: 2026-11-06
+// Modified: 2026-12-04
 import {schematicSymbols} from './schematicSymbols.js';
 
 const PORT_SPACING = 80;
@@ -10,7 +10,7 @@ function centeredPositions(start, length, count) {
         start + (length - (count - 1) * PORT_SPACING) / 2 + index * PORT_SPACING);
 }
 
-export function nodalBlockSymbol(portCount, portSides) {
+export function nodalBlockSymbol(portCount, portSides, name = 'nodal') {
     if (!Number.isInteger(portCount) || portCount < 1) {
         throw new RangeError('A nodal block needs at least one electrical port.');
     }
@@ -59,11 +59,12 @@ export function nodalBlockSymbol(portCount, portSides) {
             `<rect x="100" y="60" width="${width}" height="${height}"/>` +
             `<text x="${centerX}" y="${centerY}" font-family="Arial, Helvetica, sans-serif" ` +
             `font-size="13" fill="#202020" stroke="none" text-anchor="middle" ` +
-            `dominant-baseline="middle">nodal</text></g>`};
+            `dominant-baseline="middle">${name}</text></g>`};
 }
 
 export function symbolForSchematicEntry(entry) {
-    if (entry.part?.kind === 'cascade') return schematicSymbols.cascade;
+    if (entry.part?.kind === 'cascade') return entry.nodes.length === 1 ?
+        nodalBlockSymbol(1, undefined, 'cascade') : schematicSymbols.cascade;
     return entry.part?.kind === 'nodal' ? nodalBlockSymbol(entry.nodes.length) :
         schematicSymbols[entry.part?.symbol];
 }

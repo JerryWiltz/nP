@@ -1,4 +1,4 @@
-// Modified: 2026-11-17
+// Modified: 2026-12-04
 import {solveDC} from './dcSolver';
 import {connectionOperatingPoints} from './operatingPointHandoff';
 
@@ -12,10 +12,10 @@ function capabilities(model) {
 
 // An explicit DC supply selects externally determined network bias. Ordinary
 // fixed-Q RF networks without a supply retain their existing composition path.
-export function prepareDcBias(model, components) {
+export function prepareDcBias(model, components, portVoltage) {
     const available = capabilities(model);
-    if (!available.source || !available.nonlinear) return null;
-    const operatingPoint = solveDC(model);
+    if ((!available.source && !portVoltage) || !available.nonlinear) return null;
+    const operatingPoint = solveDC(model, portVoltage);
     return {operatingPoint, components: connectionOperatingPoints(model, components, operatingPoint.operatingPoints)};
 }
 

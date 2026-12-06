@@ -1,5 +1,6 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-06
 import { examples } from './theme/replExamples.js'
+import { publishSchematicGallery, schematicGallery } from './schematicGallery.js'
 
 function replSidebarItems(category) {
     return examples.flatMap(example =>
@@ -13,6 +14,8 @@ const config = {
     title: 'nP Docs',
     description: 'Documentation for the nP project',
     base: '/nP/',
+    vite: { plugins: [schematicGallery()] },
+    buildEnd: publishSchematicGallery,
     markdown: {
         math: true
     },
@@ -26,6 +29,8 @@ const config = {
         nav: [
             { text: "What's new", link: '/whats-new-0-49-0' },
             { text: 'Guide', link: '/agentic-nport' },
+            { text: 'Reference', link: '/reference/', activeMatch: '^/reference(?:/|$)' },
+            { text: 'Schematic gallery', link: '/schematic-gallery' },
             { text: 'REPL', link: '/repl.html', activeMatch: '^$' },
             { text: 'Tech Notes', link: '/tech-notes-s-parameters-for-the-novice', activeMatch: '^/tech-notes' },
             { text: 'npm', link: 'https://www.npmjs.com/package/@jerrywiltz/np' },
@@ -33,6 +38,55 @@ const config = {
             { text: 'GitHub', link: 'https://github.com/JerryWiltz/nP' }
         ],
         sidebar: {
+          '/reference/': [
+            {
+                text: 'Networks',
+                items: [
+                    { text: 'Overview', link: '/reference/' },
+                    { text: 'Networks and analyses', link: '/reference/networks' },
+                    { text: 'nPort result objects', link: '/reference/nport-results' },
+                    { text: 'Network output', link: '/reference/network-output' },
+                    { text: 'Output units and device curves', link: '/reference/output-units-and-curves' }
+                ]
+            },
+            {
+                text: 'Components',
+                items: [
+                    { text: 'Basic components', link: '/reference/basic-components' },
+                    { text: 'Transmission lines and coupled lines', link: '/reference/transmission-lines' },
+                    { text: 'Junctions, transformers, and couplers', link: '/reference/passive-rf-components' },
+                    { text: 'RF building blocks and filter synthesis', link: '/reference/rf-building-blocks' },
+                    { text: 'Diodes', link: '/reference/diodes' },
+                    { text: 'Bipolar transistors', link: '/reference/bipolar-transistors' },
+                    { text: 'Field-effect transistors', link: '/reference/fets' }
+                ]
+            },
+            {
+                text: 'Signals',
+                items: [
+                    { text: 'Time-domain and digital signals', link: '/reference/signals' }
+                ]
+            },
+            {
+                text: 'Math',
+                items: [
+                    { text: 'Engineering math', link: '/reference/engineering-math' }
+                ]
+            },
+            {
+                text: 'Presentation',
+                items: [
+                    { text: 'Charts, tables, and logs', link: '/reference/charts-and-tables' },
+                    { text: 'Schematics', link: '/reference/schematics' }
+                ]
+            },
+            {
+                text: 'Compatibility',
+                items: [
+                    { text: 'Legacy browser API', link: '/reference/legacy-browser-api' }
+                ]
+            }
+          ],
           '/tech-notes': [
             {
                 text: 'Getting Started',
@@ -119,7 +173,8 @@ const config = {
             {
                 text: 'Examples',
                 items: [
-                    { text: 'Circuit examples', link: '/circuit-examples' }
+                    { text: 'Circuit examples', link: '/circuit-examples' },
+                    { text: 'Schematic gallery', link: '/schematic-gallery' }
                 ]
             },
             {
@@ -137,11 +192,11 @@ const config = {
     }
 }
 
-// Match the Guide's actual pages without duplicating its sidebar route list.
-const whatsNewLink = config.themeConfig.nav.find(item => item.text === "What's new").link
+// Highlight the Guide on sidebar pages without a dedicated top-level link.
+const topLevelLinks = new Set(config.themeConfig.nav.filter(item => item.text !== 'Guide').map(item => item.link))
 const guideLinks = config.themeConfig.sidebar['/'].flatMap(group => group.items)
     .map(item => item.link)
-    .filter(link => link !== whatsNewLink)
+    .filter(link => !topLevelLinks.has(link))
     .map(link => link.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 config.themeConfig.nav.find(item => item.text === 'Guide').activeMatch =
     `^(?:${guideLinks.join('|')})(?:\\.html)?/?$`

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-06 -->
 # DC bias analysis
 
 DC analysis determines voltages and currents from the circuit's sources, components and connections. nP retains that information when you use `nodal()`, `.cas()` or `cascade()`, so DC and RF share one network description.
@@ -13,6 +13,7 @@ The current standalone bundle supports linear DC networks and bias solving for t
 | External ideal capacitor | Open circuit. |
 | External ideal inductor | Short circuit. |
 | `V(voltage)` | Constrains terminal 1 minus terminal 2 to the supplied voltage. |
+| `paV(voltage)` | Holds both through terminals at the supplied voltage relative to ground. |
 | `Short()` | Provides a ground reference. |
 | `Load()` | Supplies its captured reference resistance to ground. |
 | External measurement ports and `Ro` | Add no DC sources or load resistors. |
@@ -52,9 +53,62 @@ Use `network.out('resistorOhms', 'v12', 'i1mA')` for all `nP.R()` placements.
 
 The positive current enters the resistor's first terminal. The measurement port introduces no extra 50 Ω DC load.
 
+## Apply DC at an external port
+
+Hold a port at a signed voltage relative to ground with
+`{analysis: {dc: {port: 1, voltage: 75}}}`. Port numbers start at 1 and
+follow `['out', ...]` in `nodal()`. The same option works on the external
+ports of a completed `cascade()`. The DC drive leaves the RF connections as
+drawn and sets the bias for supported nonlinear devices.
+
+```js
+nP.global.fList = [1e9];
+var r1 = nP.R(75);
+var s1 = nP.Short();
+var network = nP.nodal(
+    [r1, 1, 2],
+    [s1, 2],
+    ['out', 1],
+    {analysis: {dc: {port: 1, voltage: 75}}}
+);
+var current = network.out('i1', {component: r1});
+nP.lineTable({inputTable: [current], metricPrefix: 'none'});
+```
+
+The DC current entering the resistor is **1 A**. The short supplies the
+return path.
+
+## Solve a closed circuit with no external ports
+
+End the nodal rows with `['out']` when all connections are internal.
+
+```js
+nP.global.fList = [1e9];
+var v1 = nP.V(75);
+var r1 = nP.R(75);
+var loop = nP.nodal([v1, 1, 2], [r1, 1, 2], ['out'], {analysis: {dc: true}});
+var current = loop.out('i1', {component: r1});
+nP.lineTable({inputTable: [current], metricPrefix: 'none'});
+```
+
+The source fixes the voltage difference across the resistor at 75 V, so
+**1 A** enters its first terminal. Absolute node voltages float until the
+circuit has a ground reference. `nP.schematic(loop)` draws the internal
+connections. `nP.cascade(loop, options)` also accepts the closed circuit as
+its sole stage.
+
 ## Read the operating point
 
-The returned record includes `converged`, `method`, `nodes`, `ports`, `components` and diagnostics. Each component record identifies its placement path and provides terminal voltages and currents in the constructor's public terminal order. Voltages are volts; currents are amperes and enter the component.
+The DC operating-point record includes these fields.
+
+| Returned field | Value |
+| --- | --- |
+| `converged` | Whether the solve converged. |
+| `method` | Linear or nonlinear solve. |
+| `nodes` | Node voltages. |
+| `ports` | External port measurements. |
+| `components` | Component placement paths, terminal voltages in V, and currents entering the terminals in A. The arrays follow the constructor’s terminal order. |
+| `diagnostics` | Solver diagnostics. |
 
 The example selects the original `r1` component, so reordering its netlist row does not change which resistor is measured. Placement paths distinguish repeated uses of the same component object and nested networks. For a reused template, select its path through `{component: 'p4'}`. Floating absolute voltages or undetermined currents remain `null` in raw data and display as `undetermined` in output tables.
 
@@ -85,6 +139,30 @@ Read `network.operatingPoint` for that result. The original transistor object re
 The [NPN constructor Tech Note](./tech-notes-npn-constructor.md#let-an-external-network-determine-the-bias) contains a complete divider-biased amplifier example. It shows the coupling capacitors, emitter bypass, voltage source and retained resistor paths in one `nodal()` description.
 
 ## Supply behavior and supported models
+
+```js
+nP.paV(
+    voltage = 1,
+    options
+)
+```
+
+**Returns** an nPort for a grounded supply with two through ports.
+Cascade it directly with a shunt resistor to bias their common node.
+
+```js
+nP.global.fList = [1e9];
+var supply = nP.paV(75);
+var load = nP.paR(75);
+var network = nP.cascade(supply, load, {analysis: {dc: true}});
+var result = network.out('v1', 'i1', {component: load, label: 'R1'});
+nP.schematic(network);
+nP.lineTable({inputTable: [result], metricPrefix: 'none'});
+```
+
+The resistor draws **1 A**. At positive RF frequencies the supply branch
+is open and the stage transmits through. At 0 Hz the incremental model
+shorts both ports to ground. The supply itself contributes zero noise.
 
 `V()` is a floating two-terminal nPort, with positive terminal 1 relative to terminal 2. Its positive-frequency RF branch is open. Its 0 Hz incremental S-parameters describe a through connection; they do not encode the DC voltage constraint. Ground and bypass connections remain explicit.
 

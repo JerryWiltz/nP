@@ -1,8 +1,14 @@
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 # Development pages
 
 Open the [schematic gallery](schematicGallery.html) to browse drawings by
 circuit type and drawing method across `dev/` and `engineeringTest/`.
+
+After adding an HTML file that calls `nP.schematic()` under
+`engineeringTest/`, run `npm run dev:gallery` from the repo root. The command
+adds unlisted pages to **Additional engineering tests**. To place a page
+under a circuit type or link directly to several drawings, add those links
+to the appropriate gallery section and rerun the command.
 
 `schottky.html` shows SMS7630 per-junction DC curves, fixed-bias RF and the
 Schottky symbol using `D({model: 'SMS7630'})`.
@@ -23,7 +29,7 @@ aligned.
 
 | Harness | Focus | Companion note |
 | --- | --- | --- |
-| `canonicalSymbols.html` | All 83 canonical SVG symbols, including semiconductor and source artwork | — |
+| `canonicalSymbols.html` | All 84 canonical SVG symbols, including semiconductor and source artwork | — |
 | `chartDefaults.html` | Built-in line chart, line table, and Smith chart defaults | — |
 | `pin.html` | PIN charge-storage external DC bias, dynamic RF/noise and own symbol | `pin.md` |
 | `noiseDiode.html` | Dedicated avalanche source, plot-derived reference and ENR/mismatch through a pad | `noiseDiode.md` |

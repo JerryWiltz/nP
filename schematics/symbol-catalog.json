@@ -1,5 +1,5 @@
 {
-  "modified": "2026-11-22",
+  "modified": "2026-12-04",
   "schemaVersion": 1,
   "constructors": {
     "cascade": "cascade.svg",
@@ -68,6 +68,7 @@
     "PNP": "pnp.svg",
     "D": "diode-1n4148.svg",
     "V": "voltage-source.svg",
+    "paV": "parallel-voltage-source.svg",
     "NJF": "njf.svg",
     "MESFET": "njf.svg",
     "PJF": "pjf.svg",

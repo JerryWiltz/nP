@@ -1,5 +1,7 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 import {applyInputSignal} from '../signal';
+import {rebuildCascade} from '../nPort';
+import {connectNodal} from './nodal';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
@@ -8,10 +10,26 @@ export function cascade(...nPorts) {
 	if (nPorts.length === 0) throw new TypeError('cascade() requires at least one nPort.');
 	var requests = analysisRequests(signalOptions);
 	validateNetworkComponents(nPorts, 'cascade()');
+	if (nPorts.length > 1) {
+		const terminated = nPorts.at(-1).getspars()[0].length === 2;
+		if (nPorts.some((part, index) => part.getspars()[0].length !==
+			(terminated && index === nPorts.length - 1 ? 2 : 5))) {
+			throw new RangeError('cascade() needs two-port stages with at most one one-port termination at the end.');
+		}
+		if (terminated) {
+			const rows = nPorts.map((part, index) => index === nPorts.length - 1 ?
+				[part, index + 1] : [part, index + 1, index + 2]);
+			const network = connectNodal([...rows, ['out', 1], signalOptions], 'cascade');
+			const tree = nPorts.map(part => part._schematic).reduce((left, right) => ({kind: 'cascade', left, right}));
+			network._schematic = {...tree, stageCount: nPorts.length, portCount: 1};
+			return network;
+		}
+	}
 	var combined = nPorts[0];
+	var hasPortVoltage = requests.dc && requests.dc !== true;
 	for (var i = 1; i < nPorts.length; i++) {
-		// cas() combines S-parameters and noise, and keeps both nonlinear stages.
-		combined = combined.cas(nPorts[i]);
+		// A requested port drive applies to the completed cascade.
+		combined = hasPortVoltage ? rebuildCascade([combined, nPorts[i]]) : combined.cas(nPorts[i]);
 	}
 	// A one-stage cascade still returns its own analysis and signal state.
 	if (nPorts.length === 1) {

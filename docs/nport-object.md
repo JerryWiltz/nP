@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-06 -->
 # nPort object
+
+For stored result fields, port counts, and a side-by-side example of reading S21, see the [nPort result objects reference](./reference/nport-results.md).
 
 An **nPort object** represents an electrical component or an assembled circuit at a set of analysis frequencies. Constructors such as `nP.R()` and `nP.Tee()` return nPorts. So do `nP.nodal()`, `nP.cascade()`, and an nPort's `.cas()` method. The base `nPort` constructor is internal; use these public functions to create one.
 
@@ -29,8 +31,19 @@ Changing `nP.global` after construction does not recalculate an existing nPort. 
 
 ## Read results with `.out()`
 
-Call `.out(...selectors)` to read one measurement table. RF tables begin
-with a header and have one row per frequency in hertz.
+**Signature**
+
+```js
+network.out(
+    selector,
+    ...moreSelectors,
+    options
+)
+```
+
+Supply one or more selectors and an optional final options object. **Returns** one measurement table with a header row. RF tables have one data row per frequency in hertz.
+
+See [Network output](./reference/network-output.md) for the selector reference and the options and table format for each analysis.
 
 ```js
 var rf = network.out('NF', 's21mag', 'ip3');
@@ -56,7 +69,7 @@ and headings remain unchanged. This changes only the returned display table.
 Supply at least one measurement, such as `.out('s21dB')`. Calling `.out()`
 without a selector, or with only an options object, reports an error. It no
 longer returns frequency-only rows. Existing explicit selector calls are
-unchanged. DC and rectification results also require an explicit measurement.
+unchanged. DC and detection results also require an explicit measurement.
 
 ```js
 nP.global.fList = nP.global.fGen(100e6, 2e9, 51);
@@ -112,4 +125,9 @@ The setters store data; they do **not** recalculate a component. Avoid changing 
 
 ## Older output methods
 
-`.outTable(...selectors)` extracts S-parameter columns, and `.noiseOut(...selectors)` extracts covariance columns. Both return a table with a `Freq` heading and walk every stored frequency row, including internal two-tone rows. They remain available for older code; use `.out()` for new work because it supports S-parameters and other result families through one method.
+| Method | Returned columns |
+| --- | --- |
+| `.outTable(...selectors)` | S-parameter columns. |
+| `.noiseOut(...selectors)` | Noise covariance columns. |
+
+Both methods return a table with a `Freq` heading and include all stored frequency rows, including internal two-tone rows. Use `.out()` in new circuits to read S-parameters and other result families through one method.

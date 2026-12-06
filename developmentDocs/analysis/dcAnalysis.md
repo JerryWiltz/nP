@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-04 -->
 # Shared circuit description and DC operating-point analysis
 
 This is the contract for circuit-derived bias in nP. The shared immutable DC descriptors and topology preservation within `nodal()`, `cas()` and `cascade()` are implemented. These existing composition APIs are the public network entry points. `analysis.dc` solves linear, NPN/PNP and diode nonlinear DC models without a second netlist. Networks containing an explicit `V()` supply and nonlinear devices automatically solve DC before RF combination; supported transistor and diode states pass through the internal RF handoff. The result is exposed as `network.operatingPoint`. Standalone constructors and RF-only networks retain their selected fixed Q points. Both D() and diode1N4148() retain their own device equations, temperatures and leakage placement. Missing physical DC laws remain explicit errors.
@@ -124,7 +124,12 @@ The supply convention is through incremental S at 0 Hz and an open at every posi
 
 The through 0 Hz S row alone does not generate a DC voltage. The nonzero excitation is the separate DC constraint, stamped by `solveDC()` along with a source-current unknown. `nodal()` propagates incremental S/noise after automatic DC bias solving in networks with supplies and nonlinear devices. Purely linear networks can use the explicit `analysis.dc` method. Neither path inserts a supply voltage into `.signal`.
 
-| Planned primitive | DC contract |
+`paV()` uses that same voltage-source constraint with the negative
+terminal at ground and an ideal join between both public terminals.
+It participates in automatic bias solving when the network includes
+nonlinear devices.
+
+| Source primitive | DC contract |
 | --- | --- |
 | Independent voltage | `Va - Vb = Vdc`, volts; retain its source-current unknown. |
 | Independent current | Specified signed current from `a` to `b`, amperes. |
@@ -137,7 +142,27 @@ Separate DC values from RF excitation and internal impedance. A conventional ide
 
 ## Implemented linear solve
 
-Request `{analysis: {dc: true}}` when calling `nodal()` or `cascade()`. The `network.analysis.dc` property contains a new deeply frozen result with serializable data and a non-enumerable `.out()` reader. It reads only validated DC descriptors; it never reads S entries, uses `Ro` as a measurement load, changes global settings, modifies RF/noise/signal data or overwrites transistor/diode `.dc` curve settings. `reference: 'g'` denotes the common reference of explicit grounded models, not a user node named `0` or `'g'`.
+Request `{analysis: {dc: true}}` when calling `nodal()` or `cascade()`. The `network.analysis.dc` property contains a deeply frozen result with serializable data and a non-enumerable `.out()` reader. The solve uses the validated DC models. `reference: 'g'` denotes the common circuit ground.
+
+End the nodal rows with `['out']` for a closed circuit. The zero-port result
+retains the DC topology and can be drawn with `nP.schematic()`. It skips RF
+matrix assembly. Pass it as the sole operand to `cascade(loop, options)` to
+request DC on an existing loop.
+
+A final one-port termination in `cascade()` connects its terminal to the
+last stage's output. The resulting circuit exposes only Port 1. The solver
+uses the termination's existing DC model, so a short grounds that node,
+an open draws zero current, and a load applies its captured resistance.
+
+Use `{analysis: {dc: {port: 1, voltage: 75}}}` to hold external Port 1 at
++75 V relative to ground. Port numbers start at 1 and follow the order in
+`['out', ...]` for nodal networks. The voltage is signed and finite. The DC
+drive belongs to this construction request. Apply it to the outer network
+when composing the circuit as a stage. Provide the circuit's DC return path.
+The drive adds a constraint to the DC solve and supplies any needed nonlinear
+bias before the final RF results. It adds no component to the schematic or
+direct excitation to the RF model. A simultaneous detection request uses the
+same DC bias.
 
 Explicit and automatically solved results share
 `network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'})` for device tables and
@@ -157,7 +182,7 @@ The solver assembles real modified nodal equations with branch-current unknowns.
 | `kind`, `method`, `converged` | `'dc-operating-point'`, `'linear'` or `'nonlinear'`, and `true` after residual checks. |
 | `model` | Immutable construction-time DC definition and analysis context. |
 | `nodes` | `{path, node, internal, voltage}`; path `''` identifies the root netlist. Strings and numbers remain distinct labels. |
-| `ports` | External RF port order, root node label, DC voltage and zero entering DC current. Measurement ports add no load. |
+| `ports` | External port order, root node label, DC voltage and current entering the network. Undriven measurement ports have zero DC current. |
 | `components` | Placement path, constructor/model identity, quality, terminal voltages/currents and primitive element voltage/current/reduction records. Paths include nested components, such as `p5/p1`. |
 | `diagnostics` | Floating node voltages, nonunique branch/terminal currents and approximate-model omissions. |
 | `residuals` | Maximum KCL residual in amperes and maximum scaled equation residual. |

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-06 -->
 # Global settings
 
 `nP.global` provides the settings for the currently selected analysis context. A context is a saved set of frequencies, times, reference impedance, temperature, and optional two-tone settings. Set the values you need before creating components: each n-port saves its settings when it is constructed.
@@ -17,7 +17,15 @@ These properties refer to the currently selected context. Changing one affects c
 
 ## Frequency list
 
-Assign an array of frequencies in hertz, or use `fGen(start, stop, points)` to make an evenly spaced list that includes both endpoints.
+```js
+nP.global.fGen(
+    start,
+    stop,
+    points
+)
+```
+
+Assign a frequency array directly or generate one with `fGen()`. **Returns** an evenly spaced array in Hz, including both endpoints when it contains multiple points.
 
 ```js
 nP.global.fList = nP.global.fGen(100e6, 2e9, 51);
@@ -41,7 +49,15 @@ A constructor can use a separate frequency list by accepting `fList` in its opti
 
 ## Time list
 
-`tGen(start, stop, points)` creates an evenly spaced array of time samples in seconds, including both endpoints. It requires finite start and stop values, an increasing interval, and at least two points.
+```js
+nP.global.tGen(
+    start,
+    stop,
+    points
+)
+```
+
+**Returns** an evenly spaced array in seconds, including both endpoints. Supply finite endpoints, an increasing interval, and at least two points.
 
 The count must be an integer. Two time samples establish the interval needed
 for sampled analysis; one RF frequency is a valid independent analysis point.

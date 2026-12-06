@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-05
 
 export const drawingDirections = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
 const oppositeDirection = {right: 'left', left: 'right', up: 'down', down: 'up'};
@@ -11,13 +11,13 @@ export function parseWireDirections(words, fail) {
     const directions = [];
     for (let index = 0; index < words.length; index += 2) {
         const direction = words[index];
-        if (!Object.hasOwn(drawingDirections, direction)) fail('"corner" must connect two directions.');
+        if (!Object.hasOwn(drawingDirections, direction)) return fail('"corner" must connect two directions.');
         directions.push(direction);
         if (index === words.length - 1) break;
-        if (words[index + 1] !== 'corner') fail('use "corner" between wire directions.');
+        if (words[index + 1] !== 'corner') return fail('use "corner" between wire directions.');
         const before = drawingDirections[direction], after = drawingDirections[words[index + 2]];
         if (!after || before[0] * after[0] + before[1] * after[1] !== 0) {
-            fail('"corner" must connect perpendicular directions.');
+            return fail('"corner" must connect perpendicular directions.');
         }
     }
     return directions;
@@ -57,15 +57,18 @@ export function parseComponentDrawingFields(fields, name, portCount, fail) {
             mirrorPort = ownTerminal(mirror[1]);
             continue;
         }
-        const route = /^(\S+) (.+?) ([A-Za-z_][\w-]*\.[1-9]\d*|port [1-9]\d*|open)$/.exec(text);
+        const route = /^(\S+) (?:(.+?) )?([A-Za-z_][\w-]*\.[1-9]\d*|port [1-9]\d*|open)$/.exec(text);
         if (!route) {
             approaches.push(text);
             continue;
         }
         const [, from, words, to] = route;
-        ownTerminal(from);
-        const directions = parseWireDirections(words.split(' '), message => fail(message, 'direction'));
-        routes.push({from, to, directions, text});
+        // Keep both endpoints even when the direction words cannot be drawn.
+        const onOwnRow = from.slice(0, from.lastIndexOf('.')) === name;
+        const tokens = words?.split(' ') ?? [];
+        const directions = tokens.length && onOwnRow ? parseWireDirections(tokens, () => null) : null;
+        const requestedDirections = directions ?? tokens.filter(token => Object.hasOwn(drawingDirections, token));
+        routes.push({from, to, directions, requestedDirections, text});
     }
     if (approaches.length) {
         if (routes.length || mirrorPort !== undefined || approaches.length !== 1) {

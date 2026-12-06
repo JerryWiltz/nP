@@ -1,4 +1,4 @@
-<!-- Modified: 2026-10-19 -->
+<!-- Modified: 2026-12-06 -->
 # Noise
 
 nP carries noise covariance alongside the S-parameters of each n-port. Connect components with `nP.nodal()` or `nP.cascade()`, then use `.out(...)` to measure noise figure and output noise density. For two-tone products and intercepts, see [Intermodulation](./intermodulation.md).
@@ -53,7 +53,8 @@ The order matters: place the attenuator before the amplifier and its loss raises
 | `NF21dB` | Noise figure in dB: `10 * Math.log10(NF21)`. |
 | `noiseFloor` | Total output noise density at port 2 from input port 1, in dBm/Hz. |
 | `noiseFloor21dBmHz` | The same result with the port pair written explicitly. |
-| `c22Re`, `c22Im` | Real or imaginary part of the component's port-2 noise covariance entry, in W/Hz. |
+| `c22Re` | Real part of the port-2 noise covariance in W/Hz. |
+| `c22Im` | Imaginary part of the port-2 noise covariance in W/Hz. |
 
 Noise factor is a ratio; noise figure expresses that ratio in dB. The noise floor includes source, component, and applicable termination noise. A covariance selector such as `c22Re` reads only the nPort's **own** noise covariance, so it is not the total measured output noise floor.
 
@@ -91,7 +92,14 @@ The selected source must have reflection magnitude below 1. A termination's refl
 
 ## Noise stored on an nPort
 
-The `.noise` property has one row per analysis frequency. Each row is `{frequency, C}`, where `C` is a square matrix of complex noise-wave covariance values in W/Hz. Its size matches the nPort's number of ports. For a two-port, `C[1][1]` is the port-2 self-noise entry represented by `c22Re` and `c22Im`:
+The `.noise` property has one row per analysis frequency.
+
+| Returned field | Value |
+| --- | --- |
+| `frequency` | Frequency in Hz. |
+| `C` | Square matrix of complex noise-wave covariance values in W/Hz. Its size matches the port count. |
+
+For a two-port, `C[1][1]` is the port-2 self-noise entry represented by `c22Re` and `c22Im`:
 
 ```js
 var firstNoiseRow = ampThenAtten.noise[0];

@@ -12,26 +12,31 @@ import {prepareDcBias, retainDcBias} from '../dcBias';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
 export function nodal( ... componentConnections) {
+	return connectNodal(componentConnections, 'nodal');
+}
+
+export function connectNodal(componentConnections, name) {
 	var normalized = nodalConnections(componentConnections);
 	var requests = analysisRequests(normalized.signalOptions);
 	var rows = normalized.connections, parts = rows.slice(0, -1).map(function (row) { return row[0]; });
-	validateNetworkComponents(parts, 'nodal()');
-	var description = dcConnection('nodal', rows.slice(0, -1).map(function (row) {
+	validateNetworkComponents(parts, name + '()');
+	var description = dcConnection(name, rows.slice(0, -1).map(function (row) {
 		return {part: row[0], nodes: row.slice(1)};
 	}), rows.at(-1).slice(1), normalized.groups, parts[0].global);
-	var prepared = prepareDcBias(description, parts);
+	var portVoltage = requests.dc === true ? undefined : requests.dc;
+	var prepared = prepareDcBias(description, parts, portVoltage);
 	if (prepared) normalized.connections = rows.map(function (row, index) {
 		return index < parts.length ? [prepared.components[index], ...row.slice(1)] : row.slice();
 	});
 	var network = nodalNetwork(normalized);
 	network._dcModel = description;
 	retainDcBias(network, prepared);
-	return retainNetworkAnalysis(network, requests);
+	return retainNetworkAnalysis(network, requests, prepared?.operatingPoint);
 }
 
 function rebuildNodal(normalized, components) {
@@ -42,9 +47,7 @@ function rebuildNodal(normalized, components) {
 	return nodalNetwork({...normalized, connections, signalOptions: undefined});
 }
 
-function nodalNetwork(normalized) {
-	var componentConnections = normalized.connections;
-	var signalOptions = normalized.signalOptions;
+function nodalRf(componentConnections) {
 	var i = 0, j, k, row = 0, col = 0, offset = 0, base = 0;
 	var networkSpars = componentConnections[0][0].spars.map(function (row) {
 		return [row[0]];
@@ -183,6 +186,21 @@ function nodalNetwork(normalized) {
 			return connectionRow.findIndex(function (value) { return value.getR() === 1; });
 		})
 	);
+	return network;
+}
+
+function nodalNetwork(normalized) {
+	var componentConnections = normalized.connections;
+	var m = componentConnections.length - 1;
+	var externalNodes = componentConnections[m].slice(1);
+	var first = componentConnections[0][0];
+	// A closed circuit has no RF waves to solve. Keep its frequency rows and
+	// electrical topology even when the enclosed RF system would be singular.
+	var network = externalNodes.length ? nodalRf(componentConnections) : new nPort();
+	if (!externalNodes.length) {
+		network.setspars(first.spars.map(row => [row[0]]));
+		network.setglobal(first.global);
+	}
 	network._schematic = {
 		kind: 'nodal',
 		components: componentConnections.slice(0, m).map(function (entry, index) {
@@ -190,18 +208,18 @@ function nodalNetwork(normalized) {
 			return {part: entry[0]._schematic, nodes: entry.slice(1),
 				...(name === undefined ? {} : {designator: name}), ...drawing};
 		}),
-		externalNodes: componentConnections[m].slice(1),
+		externalNodes,
 		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),
 		...(normalized.crossovers.length ? {crossovers: normalized.crossovers} : {}),
 		...(normalized.groups.length ? {groups: normalized.groups} : {})
 	};
 	network._dcModel = dcConnection('nodal', componentConnections.slice(0, m).map(function (entry) {
 		return {part: entry[0], nodes: entry.slice(1)};
-	}), componentConnections[m].slice(1), normalized.groups, network.global);
+	}), externalNodes, normalized.groups, network.global);
 	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
 		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
 		crossovers: normalized.crossovers};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe));
-	return applyInputSignal(network, signalOptions);
+	return applyInputSignal(network, normalized.signalOptions);
 };

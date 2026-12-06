@@ -1,7 +1,8 @@
-// Modified: 2026-11-22
+// Modified: 2026-12-04
 export {NJF} from './transistors/fet/NJF';
 export {PJF} from './transistors/fet/PJF';
 export {V} from './sources/V';
+export {paV} from './sources/paV';
 export {NPN} from './transistors/bjt/NPN';
 export {PNP} from './transistors/bjt/PNP';
 export {chebyLPgk} from './filters/chebyLPgk';

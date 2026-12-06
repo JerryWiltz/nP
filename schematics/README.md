@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-04 -->
 
 # Schematics
 
@@ -46,20 +46,21 @@ The [two-series-resistors example](circuits/two-series-resistors.mjs) pairs exec
 
 ## Source symbols
 
-The source artwork is bundled independently of the numerical implementation. `V()` is now a two-port nPort constructor under `src/np-nport/src/sources/V.js`; its catalog mapping is under `constructors`. The other five names remain drawing-only `sourceSymbols`:
+The numerical constructors `V()` and `paV()` are listed under `constructors` in the symbol catalog. The five drawing-only names are listed under `sourceSymbols`.
 
 | Drawing name | Canonical SVG | Marking |
 | --- | --- | --- |
-| `V` | `symbols/voltage-source.svg` | Circle with `+` and `−` |
+| `V` | `symbols/voltage-source.svg` | Floating circle with `+` and `−` |
+| `paV` | `symbols/parallel-voltage-source.svg` | Horizontal through node above a grounded voltage source |
 | `I` | `symbols/current-source.svg` | Circle with a current arrow |
 | `VCVS` | `symbols/voltage-controlled-voltage-source.svg` | Diamond with `+`/`−`; `V = Av × Vc` |
 | `VCCS` | `symbols/voltage-controlled-current-source.svg` | Diamond with an arrow; `I = gm × Vc` |
 | `CCVS` | `symbols/current-controlled-voltage-source.svg` | Diamond with `+`/`−`; `V = rm × Ic` |
 | `CCCS` | `symbols/current-controlled-current-source.svg` | Diamond with an arrow; `I = Ai × Ic` |
 
-Each has two electrical terminals: terminal 1 above terminal 2. Voltage polarity is positive at terminal 1; current arrows point from terminal 2 toward terminal 1. The controlled-source captions identify their control relationship; the model will separately identify the sensed voltage or current. Reference captions are stripped when canonical body geometry is embedded in a circuit; instance labels and annotations will supply actual values and control names.
+The floating sources have terminal 1 above terminal 2. The shunt source has port 1 on the left and port 2 on the right. Voltage polarity is positive at terminal 1; current arrows point from terminal 2 toward terminal 1. The controlled-source captions identify their control relationship; the model will separately identify the sensed voltage or current. Reference captions are stripped when canonical body geometry is embedded in a circuit; instance labels and annotations will supply actual values and control names.
 
-Open `dev/canonicalSymbols.html#sources` to inspect the family. `V()` carries a DC voltage-source descriptor and the declared incremental S/noise model; it does not yet solve network DC bias. `I` and the controlled sources have no numerical behavior yet. Drawing syntax such as `Vin=V` continues to select geometry directly without executing a constructor; see [Schematic authoring language](../developmentDocs/schematics/schematicLanguage.md) and `dev/schematicAuthoring.html`. Future numerical sources must provide DC models and preserve canonical terminal orientation without embedding SVG geometry in their implementation.
+Open `dev/canonicalSymbols.html#sources` to inspect the family. `V()` and `paV()` carry DC voltage-source descriptors and their declared incremental S/noise models. `I` and the controlled sources have no numerical behavior yet. Drawing syntax such as `Vin=V` continues to select geometry directly without executing a constructor; see [Schematic authoring language](../developmentDocs/schematics/schematicLanguage.md) and `dev/schematicAuthoring.html`. Future numerical sources must provide DC models and preserve canonical terminal orientation without embedding SVG geometry in their implementation.
 
 ## Device artwork
 

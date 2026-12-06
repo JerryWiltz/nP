@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-06 -->
 # Transistors and Diodes
+
+For diode signatures, model parameters, and a runnable RF power detector, see the [Diodes reference](./reference/diodes.md). For NPN and PNP signatures, the Gummel–Poon parameter table, and a divider-bias amplifier, see the [Bipolar transistors reference](./reference/bipolar-transistors.md). For JFET, MOSFET, MESFET, and HEMT model parameters and a self-biased amplifier, see the [Field-effect transistors reference](./reference/fets.md).
 
 The public active-device constructors are `nP.Amp()`, `nP.NoiseDiode()`, `nP.PIN()`, `nP.D()`, `nP.diode1N4148()`, `nP.NPN()`, `nP.PNP()`, `nP.NJF()`, `nP.PJF()`, `nP.NMOS()`, `nP.PMOS()`, `nP.MESFET()` and `nP.HEMT()`. The amplifier is a configurable two-port gain/noise model. Diode and transistor models combine DC I–V curves with RF behavior at a fixed bias.
 
@@ -111,7 +113,14 @@ nP.lineChart({inputTable: [rf], metricPrefix: 'mega', title: 'Common-emitter RF'
 
 `bias` defines the curves; `qPoint` fixes the RF operating point. Sweeping does not move it. Construct another NPN with different `qPoint` values to select another point. With no arguments, the constructor uses the defaults above and the current `global.fList`, initially `[2e9]`, just as `R()` does. Partial nested settings keep omitted defaults.
 
-For `commonBase`, use `bias: {ie: {...}, vcb: {...}}` and `qPoint: {ie: 2e-3, vcb: 5}`; its table plots IC versus VCB at stepped outward IE. For `commonCollector`, retain IB and positive VCE; the table reports outward IE. The DC `configuration` does not terminate an RF port: ground emitter, base or collector externally to obtain the corresponding RF configuration. `.bias`, `.qPoint`, `.smallSignal` and `.model` expose the chosen point, linearization and provenance.
+For `commonBase`, use `bias: {ie: {...}, vcb: {...}}` and `qPoint: {ie: 2e-3, vcb: 5}`; its table plots IC versus VCB at stepped outward IE. For `commonCollector`, retain IB and positive VCE; the table reports outward IE. Ground emitter, base, or collector externally to select the RF configuration.
+
+| Returned member | Value |
+| --- | --- |
+| `.bias` | Resolved bias record. |
+| `.qPoint` | Separate record with the same operating-point values. |
+| `.smallSignal` | Linearized quantities at the operating point. |
+| `.model` | Resolved model record and provenance. |
 
 Completed two-ports provide `.stability` and `.out('K', 'deltaMag')`. Unconditional small-signal stability requires K > 1 and |Δ| < 1. K comes from the final S-parameters; intermediate K < 1 is allowed. Bare three-port NPNs have no two-port K value.
 
@@ -121,7 +130,16 @@ Try [NPN curve tracer and RF in the REPL](/repl#example-npn-curve-tracer).
 
 ## Read device-curve results
 
-I–V and C–V methods retain their existing SI table arrays and add `.out()`:
+I–V and C–V methods return a table in SI units. The returned table also exposes the following method.
+
+```js
+curve.out(
+    ...selectors,
+    options
+)
+```
+
+**Returns** a new table in the requested units.
 
 ```js
 var q1 = nP.NPN();
@@ -259,7 +277,17 @@ nP.lineChart({
 
 These are also the defaults for `D()`, except that its frequency grid follows the current `global.fList`, initially `[2e9]`. Temperature follows `global.Temp`, initially 293 K. Partial nested options keep omitted defaults. `vd` means anode minus cathode, in volts; `id` is positive from anode to cathode, in amperes.
 
-`ivTable()` returns a directly plottable table. `ivTable({vd: {start: -5, stop: 0.8, points: 301}})` selects another curve range without moving the Q point. `.bias` and `.qPoint` report the solved currents and voltages; `.smallSignal` reports the bias-dependent conductance, resistance and capacitance. `.model` records the selected card and its provenance. `.dc.bias` records the sweep. Without a DC supply, RF networks preserve the device's selected bias. A supported nodal/cascade network containing V() automatically solves its external bias before rebuilding diode RF, noise and weak nonlinear data. Read network.operatingPoint; the original diode object and I–V curve settings stay unchanged.
+| Returned member | Value or behavior |
+| --- | --- |
+| `.ivTable(sweep)` | Plottable I–V table. Supply a `vd` interval to trace a different voltage range at the same RF operating point. |
+| `.cvTable(sweep)` | Capacitance table over a reverse-voltage interval. |
+| `.bias` | Currents and voltages at the device operating point. |
+| `.qPoint` | Separate record with the same operating-point values. |
+| `.smallSignal` | Bias-dependent conductance, resistance, and capacitance. |
+| `.model` | Resolved model card and its provenance. |
+| `.dc.bias` | Default I–V sweep settings. |
+
+Without a DC supply, RF networks preserve the device's selected bias. A supported network containing `V()` automatically solves its external bias before rebuilding diode RF, noise, and weak nonlinear data. Read the solved values from `network.operatingPoint`. The original diode object retains its own RF bias and sweep settings.
 
 The archived NXP SPICE card includes series resistance, leakage, junction charge and transit-time charge. It is a different parameter set from `diode1N4148()` below. It has no explicit package L/C network or large-signal transient simulation. Its noise follows classical SPICE junction shot noise plus resistor thermal noise; it does not model calibrated avalanche or excess noise. Weak nonlinear products use local current/charge derivatives and the existing two-tone analysis, with the same direct-source approximation described in [Intermodulation](./intermodulation.md#diode-intermodulation).
 
@@ -458,7 +486,15 @@ nP.lineChart({
 });
 ```
 
-`ivTable(start, stop, points)` returns a table headed `['vD', 'iD']`, with volts and amperes. If you omit those arguments, the sweep defaults to **−110 V through 1 V**, **401 points**. The default RF frequency list is the selected `nP.global.fList`; `fList` in the constructor options can override it.
+```js
+device.ivTable(
+    start = -110,
+    stop = 1,
+    points = 401
+)
+```
+
+**Returns** a table headed `['vD', 'iD']`, with volts and amperes. The default RF frequency list is the selected `nP.global.fList`; `fList` in the constructor options can override it.
 
 ### Legacy diode options and defaults
 
@@ -475,8 +511,11 @@ nP.lineChart({
 | `breakdownVoltage` | `100` V | Reverse-breakdown magnitude. |
 | `biasVoltage` | `0` V | Applied DC bias. |
 | `temperatureK` | `nP.global.Temp` | Device temperature. |
-
-The model also accepts `breakdownCurrent` (default **100 µA**), `breakdownSoftness` (default **2 V**), and `ivStart`, `ivStop`, `ivPoints` for the default displayed I–V sweep.
+| `breakdownCurrent` | 100 µA | Breakdown current. |
+| `breakdownSoftness` | 2 V | Reverse-breakdown transition width. |
+| `ivStart` | −110 V | Default I–V sweep start. |
+| `ivStop` | 1 V | Default I–V sweep stop. |
+| `ivPoints` | 401 | Default I–V sample count. |
 
 ### Inspect the legacy bias point
 

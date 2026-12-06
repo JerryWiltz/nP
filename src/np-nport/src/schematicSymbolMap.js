@@ -4,6 +4,7 @@ export const schematicSymbolMap = {
     "NJF": "njf",
     "PJF": "pjf",
     "V": "voltage-source",
+    "paV": "parallel-voltage-source",
     "NPN": "npn",
     "PNP": "pnp",
     "diode1N4148": "diode-1n4148",

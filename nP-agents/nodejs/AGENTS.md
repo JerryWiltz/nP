@@ -1,5 +1,5 @@
 # nP Node.js code-writing agent
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-05 -->
 
 ## Read this complete file first
 
@@ -179,6 +179,7 @@ impedances between their terminals, not automatic connections to ground.
 | `trf4Port(N, options)` | Ideal four-port transformer; N defaults to 0.5; winding pairs 1–3 and 2–4. |
 | `trfAuto()` | Three-port center-tapped autotransformer; port 1 center tap, 2/3 winding ends. Full winding to half winding is 2:1. |
 | `V(voltage, options)` | Floating two-terminal DC source; default 1 V; positive terminal 1 relative to terminal 2. |
+| `paV(voltage, options)` | Ground-referenced shunt DC source between two through ports. See the DC section for the RF equivalent. |
 
 Numeric validation in current standalone bundles covers R/L/C and their
 combined forms, ideal lines, transformers, ideal fixtures and Chebyshev helpers.
@@ -229,9 +230,13 @@ S-parameters and positive real forward gain. Do not invent measured data.
 Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
 take an optional trailing options object. A packed list of nodal rows is also
 accepted as `nP.nodal(rows, options)`; include the final `['out', ...]` row.
+In supported bundles, a bare `['out']` creates a closed zero-port network.
+Use it for DC and schematics. `cascade(loop, options)` can wrap it as a single
+stage. A multi-stage cascade takes two-ports and can end with one one-port
+termination. The terminated network exposes Port 1.
 For example, set `var options = {analysis: {dc: true, noise: true}};` and pass
-it when building a supported two-port. S-parameters are always computed and
-can be displayed with `network.out('s21dB')`.
+it when building a supported two-port. Read its S-parameters with
+`network.out('s21dB')`.
 
 Use `network.out(...selectors, options)` for all network tables. Each call
 returns one table. Combine frequency-based RF, noise and intermodulation
@@ -280,6 +285,10 @@ the direction words. After ['out', ...] and before analysis options, put
 alignment rows such as `['R1', 'T1.2', 'alignY']`. A bare designator aligns
 the symbol center, and .2 selects terminal 2. Draw the named network directly.
 Use `nP.cascade(first, second, ...)` for two-port stages in signal-flow order.
+With a supported bundle, pass `Short()`, `Open()`, `Load()`, or another
+one-port as the final stage to terminate the chain. Request DC as usual.
+For example, `nP.cascade(r1, short, {analysis: {dc: {port: 1, voltage: 75}}})`
+drives a series resistor terminated in a short and exposes only Port 1.
 `first.cas(second)` connects two two-ports and returns a new nPort. Name that
 result before another `.cas()` call. A completed network may be used as a
 component in a larger network with its declared external port order.
@@ -384,6 +393,12 @@ handling preserving the raw result and its meaning.
 
 ## DC supplies, transistors and diodes
 
+In bundles that export `paV()`, use `paV(voltage = 1, {fList})` or
+`paV({voltage, fList})` to hold the shared node of both through ports at the
+specified DC voltage relative to ground. At positive frequencies it is a
+noiseless RF through. At 0 Hz its incremental model is a shunt short. Cascade
+it with `paR(75)` to apply the supply directly to the shunt resistor.
+
 `V(volts,options)` is a floating signed DC source, default 1 V, terminal 1
 positive relative to 2. Object form is `V({voltage,fList})`; positional options
 accept `{fList}`. It grounds neither terminal and adds no RF/FFT excitation.
@@ -400,6 +415,11 @@ its captured reference resistance to ground.
 
 - Request `{analysis: {dc: true}}` when building a network and read
   `network.out('i1mA', {component: r1})` for a supported DC model.
+  In supported bundles, use `{analysis: {dc: {port: 1, voltage: 75}}}`
+  to drive external Port 1 at +75 V relative to ground. Supply a DC return
+  path. This sets DC bias for supported nonlinear devices and keeps the
+  source out of the RF wiring and schematic. Pass it on the outer network
+  when composing stages.
 - A supported complete network with explicit V() and nonlinear devices instead
   automatically solves DC before composing RF, refining a simple initial estimate
   with damped Newton iteration. Each device's solved state rebuilds its RF
@@ -755,7 +775,8 @@ AM demodulation when it is absent.
 Frequency is required positive Hz already in the constructed grid. Input power
 is available source dBm; `-Infinity` means RF off. inputPort is one-based and
 defaults to 1. The source and all unused external RF ports are matched to captured
-Ro. They add no DC source/load. Explicitly include DC returns, loads, bias and
+Ro. The RF excitation adds no DC source/load. An explicit `analysis.dc` port
+voltage remains fixed during detection. Include DC returns, loads, bias and
 RF bypass/isolation components. outputNodes are positive/negative wire labels
 in outputPath (root default ''); nested namespaces use DC placement IDs.
 Numbers and strings are different node labels. Internal nodes can be measured
@@ -1094,7 +1115,14 @@ order and can be used in place of port annotation records.
 With from-to support, a named nodal row such as
 `['R1', r1, 1, 2, 'R1.2 right R2.1']` supplies drawing metadata. In `paths`, use
 `'R1, R(50 Ω) 1 2, R1.2 right R2.1'`. Each sentence starts on its own row.
-Account for every internal wire and add more sentences to a row as needed.
+Current supporting renderers infer compatible straight continuations. Write
+sentences for each turn and unresolved wire. On a partial preview,
+`drawing.graph.unresolvedRoutes` lists the nodes and terminals still missing
+a route. Older from-to bundles may require every internal wire to be written.
+In supporting renderers, a from-to sentence with unusable directions can
+still draw a dashed provisional wire if its endpoints share the same node.
+The renderer tries the written directions in order, adding bends if needed.
+An electrical endpoint mismatch produces an error.
 Use `out` for straight port leads. For a cornered lead, name its endpoint
 as in `X2.3 up corner right port 2`. A field such as `CL2.1 mirror` reflects
 CL2 about the lead at terminal 1. Use one routing grammar per drawing.
@@ -1116,6 +1144,12 @@ and keep symbols for individual parts in order.
 Current detail view in a supporting renderer expands two-port nodal stages
 with their layout hints. Block view is available for stages without clear
 straight connections at their ports.
+In a supporting host bundle, `showNodeNumbers: false` hides circled node
+numbers and `showLabels: false` hides component captions. Both default to
+`true` and are independent of `dots`. Port labels remain visible.
+In a supporting host bundle, `wireClearance: 60` reserves 60 drawing units
+between parallel runs and their symbol bodies in directly drawn open series
+chains with from-to routes. Omit it or use `0` for ordinary spacing.
 In current host bundles, crowded port labels can use nearby space beside
 their dots. An explicit port annotation with `side` keeps the requested side.
 With a capable supplied host, name the description/network and returned SVG

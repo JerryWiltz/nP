@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-06 -->
 # Output units
 
-Request display units in the final `.out()` options object:
+Request display units in the final `.out()` options object. Each property of `units` names a quantity shown in the table. The table below lists the exact unit spellings.
 
 ```js
 var response = network.out('s21dB', {units: {frequency: 'GHz'}});
@@ -12,7 +12,7 @@ The returned table uses GHz, with a heading such as `Freq (GHz)`. Component
 settings and analysis data retain their original units. Existing calls without
 `units` keep their current defaults and headers.
 
-The same option works for DC, device curves, rectification, FFT and supported
+The same option works for DC, device curves, detection, FFT and supported
 waveform/analog measurement tables:
 
 ```js

@@ -7306,6 +7306,61 @@ const schematicSymbols = {
         ],
         "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <!-- Twenty-unit pins join the grid-aligned terminals to the source body. -->\n    <path d=\"M140 70 V90 M140 150 V170\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n  </g>"
     },
+    "parallel-voltage-source": {
+        "ports": [
+            [
+                120,
+                70
+            ],
+            [
+                160,
+                70
+            ]
+        ],
+        "bounds": [
+            106,
+            66,
+            174,
+            192
+        ],
+        "bodyBounds": [
+            110,
+            70,
+            170,
+            190
+        ],
+        "leads": [
+            [
+                [
+                    120,
+                    70
+                ],
+                [
+                    140,
+                    70
+                ]
+            ],
+            [
+                [
+                    160,
+                    70
+                ],
+                [
+                    140,
+                    70
+                ]
+            ]
+        ],
+        "entry": [
+            1,
+            0
+        ],
+        "exit": [
+            1,
+            0
+        ],
+        "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M120 70 H160 M140 70 V90 M140 150 V170\"/>\n    <circle cx=\"140\" cy=\"70\" r=\"4\" fill=\"#202020\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n    <path d=\"M130 170 H150 M134 180 H146 M138 190 H142\"/>\n  </g>"
+    },
     "current-source": {
         "ports": [
             [
@@ -10534,7 +10589,7 @@ const schematicSymbols = {
     }
 };
 
-// Modified: 2026-11-06
+// Modified: 2026-12-04
 
 const PORT_SPACING = 80;
 const PIN_LENGTH = 20;
@@ -10545,7 +10600,7 @@ function centeredPositions(start, length, count) {
         start + (length - (count - 1) * PORT_SPACING) / 2 + index * PORT_SPACING);
 }
 
-function nodalBlockSymbol(portCount, portSides) {
+function nodalBlockSymbol(portCount, portSides, name = 'nodal') {
     if (!Number.isInteger(portCount) || portCount < 1) {
         throw new RangeError('A nodal block needs at least one electrical port.');
     }
@@ -10594,11 +10649,12 @@ function nodalBlockSymbol(portCount, portSides) {
             `<rect x="100" y="60" width="${width}" height="${height}"/>` +
             `<text x="${centerX}" y="${centerY}" font-family="Arial, Helvetica, sans-serif" ` +
             `font-size="13" fill="#202020" stroke="none" text-anchor="middle" ` +
-            `dominant-baseline="middle">nodal</text></g>`};
+            `dominant-baseline="middle">${name}</text></g>`};
 }
 
 function symbolForSchematicEntry(entry) {
-    if (entry.part?.kind === 'cascade') return schematicSymbols.cascade;
+    if (entry.part?.kind === 'cascade') return entry.nodes.length === 1 ?
+        nodalBlockSymbol(1, undefined, 'cascade') : schematicSymbols.cascade;
     return entry.part?.kind === 'nodal' ? nodalBlockSymbol(entry.nodes.length) :
         schematicSymbols[entry.part?.symbol];
 }
@@ -11421,6 +11477,7 @@ const schematicDrawingSymbols = {
     "PNP": "pnp",
     "D": "diode-1n4148",
     "V": "voltage-source",
+    "paV": "parallel-voltage-source",
     "NJF": "njf",
     "MESFET": "njf",
     "PJF": "pjf",
@@ -16261,7 +16318,7 @@ function renderSchematicInputAnnotations(annotations, escapeXml) {
     }).join('');
 }
 
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 
 const GRID = 10;
 // Keep annotation search coverage tied to text size, independently of placement resolution.
@@ -16413,8 +16470,8 @@ function flattenCascade(node, parts, expandNodal) {
         parts.push(node);
         return parts;
     }
-    if (node.kind === 'nodal' && node.externalNodes.length === 2) {
-        parts.push(expandNodal ? node : {kind: 'component', symbol: 'nodal'});
+    if (node.kind === 'nodal' && [1, 2].includes(node.externalNodes.length)) {
+        parts.push(expandNodal ? node : {kind: 'component', symbol: 'nodal', portCount: node.externalNodes.length});
         return parts;
     }
     if (node.kind !== 'cascade') throw new TypeError(`schematic() cannot draw ${node.kind} yet.`);
@@ -16424,7 +16481,7 @@ function flattenCascade(node, parts, expandNodal) {
 }
 
 function blockOperand(node) {
-    return node?.kind === 'cascade' ? {kind: 'component', symbol: 'cascade'} : node;
+    return node?.kind === 'cascade' ? {kind: 'component', symbol: 'cascade', portCount: node.portCount} : node;
 }
 
 function repeatedCascades(root) {
@@ -16648,10 +16705,10 @@ function annotateLayout(layout) {
         ...placement.label, component: placement.id,
         candidates: labelCandidates(placement.label.lines, placement.bounds)
     }));
-    const externalLabels = [[0, 0], layout.end].map((point, index) => {
-        const text = `Port ${index + 1}`;
-        const side = index === 0 ? 'left' : portLeadSide(point, layout.wires.at(-1)[0]);
-        return {text, candidates: portCaptionCandidates(text, point, side)};
+    const externalLabels = layout.externalPorts.map(({port, at}) => {
+        const text = `Port ${port}`;
+        const side = port === 1 ? 'left' : portLeadSide(at, layout.wires.at(-1)[0]);
+        return {text, candidates: portCaptionCandidates(text, at, side)};
     });
     const groups = nodeGroups(layout);
     const tasks = groups.map(group => ({candidates: nodeGroupCandidates(group)}))
@@ -16691,24 +16748,26 @@ function placeComponents(parts, digits) {
     for (const [index, item] of parts.entries()) {
         const part = item.part || item;
         const inputPort = item.inputPort ?? 1;
-        const outputPort = 3 - inputPort;
-        const symbol = item.geometry ?? schematicSymbols[part.symbol];
+        const symbol = item.geometry ?? (part.portCount === 1 ?
+            nodalBlockSymbol(1, undefined, part.symbol) : schematicSymbols[part.symbol]);
         if (!symbol) throw new TypeError(`schematic() has no bundled symbol for ${part.symbol}.`);
-        if (symbol.ports.length !== 2) {
-            throw new RangeError('schematic() series layout accepts only two-port symbols.');
+        const isLast = index === parts.length - 1;
+        const terminated = symbol.ports.length === 1;
+        if (symbol.ports.length !== 2 && !(isLast && terminated)) {
+            throw new RangeError('schematic() series layout needs two-port symbols or a final one-port termination.');
         }
+        const outputPort = terminated ? undefined : 3 - inputPort;
         const source = symbol.ports[inputPort - 1];
         const entry = inputPort === 1 ? symbol.entry || [1, 0] :
             symbol.exit.map(value => -value);
         const angle = (chooseSymbolOrientation(direction) -
             chooseSymbolOrientation(entry) + 360) % 360;
-        const outputOffset = rotateVector([
+        const outputOffset = outputPort && rotateVector([
             symbol.ports[outputPort - 1][0] - source[0],
             symbol.ports[outputPort - 1][1] - source[1]
         ], angle);
         const exit = inputPort === 1 ? symbol.exit : (symbol.entry || [1, 0]).map(value => -value);
-        const exitDirection = rotateVector(exit, angle);
-        const isLast = index === parts.length - 1;
+        const exitDirection = outputPort && rotateVector(exit, angle);
         let input;
         let output;
         let bounds;
@@ -16726,8 +16785,8 @@ function placeComponents(parts, digits) {
                 placements.slice(0, -1).some(placed => intersects(connectorBounds, placed.bodyBounds, 4)) ||
                 wires.some(wire => intersects(connectorBounds, segmentBounds(wire), 4));
             if (collidesWithBody || collidesWithWire || blocksConnector) continue;
-            const candidateOutput = [candidate[0] + outputOffset[0], candidate[1] + outputOffset[1]];
-            if (isLast) {
+            const candidateOutput = outputOffset && [candidate[0] + outputOffset[0], candidate[1] + outputOffset[1]];
+            if (isLast && candidateOutput) {
                 // Reserve the outgoing lead and port marker before committing the last placement.
                 const candidateEnd = [candidateOutput[0] + exitDirection[0] * 60,
                     candidateOutput[1] + exitDirection[1] * 60];
@@ -16763,9 +16822,13 @@ function placeComponents(parts, digits) {
         direction = exitDirection;
     }
 
-    wires.push([previous, end]);
-    nodes.push(end);
-    return {placements, wires, nodes, end};
+    const externalPorts = [{port: 1, node: 1, at: nodes[0]}];
+    if (end) {
+        wires.push([previous, end]);
+        nodes.push(end);
+        externalPorts.push({port: 2, node: nodes.length, at: end});
+    }
+    return {placements, wires, nodes, end, externalPorts};
 }
 
 function renderSymbol(placement, dots) {
@@ -16779,7 +16842,7 @@ function renderSymbol(placement, dots) {
 function renderNodes(layout, dots) {
     return layout.nodes.map((node, index) => {
         const number = layout.nodeNumbers[index];
-        const external = index === 0 || index === layout.nodes.length - 1;
+        const external = layout.externalPorts.some(port => port.node === index + 1);
         const dot = (external ? dots.ports : dots.nodes) ? schematicDot(node, external ? 'port' : 'node') : '';
         return dot + nodeLabelSvg({id: number.id, numberAt: [number.x, number.y]});
     }).join('');
@@ -16807,10 +16870,11 @@ function buildSchematicGraph(root, layout, viewBox) {
         bounds: placement.bounds.slice(),
         bodyBounds: placement.bodyBounds.slice(),
         inkBounds: placement.inkBounds.map(bounds => bounds.slice()),
-        ports: [1, 2].map(port => ({port,
-            node: port === placement.inputPort ? index + 1 : index + 2,
-            at: port === placement.inputPort ? placement.input.slice() :
-                placement.output.slice()}))
+        ports: placement.symbol.ports.map((_, portIndex) => {
+            const port = portIndex + 1;
+            return {port, node: port === placement.inputPort ? index + 1 : index + 2,
+                at: (port === placement.inputPort ? placement.input : placement.output).slice()};
+        })
     }));
     const connections = components.slice(1).map((component, index) => ({
         node: index + 2,
@@ -16819,10 +16883,7 @@ function buildSchematicGraph(root, layout, viewBox) {
         to: {component: component.id,
             port: layout.placements[index + 1].inputPort}
     }));
-    const externalPorts = [
-        {port: 1, node: 1, at: [0, 0]},
-        {port: 2, node: layout.nodes.length, at: layout.end.slice()}
-    ];
+    const externalPorts = layout.externalPorts;
     const wireResult = {wires: []};
     layout.wires.forEach((wire, index) => {
         const node = index + 1;
@@ -16853,8 +16914,6 @@ function buildSchematicTopology(graph) {
         type: component.symbol, value: component.value}));
     const firstPort = graph.components[0].ports.find(port =>
         port.node === graph.externalPorts[0].node).port;
-    const lastPort = graph.components.at(-1).ports.find(port =>
-        port.node === graph.externalPorts[1].node).port;
     const connections = [[`Port ${graph.externalPorts[0].port}`, `${parts[0].id}.${firstPort}`]];
     for (const connection of graph.connections) {
         connections.push([
@@ -16862,7 +16921,11 @@ function buildSchematicTopology(graph) {
             `${connection.to.component}.${connection.to.port}`
         ]);
     }
-    connections.push([`${parts[parts.length - 1].id}.${lastPort}`, `Port ${graph.externalPorts[1].port}`]);
+    const output = graph.externalPorts[1];
+    if (output) {
+        const lastPort = graph.components.at(-1).ports.find(port => port.node === output.node).port;
+        connections.push([`${parts.at(-1).id}.${lastPort}`, `Port ${output.port}`]);
+    }
     return {parts, connections};
 }
 
@@ -17238,8 +17301,8 @@ function finishNodalModel(root, result, shapeDefinition, digits) {
 
 function measureCascadeStage(part, digits) {
     const {graph} = buildSchematicModel({_schematic: part}, {significantDigits: digits});
-    if (new Set(graph.externalPorts.map(port => port.node)).size !== 2) {
-        throw new RangeError('schematic() cascade detail needs two distinct nodal stage port nodes. Use block view for shared port nodes.');
+    if (new Set(graph.externalPorts.map(port => port.node)).size !== graph.externalPorts.length) {
+        throw new RangeError('schematic() cascade detail needs distinct nodal stage port nodes. Use block view for shared port nodes.');
     }
     const ports = graph.externalPorts.map(port => port.at);
     const leads = graph.externalPorts.map(({node, at, onWire}) => {
@@ -17256,7 +17319,7 @@ function measureCascadeStage(part, digits) {
         .concat(graph.wires.map(wire => boardWireBounds(wire.points)));
     const bounds = occupied[0].map((_, axis) => (axis < 2 ? Math.min : Math.max)(...occupied.map(box => box[axis])));
     return {part: {kind: 'component', symbol: 'nodal'}, section: {...graph, leads},
-        geometry: {ports, entry: leads[0].direction.map(value => -value), exit: leads[1].direction,
+        geometry: {ports, entry: leads[0].direction.map(value => -value), exit: leads[1]?.direction,
             bounds, bodyBounds: bounds, leads: []}};
 }
 
@@ -17269,8 +17332,7 @@ function cascadeDetailModel(root, parts, digits) {
     }), digits);
     const result = {grid: GRID, placements: [], wires: [], junctions: [], crossovers: [], crossings: [],
         nodePoints: new Map(layout.nodes.map((at, index) => [index + 1, at])),
-        externalPorts: [{port: 1, node: 1, at: layout.nodes[0]},
-            {port: 2, node: layout.nodes.length, at: layout.end}]};
+        externalPorts: layout.externalPorts};
     const stageNames = new Set(layout.placements.flatMap(({section}) => section?.components.map(part => part.id) ?? []));
     const usedNames = new Set();
     const usedNodes = new Set(layout.nodes.map((_, index) => String(index + 1)));
@@ -17280,7 +17342,7 @@ function cascadeDetailModel(root, parts, digits) {
     layout.placements.forEach((placed, index) => {
         const number = index + 1;
         const {section, part, input, angle, symbol} = placed;
-        const nodes = [number, number + 1];
+        const nodes = placed.outputPort ? [number, number + 1] : [number];
         if (!section) {
             let id = placed.id;
             for (let suffix = 1; stageNames.has(id) || usedNames.has(id); suffix++) id = `${placed.id}_${suffix}`;
@@ -17339,7 +17401,7 @@ function cascadeDetailModel(root, parts, digits) {
         }
         const joined = joinedWires[index];
         graphWireBoxes(result, node, joined, result, `seam:${node}`);
-        if (index && index < layout.wires.length - 1) {
+        if (index && (!layout.end || index < layout.wires.length - 1)) {
             result.nodePoints.set(node, joined[0].map((value, axis) => (value + joined[1][axis]) / 2));
         }
     });
@@ -20565,7 +20627,7 @@ function terminalContactResistances(network) {
     });
 }
 
-// Modified: 2026-11-26
+// Modified: 2026-12-04
 // Owned immutable data can be shared across circuit trees without copying each
 // earlier cascade again. Caller-owned objects are always copied before freezing.
 const ownedData = new WeakSet();
@@ -20615,8 +20677,10 @@ function validateDefinition(model) {
             throw new TypeError('Invalid DC junction definition.');
         }
     } else if (d.modelId === 'voltage-source') {
-        if (count !== 2 || !Number.isFinite(d.voltage) || d.positiveTerminal !== 1 || d.negativeTerminal !== 2) {
-            throw new TypeError('A DC voltage source needs finite volts and oriented terminals 1 and 2.');
+        const shunt = d.negativeTerminal === 'g' && Array.isArray(d.joins) && d.joins.length === 1 &&
+            Array.isArray(d.joins[0]) && d.joins[0].length === 2 && d.joins[0][0] === 1 && d.joins[0][1] === 2;
+        if (count !== 2 || !Number.isFinite(d.voltage) || d.positiveTerminal !== 1 || (d.negativeTerminal !== 2 && !shunt)) {
+            throw new TypeError('A DC voltage source needs finite volts and oriented terminals 1 and 2, or tied ports and ground.');
         }
     } else if (d.modelId === 'attenuator') {
         if (count !== 2 || !Number.isFinite(d.parameters?.attenuationDb) || d.parameters.attenuationDb < 0 ||
@@ -20678,7 +20742,7 @@ function dcContext(settings = {}) {
 function validateDcModel(input, ancestors = new Set()) {
     if (models$1.has(input)) return input;
     if (!input || input.version !== 1 || typeof input.constructorName !== 'string' || !input.constructorName ||
-        !Number.isInteger(input.portCount) || input.portCount < 1 || !kinds.includes(input.kind) ||
+        !Number.isInteger(input.portCount) || input.portCount < (input.kind === 'connection' ? 0 : 1) || !kinds.includes(input.kind) ||
         !qualities.includes(input.quality) || !input.definition || typeof input.definition.modelId !== 'string' ||
         !input.definition.modelId || !Array.isArray(input.definition.terminals) ||
         input.definition.terminals.length !== input.portCount ||
@@ -21919,7 +21983,7 @@ function jfetDcDevice(model, nodes, path) {
     return {kind: 'jfet', path, nodes, p: jfetTemperature(d.record.parameters, d.temperature), polarity: d.polarity};
 }
 
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 
 function add(terms, index, coefficient) {
     if (index === null || !coefficient) return;
@@ -22117,8 +22181,12 @@ function componentResult(component, solution) {
             ...(element.reduction ? {reduction: element.reduction} : {})}))};
 }
 
-function dcOperatingState(part) {
-    const model = dcModelOf(part), issues = unsupportedModels(model);
+function dcOperatingState(part, portVoltage) {
+    const model = dcModelOf(part);
+    if (portVoltage && portVoltage.port > model.portCount) {
+        throw new RangeError('analysis.dc port ' + portVoltage.port + ' is outside the network port range.');
+    }
+    const issues = unsupportedModels(model);
     if (issues.length) {
         const error = dcLinearError('DC_UNSUPPORTED_MODELS', 'DC solve needs additional model support:\n' +
             issues.map(issue => (issue.path || '(root)') + ' ' + issue.constructorName + ': ' + issue.reason).join('\n'));
@@ -22126,17 +22194,23 @@ function dcOperatingState(part) {
         throw error;
     }
     const assembly = new DcAssembly(), root = assembly.instantiate(model, '');
+    let drive;
+    if (portVoltage) {
+        const {port, voltage} = portVoltage;
+        drive = {port, current: assembly.branch(root.nodes[port - 1], null, 0, voltage)};
+        assembly.constraints.at(-1).source = true;
+    }
     const equations = [...assembly.kcl.values()].map(terms => ({terms, value: 0, kind: 'kcl'})).concat(assembly.constraints);
     const nonlinear = assembly.devices.length ? solveDcNonlinear(assembly) : undefined;
     const solution = nonlinear ? nonlinear.solution : solveDcLinearSystem(equations, assembly.variables.length);
-    const state = {model, assembly, root, nonlinear, solution};
+    const state = {model, assembly, root, drive, nonlinear, solution};
     state.operatingPoint = operatingPointResult(state);
     return state;
 }
 
-function solveDC(part) { return dcOperatingState(part).operatingPoint; }
+function solveDC(part, portVoltage) { return dcOperatingState(part, portVoltage).operatingPoint; }
 
-function operatingPointResult({model, assembly, root, nonlinear, solution}) {
+function operatingPointResult({model, assembly, root, drive, nonlinear, solution}) {
     const nodes = assembly.nodes.map(node => ({path: node.path, node: node.node, internal: node.internal,
         voltage: dcLinearValue(solution, new Map([[node.index, 1]]))}));
     const components = assembly.components.map(component => componentResult(component, solution));
@@ -22213,7 +22287,8 @@ function operatingPointResult({model, assembly, root, nonlinear, solution}) {
         reference: 'g', nodes, components,
         ports: root.nodes.map((node, port) => ({port: port + 1,
             node: model.kind === 'connection' ? model.definition.externalNodes[port] : port + 1,
-            voltage: dcLinearValue(solution, new Map([[node, 1]])), current: 0})),
+            voltage: dcLinearValue(solution, new Map([[node, 1]])),
+            current: drive?.port === port + 1 ? dcLinearValue(solution, new Map([[drive.current, -1]])) : 0})),
         diagnostics: assembly.diagnostics, residuals: nonlinear ? {maxKclAmps: nonlinear.residuals.maxKclAmps,
             maxVoltageResidual: nonlinear.residuals.maxVoltageResidual, maxScaledResidual: nonlinear.residuals.maxScaledResidual,
             maxNormalizedResidual: nonlinear.residuals.norm} : solution.residuals,
@@ -22245,7 +22320,7 @@ function dcIncrement(state, sources, outputNodes, outputPath) {
         residuals: increment.residuals};
 }
 
-// Modified: 2026-11-17
+// Modified: 2026-12-04
 
 function capabilities(model) {
     if (model.kind === 'connection') return model.definition.components.reduce((result, child) => {
@@ -22257,10 +22332,10 @@ function capabilities(model) {
 
 // An explicit DC supply selects externally determined network bias. Ordinary
 // fixed-Q RF networks without a supply retain their existing composition path.
-function prepareDcBias(model, components) {
+function prepareDcBias(model, components, portVoltage) {
     const available = capabilities(model);
-    if (!available.source || !available.nonlinear) return null;
-    const operatingPoint = solveDC(model);
+    if ((!available.source && !portVoltage) || !available.nonlinear) return null;
+    const operatingPoint = solveDC(model, portVoltage);
     return {operatingPoint, components: connectionOperatingPoints(model, components, operatingPoint.operatingPoints)};
 }
 
@@ -22295,7 +22370,7 @@ function validateNetworkComponents(components, caller) {
     }
 }
 
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 
 const weakLimit = 0.1;
 
@@ -22453,15 +22528,16 @@ function rectifyPoint(part, model, state, biased, settings) {
         operatingPoint: state.operatingPoint, sources, dcResponse: response,
         limits: {maxJunctionRatio: weakLimit, maxBiasShiftRatio: weakLimit,
             assumptions: ['Single CW input; matched RF source and all other external RF ports.',
-                'External ports add no DC source/load; include physical DC loads and returns.',
+                state.drive ? 'The specified DC port voltage stays fixed during detection; include physical DC loads and returns.' :
+                    'External ports add no DC source/load; include physical DC loads and returns.',
                 'Second-order steady DC correction at RF-off bias; no compression, transient, self-heating or detector-noise prediction.',
                 'Weak-signal screens are not a measured accuracy guarantee.']}});
 }
 
-function detect(part, options) {
+function detect(part, options, portVoltage) {
     const {common, settings, sweep} = optionsFor(part, options), model = dcModelOf(part);
     validateDevices(part, model);
-    const state = dcOperatingState(part);
+    const state = dcOperatingState(part, portVoltage);
     const biased = state.operatingPoint.operatingPoints?.length ? withOperatingPoints(part, state.operatingPoint.operatingPoints) : part;
     const results = settings.map(power => rectifyPoint(part, model, state, biased, {...common, ...power}));
     if (!sweep) return results[0];
@@ -22470,7 +22546,7 @@ function detect(part, options) {
         results: Object.freeze(results)}, 'out', {value: detectionOut}));
 }
 
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 var conjugate$2 = function (value) { return complex(value.getR(), -value.getI()); };
 
 function outputHeadings(selectors, options) {
@@ -22894,6 +22970,7 @@ const schematicSymbolMap = {
     "NJF": "njf",
     "PJF": "pjf",
     "V": "voltage-source",
+    "paV": "parallel-voltage-source",
     "NPN": "npn",
     "PNP": "pnp",
     "diode1N4148": "diode-1n4148",
@@ -23229,37 +23306,43 @@ function NJF(options = {}) { return jfetConstructor(options, 1); }
 // Modified: 2026-11-19
 function PJF(options = {}) { return jfetConstructor(options, -1); }
 
-// Modified: 2026-11-16
+// Modified: 2026-12-04
 
 // Floating DC supply: terminal 1 is positive relative to terminal 2.
 // S describes the chosen incremental model, not the nonzero DC excitation.
 function V(voltage = 1, options) {
+    return createVoltageSource('V', voltage, options);
+}
+
+function createVoltageSource(name, voltage = 1, options, shunt = false) {
     const objectForm = voltage !== null && typeof voltage === 'object';
     if (objectForm) {
         if (Array.isArray(voltage) || options !== undefined) {
-            throw new TypeError('V accepts a voltage and options, or one options object.');
+            throw new TypeError(name + ' accepts a voltage and options, or one options object.');
         }
         options = voltage;
         voltage = options.voltage === undefined ? 1 : options.voltage;
     }
     if (options === undefined) options = {};
     if (!options || typeof options !== 'object' || Array.isArray(options)) {
-        throw new TypeError('V options must be an object.');
+        throw new TypeError(name + ' options must be an object.');
     }
-    for (const name of Object.keys(options)) {
-        if (name !== 'fList' && !(objectForm && name === 'voltage')) {
-            throw new TypeError('Unknown V option: ' + name + '.');
+    for (const key of Object.keys(options)) {
+        if (key !== 'fList' && !(objectForm && key === 'voltage')) {
+            throw new TypeError('Unknown ' + name + ' option: ' + key + '.');
         }
     }
-    if (!Number.isFinite(voltage)) throw new RangeError('V voltage must be finite volts.');
+    if (!Number.isFinite(voltage)) throw new RangeError(name + ' voltage must be finite volts.');
     const settings = componentSettings(global, options), frequencies = analysisFrequencies(settings);
     if (!Number.isFinite(settings.Ro) || settings.Ro <= 0 || !frequencies.length ||
         Array.from(frequencies).some(frequency => !Number.isFinite(frequency) || frequency < 0)) {
-        throw new RangeError('V requires positive reference impedance and a nonempty nonnegative frequency list.');
+        throw new RangeError(name + ' requires positive reference impedance and a nonempty nonnegative frequency list.');
     }
     const source = new nPort(), spars = [], noise = [];
     for (const frequency of frequencies) {
-        const through = frequency === 0 ? 1 : 0, reflection = frequency === 0 ? 0 : 1;
+        const dc = frequency === 0;
+        const through = Number(shunt ? !dc : dc);
+        const reflection = shunt ? (dc ? -1 : 0) : (dc ? 0 : 1);
         spars.push([frequency, complex(reflection, 0), complex(through, 0), complex(through, 0), complex(reflection, 0)]);
         // The ideal supply is noiseless; preserve explicit covariance rather
         // than relying on the generic passive-noise fallback.
@@ -23268,12 +23351,21 @@ function V(voltage = 1, options) {
     source.setspars(spars);
     source.setglobal(settings);
     source.noise = noise;
-    source.source = {type: 'voltage', voltage, positivePort: 1, negativePort: 2,
+    const terminals = shunt ? {positivePorts: [1, 2], negativeTerminal: 'g'} :
+        {positivePort: 1, negativePort: 2};
+    source.source = {type: 'voltage', voltage, ...terminals,
         rfModel: 'open', noiseModel: 'noiseless'};
-    source._dcModel = dcModel('V', 2, 'linear', 'ideal', {modelId: 'voltage-source',
-        voltage, positiveTerminal: 1, negativeTerminal: 2}, settings);
-    source._schematic = schematicPart('V', {labelPrefix: 'V', value: voltage, displayValue: String(voltage) + ' V'});
+    source._dcModel = dcModel(name, 2, 'linear', 'ideal', {modelId: 'voltage-source',
+        voltage, positiveTerminal: 1, negativeTerminal: shunt ? 'g' : 2, ...(shunt ? {joins: [[1, 2]]} : {})}, settings);
+    source._schematic = schematicPart(name, {labelPrefix: 'V', value: voltage, displayValue: String(voltage) + ' V'});
     return source;
+}
+
+// Modified: 2026-12-04
+
+// The DC source runs from the common through node to ground.
+function paV(voltage = 1, options) {
+    return createVoltageSource('paV', voltage, options, true);
 }
 
 // Modified: 2026-11-26
@@ -25211,7 +25303,7 @@ function seriesTee(options = {}) {
 	return junction;
 }
 
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 
 function drawingSuffix(fields, name, portCount) {
@@ -25285,8 +25377,8 @@ function nodalConnections(input) {
     const alignments = popDrawingRows(args, parseAlignmentRow);
     const crossovers = popDrawingRows(args, parseCrossoverRow);
     const output = args.pop();
-    if (!Array.isArray(output) || output[0] !== 'out' || output.length < 2) {
-        throw new TypeError('nodal() needs an ["out", node, ...] row, optionally followed by crossovers, alignments and network options.');
+    if (!Array.isArray(output) || output[0] !== 'out') {
+        throw new TypeError('nodal() needs an ["out", ...nodes] row, optionally followed by crossovers, alignments and network options.');
     }
     for (const argument of args) {
         if (Array.isArray(argument)) {
@@ -25314,7 +25406,7 @@ function nodalConnections(input) {
     return {connections, groups, placements, alignments, crossovers, signalOptions};
 }
 
-// Modified: 2026-11-27
+// Modified: 2026-12-04
 
 const names = ['dc', 'noise', 'intermodulation', 'detection'];
 const intermodProducts = ['IM2sum', 'IM2diff', 'IM3lower', 'IM3upper', 'H2f1', 'H2f2',
@@ -25330,9 +25422,16 @@ function analysisRequests(options) {
     if (!isRecord(requests)) throw new TypeError('analysis must be an object.');
     for (const [name, request] of Object.entries(requests)) {
         if (!names.includes(name)) throw new TypeError('Unknown network analysis: ' + name + '.');
-        if (name === 'dc' ? request !== true : name === 'detection' ? !isRecord(request) :
-            request !== true && !isRecord(request)) {
+        if (name === 'detection' ? !isRecord(request) : request !== true && !isRecord(request)) {
             throw new TypeError('Invalid request for analysis.' + name + '.');
+        }
+        if (name === 'dc' && request !== true) {
+            for (const key of Object.keys(request)) {
+                if (key !== 'port' && key !== 'voltage') throw new TypeError('Unknown analysis.dc option: ' + key + '.');
+            }
+            if (!Number.isInteger(request.port) || request.port < 1 || !Number.isFinite(request.voltage)) {
+                throw new RangeError('analysis.dc needs a positive integer port number and a finite voltage in volts.');
+            }
         }
     }
     return requests;
@@ -25374,7 +25473,18 @@ function networkIntermodulation(network, request, ports) {
     return {inputPort, outputPort, products: products.slice(), table};
 }
 
-function retainNetworkAnalysis(network, requests) {
+function retainNetworkAnalysis(network, requests, preparedPoint) {
+    if (network.spars[0].length === 1 && (requests.noise || requests.intermodulation || requests.detection)) {
+        throw new RangeError('Noise, intermodulation and detection require external ports.');
+    }
+    const portVoltage = requests.dc === true ? undefined : requests.dc;
+    const portPoint = portVoltage && (preparedPoint ?? solveDC(network, portVoltage));
+    if (portPoint) {
+        if (!preparedPoint && portPoint.operatingPoints?.length) {
+            network = network._withOperatingPoints(portPoint.operatingPoints);
+        }
+        network.operatingPoint = portPoint;
+    }
     const rows = network.spars;
     const ports = Math.sqrt(rows[0].length - 1);
     const analysis = {sParameters: {frequencyHz: rows.map(row => row[0]), ports, rows}};
@@ -25382,32 +25492,37 @@ function retainNetworkAnalysis(network, requests) {
     if (requests.noise) analysis.noise = networkNoise(network, requests.noise, ports);
     if (requests.intermodulation) analysis.intermodulation =
         networkIntermodulation(network, requests.intermodulation, ports);
-    if (requests.detection) analysis.detection = detect(network, requests.detection);
-    if (requests.dc) analysis.dc = network.operatingPoint ??
+    if (requests.detection) analysis.detection = detect(network, requests.detection, portVoltage);
+    if (requests.dc) analysis.dc = portPoint ?? network.operatingPoint ??
         analysis.detection?.operatingPoint ?? analysis.detection?.results[0].operatingPoint ?? solveDC(network);
     return network;
 }
 
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
 function nodal( ... componentConnections) {
+	return connectNodal(componentConnections, 'nodal');
+}
+
+function connectNodal(componentConnections, name) {
 	var normalized = nodalConnections(componentConnections);
 	var requests = analysisRequests(normalized.signalOptions);
 	var rows = normalized.connections, parts = rows.slice(0, -1).map(function (row) { return row[0]; });
-	validateNetworkComponents(parts, 'nodal()');
-	var description = dcConnection('nodal', rows.slice(0, -1).map(function (row) {
+	validateNetworkComponents(parts, name + '()');
+	var description = dcConnection(name, rows.slice(0, -1).map(function (row) {
 		return {part: row[0], nodes: row.slice(1)};
 	}), rows.at(-1).slice(1), normalized.groups, parts[0].global);
-	var prepared = prepareDcBias(description, parts);
+	var portVoltage = requests.dc === true ? undefined : requests.dc;
+	var prepared = prepareDcBias(description, parts, portVoltage);
 	if (prepared) normalized.connections = rows.map(function (row, index) {
 		return index < parts.length ? [prepared.components[index], ...row.slice(1)] : row.slice();
 	});
 	var network = nodalNetwork(normalized);
 	network._dcModel = description;
 	retainDcBias(network, prepared);
-	return retainNetworkAnalysis(network, requests);
+	return retainNetworkAnalysis(network, requests, prepared?.operatingPoint);
 }
 
 function rebuildNodal(normalized, components) {
@@ -25418,9 +25533,7 @@ function rebuildNodal(normalized, components) {
 	return nodalNetwork({...normalized, connections, signalOptions: undefined});
 }
 
-function nodalNetwork(normalized) {
-	var componentConnections = normalized.connections;
-	var signalOptions = normalized.signalOptions;
+function nodalRf(componentConnections) {
 	var i = 0, j, k, row = 0, col = 0, offset = 0, base = 0;
 	var networkSpars = componentConnections[0][0].spars.map(function (row) {
 		return [row[0]];
@@ -25546,6 +25659,21 @@ function nodalNetwork(normalized) {
 			return connectionRow.findIndex(function (value) { return value.getR() === 1; });
 		})
 	);
+	return network;
+}
+
+function nodalNetwork(normalized) {
+	var componentConnections = normalized.connections;
+	var m = componentConnections.length - 1;
+	var externalNodes = componentConnections[m].slice(1);
+	var first = componentConnections[0][0];
+	// A closed circuit has no RF waves to solve. Keep its frequency rows and
+	// electrical topology even when the enclosed RF system would be singular.
+	var network = externalNodes.length ? nodalRf(componentConnections) : new nPort();
+	if (!externalNodes.length) {
+		network.setspars(first.spars.map(row => [row[0]]));
+		network.setglobal(first.global);
+	}
 	network._schematic = {
 		kind: 'nodal',
 		components: componentConnections.slice(0, m).map(function (entry, index) {
@@ -25553,33 +25681,49 @@ function nodalNetwork(normalized) {
 			return {part: entry[0]._schematic, nodes: entry.slice(1),
 				...(name === undefined ? {} : {designator: name}), ...drawing};
 		}),
-		externalNodes: componentConnections[m].slice(1),
+		externalNodes,
 		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),
 		...(normalized.crossovers.length ? {crossovers: normalized.crossovers} : {}),
 		...(normalized.groups.length ? {groups: normalized.groups} : {})
 	};
 	network._dcModel = dcConnection('nodal', componentConnections.slice(0, m).map(function (entry) {
 		return {part: entry[0], nodes: entry.slice(1)};
-	}), componentConnections[m].slice(1), normalized.groups, network.global);
+	}), externalNodes, normalized.groups, network.global);
 	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
 		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
 		crossovers: normalized.crossovers};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe));
-	return applyInputSignal(network, signalOptions);
+	return applyInputSignal(network, normalized.signalOptions);
 }
 
-// Modified: 2026-12-03
+// Modified: 2026-12-04
 
 function cascade(...nPorts) {
 	var signalOptions = nPorts.length && !nPorts[nPorts.length - 1]?.getspars ? nPorts.pop() : undefined;
 	if (nPorts.length === 0) throw new TypeError('cascade() requires at least one nPort.');
 	var requests = analysisRequests(signalOptions);
 	validateNetworkComponents(nPorts, 'cascade()');
+	if (nPorts.length > 1) {
+		const terminated = nPorts.at(-1).getspars()[0].length === 2;
+		if (nPorts.some((part, index) => part.getspars()[0].length !==
+			(terminated && index === nPorts.length - 1 ? 2 : 5))) {
+			throw new RangeError('cascade() needs two-port stages with at most one one-port termination at the end.');
+		}
+		if (terminated) {
+			const rows = nPorts.map((part, index) => index === nPorts.length - 1 ?
+				[part, index + 1] : [part, index + 1, index + 2]);
+			const network = connectNodal([...rows, ['out', 1], signalOptions], 'cascade');
+			const tree = nPorts.map(part => part._schematic).reduce((left, right) => ({kind: 'cascade', left, right}));
+			network._schematic = {...tree, stageCount: nPorts.length, portCount: 1};
+			return network;
+		}
+	}
 	var combined = nPorts[0];
+	var hasPortVoltage = requests.dc && requests.dc !== true;
 	for (var i = 1; i < nPorts.length; i++) {
-		// cas() combines S-parameters and noise, and keeps both nonlinear stages.
-		combined = combined.cas(nPorts[i]);
+		// A requested port drive applies to the completed cascade.
+		combined = hasPortVoltage ? rebuildCascade([combined, nPorts[i]]) : combined.cas(nPorts[i]);
 	}
 	// A one-stage cascade still returns its own analysis and signal state.
 	if (nPorts.length === 1) {
@@ -30207,4 +30351,4 @@ function waveform(options = {}) {
 	return withOutputUnits(result, {waveform: [unitColumn('time', 's'), unitColumn('voltage', 'V')]}, 'waveform');
 }
 
-export { Amp, Attn, C, Coupler180, D, FFT, HEMT, L, Load, MESFET, NJF, NMOS, NPN, NoiseDiode, Open, PIN, PJF, PMOS, PN, PNP, R, Shift90, Short, Tclin, Tee, Tee4, Tee5, Thru, Tlin, V, bitErrorRate, cascade, chebyLPLCs, chebyLPNsec, chebyLPgk, complex, demod, dim, diode1N4148, dup, global, invFFT, lineChart, lineTable, log, lpfGen, matrix, mbend, mclin, mcross, mlin, mod, mstep, mtee, mtfr, mvgnd, mvia, nodal, paC, paL, paPaLC, paPaRC, paPaRL, paPaRLC, paR, paSeLC, paSeRC, paSeRL, paSeRLC, schematic, schematicGraph, schematicSvg, schematicTopology, seC, seL, sePaLC, sePaRC, sePaRL, sePaRLC, seR, seSeLC, seSeRC, seSeRL, seSeRLC, seriesTee, smithChart, trf, trf4Port, trfAuto, version, waveform };
+export { Amp, Attn, C, Coupler180, D, FFT, HEMT, L, Load, MESFET, NJF, NMOS, NPN, NoiseDiode, Open, PIN, PJF, PMOS, PN, PNP, R, Shift90, Short, Tclin, Tee, Tee4, Tee5, Thru, Tlin, V, bitErrorRate, cascade, chebyLPLCs, chebyLPNsec, chebyLPgk, complex, demod, dim, diode1N4148, dup, global, invFFT, lineChart, lineTable, log, lpfGen, matrix, mbend, mclin, mcross, mlin, mod, mstep, mtee, mtfr, mvgnd, mvia, nodal, paC, paL, paPaLC, paPaRC, paPaRL, paPaRLC, paR, paSeLC, paSeRC, paSeRL, paSeRLC, paV, schematic, schematicGraph, schematicSvg, schematicTopology, seC, seL, sePaLC, sePaRC, sePaRL, sePaRLC, seR, seSeLC, seSeRC, seSeRL, seSeRLC, seriesTee, smithChart, trf, trf4Port, trfAuto, version, waveform };

@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-04
 import {validateTerminalNetwork} from './transistors/contactNetwork';
 // Owned immutable data can be shared across circuit trees without copying each
 // earlier cascade again. Caller-owned objects are always copied before freezing.
@@ -49,8 +49,10 @@ function validateDefinition(model) {
             throw new TypeError('Invalid DC junction definition.');
         }
     } else if (d.modelId === 'voltage-source') {
-        if (count !== 2 || !Number.isFinite(d.voltage) || d.positiveTerminal !== 1 || d.negativeTerminal !== 2) {
-            throw new TypeError('A DC voltage source needs finite volts and oriented terminals 1 and 2.');
+        const shunt = d.negativeTerminal === 'g' && Array.isArray(d.joins) && d.joins.length === 1 &&
+            Array.isArray(d.joins[0]) && d.joins[0].length === 2 && d.joins[0][0] === 1 && d.joins[0][1] === 2;
+        if (count !== 2 || !Number.isFinite(d.voltage) || d.positiveTerminal !== 1 || (d.negativeTerminal !== 2 && !shunt)) {
+            throw new TypeError('A DC voltage source needs finite volts and oriented terminals 1 and 2, or tied ports and ground.');
         }
     } else if (d.modelId === 'attenuator') {
         if (count !== 2 || !Number.isFinite(d.parameters?.attenuationDb) || d.parameters.attenuationDb < 0 ||
@@ -112,7 +114,7 @@ export function dcContext(settings = {}) {
 export function validateDcModel(input, ancestors = new Set()) {
     if (models.has(input)) return input;
     if (!input || input.version !== 1 || typeof input.constructorName !== 'string' || !input.constructorName ||
-        !Number.isInteger(input.portCount) || input.portCount < 1 || !kinds.includes(input.kind) ||
+        !Number.isInteger(input.portCount) || input.portCount < (input.kind === 'connection' ? 0 : 1) || !kinds.includes(input.kind) ||
         !qualities.includes(input.quality) || !input.definition || typeof input.definition.modelId !== 'string' ||
         !input.definition.modelId || !Array.isArray(input.definition.terminals) ||
         input.definition.terminals.length !== input.portCount ||

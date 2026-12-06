@@ -39,6 +39,7 @@
     "deploy": "./scripts/deploy.sh",
     "clean": "bash scripts/cleanup-gitignore.sh",
     "dev:new": "node scripts/create-dev-html.mjs",
+    "dev:gallery": "node scripts/update-schematic-gallery.mjs",
     "dev:smoke": "node scripts/dev-smoke.mjs",
     "symbols:gallery": "node schematics/tools/generate-symbol-gallery.js",
     "symbols:bundle": "node schematics/tools/generate-runtime-symbols.js",

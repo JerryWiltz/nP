@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-04 -->
 # Schematic authoring language
 
 This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers the accepted inputs. [From-to wire sentences](#from-to-wire-sentences) name both ends of an authored wire. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the separate proposal for passing a drawing object to an analyzer.
@@ -238,6 +238,8 @@ Put `corner` between perpendicular directions. In `4 down corner left corner up 
 
 Drawing objects and hinted networks validate the resulting route against the declared direction sequence before drawing it. Each `corner` produces one turn. If straight segments from different nodes overlap or touch end to end on the same line, the path error identifies the two wires so the author can revise the directions.
 
+In an open series chain with from-to routes, straight segments can lengthen beyond 40 units when the initial layout collides. The engine leaves room for the inner wires and measured symbol bodies while preserving explicit corners and alignments. The same directions can describe a single turn or a multi-turn spiral.
+
 A series branch that leaves a junction through one corner can move as a unit along the direction of its first leg. The engine tries the minimum 40-unit leg first, then tests longer legs for symbol and wire clearance. The second leg, the downstream wire lengths, and the alignments across the direction of movement are preserved. An explicit alignment to the rest of the circuit in the direction of movement fixes the branch's position.
 
 The interpreter rotates the complete canonical symbol in 90-degree steps so that the assigned approach terminal accepts that path direction. Numbered terminals and polarity marks stay attached to their original geometry. For a coupled line, its canonical terminal offsets can make the following connection step upward or downward; the symbol is not stretched or renumbered to erase that offset.
@@ -405,7 +407,7 @@ Component names and values belong above horizontal symbols or beside vertical on
 
 Drawing objects and hinted networks use the same rules. Symbol placement and routing come first. Each straight segment starts with a minimum of 40 drawing units. For a one-corner connection to a one-terminal part with no authored alignment, the engine searches for the shortest pair of legs that clears the symbols and wires already placed. Rotated and mirrored connections use the same rule. Caption length, node labels, arrows, port labels and enclosures affect annotation placement after the wiring is fixed.
 
-With approach hints, the renderer can draw an unhinted straight wire between terminals that share a node and have compatible leads. From-to drawings account for every internal wire in the node list.
+In an explicit drawing, compatible terminals on the same node can be joined by a straight wire. With from-to sentences, the direction established by an authored route also carries through subsequent compatible terminals. Write each turn with `corner`. A wire that still needs a route stays open in the partial preview.
 
 A **node wire** is one straight horizontal or vertical SVG line. Successive wires within a run meet at a corner. A symbol separates the runs connected to its terminals. Between two connected symbol terminals there must be at least one node wire. A continuous, unbranched run with **N wires has N − 1 corners**. Its wires and corners belong to the same electrical node.
 
@@ -464,10 +466,10 @@ All six internal wires have a sentence on one of the five component rows. The se
 
 ### Route checks and port leads
 
-- Resolve both terminal names after reading every row. The starting terminal must belong to the component on that row. Both terminals must share one node, and the first and last directions must fit the two symbol leads.
-- Check that every internal wire has a route before drawing it. For a missing route, report the node and both terminals, for example “Missing route for node 6 between L1.2 and X2.3.”
-- Treat equivalent reversed sentences as one wire. `L1.2 right X2.3` and `X2.3 left L1.2` agree. Report both sentences if their paths conflict.
-- Each `corner` joins two perpendicular straight segments. The renderer chooses the segment lengths and reports a conflict when the specified directions cannot fit or a wire end touches a different node. Different wires may cross through the interiors of both straight segments.
+- Resolve both terminal names after reading every row. Write the sentence on the starting terminal's component row. Both terminals must share one node. A sentence pointing to incompatible electrical endpoints reports an error.
+- Infer straight continuations from already oriented leads when directions and geometry permit. With no route sentence in a drawing object, the first port can start a straight layout. Show a partial preview when an internal route is unresolved. Report the node and terminals, for example “Next wire: L1.2 to X2.3 (node 6).”
+- Treat equivalent reversed sentences as one wire. `L1.2 right X2.3` and `X2.3 left L1.2` agree. If same-node sentences disagree or specify directions that cannot be drawn, try a provisional route and draw it dashed.
+- Each `corner` joins two perpendicular straight segments. The renderer chooses segment lengths and keeps each wire end clear of other nodes. For a provisional wire, first try the recognized direction words in order, using extra bends where needed while respecting the actual terminal directions. If those legs cannot fit, use a safe provisional route. Different wires may cross through the interiors of both straight segments. Leave a route unresolved if it cannot be drawn safely.
 - `out` defines the external port numbers and nodes and supplies straight port leads by default. A lead with a turn needs a sentence on the component row, such as `X2.3 up corner right port 2` in the three-way Wilkinson. The port number in the sentence refers to the existing `out` entry.
 - To reflect a component, add a field such as `'CL2.1 mirror'` on the CL2 row. The numbered terminal sets the reflection axis. Use the same alignment and crossover rows as in drawings with approach hints.
 - Use one routing grammar throughout a drawing. A `nodal()` call with no layout fields uses automatic layout. In a drawing object, `R1.1 left open` gives a wire an unlabeled free end. Use an `Open` symbol for a termination in an analyzed network. Put a Tee symbol at a junction in a from-to drawing. Drawing objects with bare junctions can use the approach grammar. A port annotation on an existing wire remains an annotation.
@@ -585,18 +587,19 @@ In the five-mesh exercise, the drawing improved once the paths recorded the corn
 
 ## Canonical sources and separate source behavior
 
-The six source drawings are implemented under [schematics/symbols](../../schematics/symbols/). `V` now has a numerical constructor and is registered under `constructors`; the other five names remain in `sourceSymbols`:
+The seven source drawings are in [schematics/symbols](../../schematics/symbols/). The numerical `V` and `paV` constructors are registered under `constructors`. Drawing-only names are registered under `sourceSymbols`.
 
 | Symbol name | Body | Marking and meaning |
 | --- | --- | --- |
-| `V` | Circle | `+`/`−`; terminal 1 is positive relative to terminal 2 |
+| `V` | Circle | `+`/`−`, terminal 1 positive relative to terminal 2 |
+| `paV` | Circle on a shunt branch | Ports 1 and 2 share the node at the source’s positive terminal. The negative terminal is grounded. |
 | `I` | Circle | Arrow from terminal 2 toward terminal 1 |
 | `VCVS` | Diamond | Voltage-controlled voltage source; `V = Av × Vc` |
 | `VCCS` | Diamond | Voltage-controlled current source; `I = gm × Vc` |
 | `CCVS` | Diamond | Current-controlled voltage source; `V = rm × Ic` |
 | `CCCS` | Diamond | Current-controlled current source; `I = Ai × Ic` |
 
-Their canonical orientation has electrical terminal 1 above terminal 2, with 20-unit pins and the same grid, fonts, colors, and rotation rules as the rest of the library. Dependent sources have two drawn output terminals; the model separately identifies the controlling voltage or current. In a concrete drawing, the caption can name that control expression. Reference captions are not numerical model definitions.
+The floating sources have electrical terminal 1 above terminal 2, with 20-unit pins and the same grid, fonts, colors, and rotation rules as the rest of the library. Dependent sources have two drawn output terminals; the model separately identifies the controlling voltage or current. In a concrete drawing, the caption can name that control expression. Reference captions are not numerical model definitions.
 
 Drawing syntax still selects geometry without calling numerical constructors. The separate `nP.V()` implementation in `src/np-nport/src/sources/V.js` returns a two-port nPort with a DC voltage-source descriptor and explicit incremental S/noise rows; its terminal order matches this artwork. `I()`, `VCVS()`, `VCCS()`, `CCVS()` and `CCCS()` remain unimplemented numerical APIs. Future source implementations must describe their DC equations and public terminal/control references explicitly. See [DC analysis](../analysis/dcAnalysis.md) and [Dependent sources and a MESFET model](../planning/dependentSourcesAndMesfet.md).
 

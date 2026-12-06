@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-04
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -127,4 +127,25 @@ test('V rejects malformed options, grids and voltage-source descriptors', () => 
     const model = nP.V()._dcModel;
     assert.throws(() => validateDcModel({...model, definition: {...model.definition, voltage: NaN}}), /finite volts/);
     assert.throws(() => validateDcModel({...model, definition: {...model.definition, positiveTerminal: 2}}), /oriented terminals/);
+});
+test('paV drives a shunt load in cascade and agrees with a tee and grounded V source', () => {
+    const options = {fList: [0, 1e9]};
+    const supply = nP.paV({voltage: 75, ...options});
+    const load = nP.paR(75, undefined, options);
+    const dc = {analysis: {dc: true}};
+    const cascade = nP.cascade(supply, load, dc);
+    const tee = nP.Tee(options), v = nP.V(75, options), short = nP.Short(options);
+    const equivalent = nP.nodal([tee, 3, 1, 2], [v, 3, 4], [short, 4], [load, 2, 5], ['out', 1, 5], dc);
+    assert.deepEqual(supply.spars.map(row => row.slice(1).map(value => value.getR())),
+        [[-1, 0, 0, -1], [0, 1, 1, 0]]);
+    assert.ok(supply.noise.every(row => row.C.flat().every(value => value.mag() === 0)));
+    for (const network of [cascade, equivalent]) {
+        assert.deepEqual(network.out('v1', 'i1', {component: load, label: 'R1'})[1], ['R1', 75, 1]);
+        assert.deepEqual(network.analysis.dc.ports.map(({voltage, current}) => [voltage, current]), [[75, 0], [75, 0]]);
+    }
+    for (const [i, row] of cascade.spars.entries()) {
+        assert.ok(row.slice(1).every((value, port) => value.sub(equivalent.spars[i][port + 1]).mag() < 1e-12));
+    }
+    assert.throws(() => nP.paV(Infinity), /paV voltage must be finite/);
+    assert.throws(() => nP.paV(75, {typo: true}), /Unknown paV option/);
 });

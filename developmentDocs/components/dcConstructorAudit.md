@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-04 -->
 # DC constructor audit
 
 This source-inspected inventory supports the [shared DC analysis contract](../analysis/dcAnalysis.md). Electrical constructors attach validated immutable `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` preserve their component connections and child DC models. DC request implements the linear reductions/equations below. NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and both diode adapters implement nonlinear solving and automatic DC-before-RF handoff for networks with explicit `V()` supplies. Missing physical DC laws and unsupported definitions are reported with placement paths before assembly. Existing I–V methods and 0 Hz S rows remain separate from network DC solving.
@@ -142,7 +142,7 @@ Sources: `src/np-nport/src/combining/`, `src/np-nport/src/filters/` and `src/np-
 | Constructor | Ports | Class | Planned DC behavior |
 | --- | --- | --- | --- |
 | `nodal` | Variable | Composite | Retain normalized component/port/node rows alongside RF results. Preserve output order, placement identity and internal-node scope. Output terminals add no DC loads. |
-| `cascade` | 2 | Composite | Connect consecutive output/input terminals; preserve placements and reference convention, including its one-operand signal-copy path. |
+| `cascade` | Single stage or 1/2 for a chain | Composite | Connect consecutive output/input terminals and expose only the first port when the last stage is a one-port termination. Preserve placements and reference convention. |
 | `lpfGen` | 2 | Composite | Expand the actual `paC`/`seL` ladder. Shunt C branches open; series L branches short. Synthesis endpoint numbers are not constructed terminating resistors. |
 | `chebyLPgk` | None | Helper | Returns prototype coefficients; model the generated circuit instead. |
 | `chebyLPLCs` | None | Helper | Returns element values/endpoint impedances, not physical placements. |
@@ -152,11 +152,12 @@ Sources: `src/np-nport/src/combining/`, `src/np-nport/src/filters/` and `src/np-
 
 ## Numerical sources
 
-`V()` is implemented in `src/np-nport/src/sources/V.js` as a floating two-port nPort with an immutable DC voltage-source definition. The other source drawings below still lack numerical constructors. DC analysis stamps the voltage constraint and source-current unknown. NPN/PNP, NJF/PJF, NMOS/PMOS, D() and diode1N4148() nonlinear solving and RF rebuilding are implemented.
+`V()` and `paV()` supply immutable DC voltage-source definitions. DC analysis stamps the voltage constraint and source-current unknown. The drawing-only sources are listed separately below.
 
 | Constructor | Ports | Class | DC and incremental RF behavior |
 | --- | --- | --- | --- |
 | `V` | 2 | Linear | Enforce `V1 - V2 = voltage` in DC, positive terminal 1 and negative terminal 2. At 0 Hz its incremental S matrix is through; at positive frequencies `s11 = s22 = 1` and `s12 = s21 = 0`. The chosen RF model is open and adds zero noise. Neither terminal is implicitly grounded. |
+| `paV` | 2 | Linear | Join ports 1 and 2 and hold the common node at the selected DC voltage relative to ground. At 0 Hz its incremental S matrix has `s11 = s22 = -1` and zero transmission. At positive frequencies the branch opens and both ports transmit through. Source noise is zero. |
 
 These drawing names are absent from the numerical n-port export list. Their implementation is additional work, not covered by counting current RF exports.
 

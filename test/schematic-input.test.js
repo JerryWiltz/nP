@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-05
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -174,23 +174,170 @@ test('from-to paths and nodal rows draw the same three lanes and leave analysis 
     assertConnections(graph);
 });
 
-test('from-to wires accept a reversed duplicate and flag omissions or conflicts', () => {
+test('from-to wires accept a reversed duplicate and recover conflicting directions', () => {
     const paths = ['R1, R 1 2, R1.2 right corner down R2.1', 'R2, R 2 3', ['out', 1, 3]];
     const original = schematicGraph({paths});
     const duplicate = 'R2, R 2 3, R2.1 up corner left R1.2';
     assert.deepEqual(schematicGraph({paths: [duplicate, paths[0], paths[2]]}), original);
-    assert.throws(() => schematicGraph({paths: [paths[0], duplicate.replace('up corner left', 'left'), paths[2]]}),
-        /conflicting routes for node 2.*R1.2 right corner down R2.1.*R2.1 left R1.2/);
-    assert.throws(() => schematicGraph({paths: ['R1, R 1 2', paths[1], paths[2]]}),
-        /missing route for node 2 between R1.2 and R2.1/);
+    const conflicting = schematicGraph({paths: [paths[0], duplicate.replace('up corner left', 'left'), paths[2]]});
+    assertConnections(conflicting);
+    assert.deepEqual([...new Set(conflicting.wires.filter(wire => wire.provisional).map(wire => wire.node))], [2]);
     assert.throws(() => schematicGraph({paths: [paths[0].replace('R2.1', 'R2.2'), paths[1], paths[2]]}),
         /same node/);
-    assert.throws(() => schematicGraph({paths: [paths[0], 'R2, R 2 3, R1.2 right R2.1', paths[2]]}),
-        /start at a terminal on its own component row/);
+    const misplaced = schematicGraph({paths: [paths[0], 'R2, R 2 3, R1.2 right R2.1', paths[2]]});
+    assertConnections(misplaced);
+    assert.ok(misplaced.wires.some(wire => wire.node === 2 && wire.provisional));
     nP.global.fList = [1e9];
     const r = nP.R(50);
     const network = nP.nodal(['R1', r, 'in', 'join', 'R1.1 left port 1'], ['R2', r, 'join', 'out'], ['out', 'in', 'out']);
-    assert.throws(() => schematicGraph(network), /missing route for node join between R1.2 and R2.1/);
+    assertConnections(schematicGraph(network));
+});
+
+test('illegal from-to turns draw provisional wires in paths and nodal rows', () => {
+    const invalid = 'R2.2 left corner right R3.1';
+    const paths = [
+        'R1, R 1 2, R1.2 right corner down R2.1',
+        `R2, R 2 3, ${invalid}`,
+        'R3, R 3 4',
+        ['out', 1, 4]
+    ];
+    const input = {paths};
+    nP.global.fList = [1e9];
+    const r = nP.R();
+    const network = nP.nodal(['R1', r, 1, 2, 'R1.2 right corner down R2.1'],
+        ['R2', r, 2, 3, invalid], ['R3', r, 3, 4], ['out', 1, 4]);
+    const graph = schematicGraph(input);
+    assert.deepEqual(schematicGraph(network).wires, graph.wires);
+    assertConnections(graph);
+    const recovered = graph.wires.filter(wire => wire.node === 3);
+    assert.ok(recovered.length > 0 && recovered.every(wire => wire.provisional));
+    assert.equal(graph.wires.find(wire => wire.node === 2).provisional, undefined);
+    assert.match(schematicSvg(input), /data-provisional-route="true" stroke-dasharray=/);
+    assert.equal(graph.unresolvedRoutes, undefined);
+    assert.throws(() => schematicGraph({paths: paths.map(row => row === paths[1] ?
+        row.replace('R3.1', 'R3.2') : row)}), /same node/);
+    const bare = nP.nodal([r, 1, 2], [r, 2, 3], [r, 3, 4], ['out', 1, 4]);
+    assert.deepEqual(network.spars, bare.spars);
+
+    const bent = schematicGraph({paths: [
+        'R1, R 1 2, R1.1 left port 1, R1.2 left corner right R2.1',
+        'R2, R 2 3, R2.2 down port 2',
+        ['out', 1, 3]
+    ]});
+    assertConnections(bent);
+    assert.equal(bent.unresolvedRoutes, undefined);
+    const segments = bent.wires.filter(wire => wire.node === 2);
+    assert.ok(segments.some(wire => wire.points[0][0] === wire.points[1][0]));
+    assert.ok(segments.some(wire => wire.points[0][1] === wire.points[1][1]));
+    assert.ok(segments.every(wire => wire.provisional));
+    assert.deepEqual(bent.crossings, []);
+});
+
+test('a dashed reversal preview shows the requested up leg before meeting the next terminal', () => {
+    const paths = [
+        'R1, R 1 2, R1.2 right corner down R2.1',
+        'R2, R 2 3, R2.2 down corner up R3.1',
+        'R3, R 3 4, R3.2 right corner up L1.1',
+        'L1, L(5 nH) 4 5',
+        ['out', 1, 5]
+    ];
+    const graph = schematicGraph({paths});
+    const start = graph.components.find(part => part.id === 'R2').ports[1].at;
+    const finish = graph.components.find(part => part.id === 'R3').ports[0].at;
+    const wires = graph.wires.filter(wire => wire.node === 3);
+    const next = new Map(wires.map(({points: [a, b]}) => [a.join(','), b]));
+    let point = start;
+    const steps = [];
+    while (next.has(point.join(','))) {
+        const key = point.join(','), end = next.get(key);
+        next.delete(key);
+        steps.push(end.map((value, axis) => value - point[axis]));
+        point = end;
+    }
+    assert.deepEqual(point, finish);
+    assert.equal(next.size, 0);
+    assert.ok(steps[0][1] > 0);
+    assert.ok(steps.some(([x, y]) => x === 0 && y < 0));
+    assert.ok(steps.at(-1)[0] > 0);
+    assert.ok(wires.every(wire => wire.provisional));
+    assert.deepEqual(graph.crossings, []);
+    assert.equal(graph.unresolvedRoutes, undefined);
+    assertConnections(graph);
+    const reversed = [paths[0], 'R2, R 2 3', `${paths[2]}, R3.1 down corner up R2.2`, ...paths.slice(3)];
+    assert.deepEqual(schematicGraph({paths: reversed}).wires, graph.wires);
+});
+
+test('one explicit turn sets the direction for a straight continuation and both port leads', () => {
+    const paths = [
+        'R1, R(15 Ω) 1 2, R1.2 right corner down R2.1',
+        'R2, R(15 Ω) 2 3',
+        'L1, L(5 nH) 3 4',
+        'C1, C(2 pF) 4 5',
+        ['out', 1, 5]
+    ];
+    const graph = schematicGraph({paths});
+    assertConnections(graph);
+    assert.deepEqual(graph.externalPorts.map(({side}) => side), ['left', 'bottom']);
+    assert.equal(graph.board.boxes.filter(box => box.kind === 'cornerWire').length, 1);
+    const vertical = graph.components.filter(({id}) => id !== 'R1');
+    assert.ok(vertical.every(({ports: [a, b]}) => a.at[0] === b.at[0] && a.at[1] < b.at[1]));
+    assert.ok(vertical.every(({ports}) => ports[0].at[0] === vertical[0].ports[0].at[0]));
+    assert.deepEqual(schematicGraph({paths: [...paths.slice(0, -1).reverse(), paths.at(-1)]}), graph);
+});
+
+test('preview keeps resolved routes and symbols when a branch still needs a turn', () => {
+    const paths = [
+        'R1, R 1 2, R1.2 right T1.2',
+        'T1, Tee 3 2 4',
+        'R2, R 3 5, R2.2 right port 2',
+        'R3, R 4 6',
+        ['out', 1, 5, 6]
+    ];
+    const input = {paths};
+    const graph = schematicGraph(input);
+    assert.deepEqual(graph.unresolvedRoutes, [{node: 3, terminals: ['R2.1', 'T1.1']}]);
+    assert.deepEqual(graph.components.map(({id}) => id), ['R1', 'R2', 'R3', 'T1']);
+    assert.ok(graph.wires.some(wire => wire.node === 2) && graph.wires.some(wire => wire.node === 4));
+    assert.ok(graph.wires.every(wire => wire.node !== 3));
+    assert.deepEqual(schematicTopology(input).connections.find(({node}) => node === 3).ports, ['R2.1', 'T1.1']);
+
+    const tee = graph.components.find(({id}) => id === 'T1');
+    const direction = tee.ports[0].at[1] < tee.ports[1].at[1] ? 'up' : 'down';
+    const complete = schematicGraph({paths: paths.map(row => row === paths[1] ?
+        `${row}, T1.1 ${direction} corner right R2.1` : row)});
+    assert.equal(complete.unresolvedRoutes, undefined);
+    assertConnections(complete);
+});
+
+test('an inferred wire that conflicts with an alignment remains open', () => {
+    const graph = schematicGraph({paths: [
+        'R1, R 1 2, R1.2 right R2.1',
+        'R2, R 2 3',
+        'R3, R 3 4, R3.2 right port 2',
+        ['out', 1, 4],
+        ['R2.2', 'R3.1', 'alignX']
+    ]});
+    assert.deepEqual(graph.unresolvedRoutes, [{node: 3, terminals: ['R2.2', 'R3.1']}]);
+    const [, r2, r3] = graph.components;
+    assert.equal(r2.ports[1].at[0], r3.ports[0].at[0]);
+    assert.ok(graph.wires.some(wire => wire.node === 2));
+    assert.ok(graph.wires.every(wire => wire.node !== 3));
+});
+
+test('corner markers follow numeric terminal order in both route spellings', () => {
+    for (const [from, to, destinationPort] of [['R9', 'R10', 1], ['R09', 'R9', 2]]) {
+        const first = `${from}, R(15 Ω) 1 2`;
+        const second = destinationPort === 1 ? `${to}, C(1 pF) 2 3` : `${to}, C(1 pF) 3 2`;
+        const forward = `${first}, ${from}.2 right corner down ${to}.${destinationPort}`;
+        const reverse = `${second}, ${to}.${destinationPort} up corner left ${from}.2`;
+        const output = ['out', 1, 3];
+        const graph = schematicGraph({paths: [forward, second, output]});
+        assert.deepEqual(schematicGraph({paths: [reverse, first, output]}), graph);
+        const source = graph.components.find(part => part.id === from).ports[1].at;
+        const marker = graph.nodes.find(node => node.id === 2).at;
+        assert.equal(marker[1], source[1]);
+        assert.ok(marker[0] > source[0], 'the dot belongs on the straight run before the corner');
+    }
 });
 
 test('from-to port leads use the declared corner and mirror stays on the component row', () => {
@@ -211,8 +358,9 @@ test('from-to port leads use the declared corner and mirror stays on the compone
     assert.equal(mirrored.components[0].mirrorY, true);
     assert.notDeepEqual(mirrored.externalPorts[2].at, ordinary.externalPorts[2].at);
     assert.deepEqual(mirrored.components[0].ports.map(port => port.node), [1, 2, 3, 4]);
-    assert.throws(() => schematicGraph({paths: [`R1, R 1 2, ${routes}, R1.2 down port 2`, ['out', 1, 2]]}),
-        /R1.2 to face down/);
+    const recovered = schematicGraph({paths: [`R1, R 1 2, ${routes}, R1.2 down port 2`, ['out', 1, 2]]});
+    assert.equal(recovered.externalPorts[1].side, 'bottom');
+    assert.ok(recovered.wires.some(wire => wire.node === 2 && wire.provisional));
 });
 
 test('from-to paths can end a drawn wire without a port or termination symbol', () => {
@@ -221,12 +369,13 @@ test('from-to paths can end a drawn wire without a port or termination symbol', 
     assert.deepEqual(graph.externalPorts, []);
     assert.deepEqual(graph.components.map(part => part.id), ['R1']);
     assert.deepEqual(graph.board.boxes.filter(box => box.kind === 'cornerWire').map(box => box.node), [2]);
-    assert.throws(() => schematicGraph({paths: ['R1, R 1 2, R1.1 left open']}),
-        /missing route for node 2 from R1.2 to its open end/);
+    const partial = schematicGraph({paths: ['R1, R 1 2, R1.1 left open']});
+    assert.deepEqual(partial.unresolvedRoutes, [{node: 2, terminals: ['R1.2']}]);
+    assert.ok(partial.wires.every(wire => wire.node === 1));
     assert.throws(() => schematicGraph({paths: [row, ['out', 1]]}), /ends on a declared port/);
 });
 
-test('from-to routing rejects a wire endpoint touching another net', () => {
+test('from-to recovery keeps free leads from touching other nets', () => {
     const input = {paths: [
         'CL1, Coupler180 1 2 4 5, CL1.2 right R1.1',
         'R1, R 2 3',
@@ -235,7 +384,99 @@ test('from-to routing rejects a wire endpoint touching another net', () => {
         ['R1.1', 'R2.1', 'alignX'],
         ['CL1.3', 'R2.1', 'alignY']
     ]};
-    assert.throws(() => schematicGraph(input), /wire 6 touches wire 2 at an endpoint/);
+    const graph = schematicGraph(input);
+    assertConnections(graph);
+    assert.equal(graph.unresolvedRoutes, undefined);
+    assert.deepEqual(graph.crossings, []);
+    const dot = graph.externalPorts.find(port => port.node === 4).at;
+    const terminal = graph.components.find(part => part.id === 'R2').ports[0].at;
+    const mainWireY = graph.components.find(part => part.id === 'R1').ports[0].at[1];
+    assert.notDeepEqual(dot, terminal);
+    const openLead = graph.wires.filter(wire => wire.node === 6);
+    assert.ok(openLead.length > 0 && openLead.every(wire =>
+        wire.provisional && wire.points.every(([, y]) => y > mainWireY)));
+});
+
+test('explicit series runs expand around inner turns without adding corners', () => {
+    const examples = [
+        {parts: Array(5).fill('R'), runs: [1, 1, 1, 1, 1]},
+        {parts: ['R', 'R', 'C', 'R', 'Tlin', 'R', 'D', 'C'], runs: [2, 1, 2, 1, 2]},
+        {parts: Array.from({length: 100}, (_, index) => ['R', 'L', 'C', 'D', 'Tlin'][index % 5]),
+            runs: Array(100).fill(1)}
+    ];
+    nP.global.fList = [1e9];
+    for (const [index, {parts, runs}] of examples.entries()) {
+        const compass = index === 1 ? ['down', 'right', 'up', 'left'] : ['right', 'down', 'left', 'up'];
+        const directions = runs.flatMap((length, turn) => Array(length).fill(compass[turn % compass.length]));
+        const rows = parts.map((type, i) => {
+            const name = `P${i + 1}`, firstNode = 100 + 3 * i, lastNode = firstNode + 3;
+            const next = i + 1 < parts.length, heading = directions[i];
+            const travel = next && heading !== directions[i + 1] ? `${heading} corner ${directions[i + 1]}` : heading;
+            const destination = next ? `P${i + 2}.1` : 'port 2';
+            return {name, type, firstNode, lastNode, route: `${name}.2 ${travel} ${destination}`};
+        });
+        const out = ['out', rows[0].firstNode, rows.at(-1).lastNode];
+        const paths = rows.map(({name, type, firstNode, lastNode, route}) =>
+            `${name}, ${type} ${firstNode} ${lastNode}, ${route}`).reverse();
+        const graph = schematicGraph({paths: [...paths, out]});
+        assertConnections(graph);
+        assert.equal(graph.components.length, parts.length);
+        assert.equal(graph.board.boxes.filter(box => box.kind === 'cornerWire').length, runs.length - 1);
+        const segments = graph.wires.map(({node, points: [a, b]}) => ({node,
+            lo: a.map((value, axis) => Math.min(value, b[axis])),
+            hi: a.map((value, axis) => Math.max(value, b[axis]))}));
+        for (const [i, first] of segments.entries()) for (const second of segments.slice(i + 1)) {
+            if (first.node === second.node) continue;
+            assert.ok(first.lo.some((value, axis) => value > second.hi[axis] || first.hi[axis] < second.lo[axis]),
+                `wire ${first.node} touches or crosses wire ${second.node}`);
+        }
+        if (parts.length < 100) {
+            const nodalRows = rows.map(({name, type, firstNode, lastNode, route}) =>
+                [name, nP[type](), firstNode, lastNode, route]);
+            const hinted = schematicGraph(nP.nodal(...nodalRows, out));
+            assert.deepEqual(hinted.wires, graph.wires);
+        }
+    }
+});
+
+test('wireClearance separates parallel runs of an explicit open chain', () => {
+    const paths = [
+        'R1, R(50 Ω) 1 2, R1.2 right corner down L1.1',
+        'L1, L(6 nH) 2 3, L1.2 down corner left C1.1',
+        'C1, C(2 pF) 3 4, C1.2 left port 2',
+        ['out', 1, 4]
+    ];
+    const input = {paths};
+    const ordinary = schematicGraph(input);
+    const options = {wireClearance: 225};
+    const spaced = schematicGraph(input, options);
+    const gap = ({board}) => {
+        const first = board.boxes.find(box => box.id === 'R1');
+        const last = board.boxes.find(box => box.id === 'C1');
+        return last.bounds[1] - first.bounds[3];
+    };
+    assert.ok(gap(spaced) >= options.wireClearance && gap(spaced) > gap(ordinary));
+    assert.equal(spaced.board.boxes.filter(box => box.kind === 'cornerWire').length, 2);
+    assert.deepEqual(spaced.crossings, []);
+    assert.deepEqual(schematicGraph(input, {...options, showLabels: false, showNodeNumbers: false}), spaced);
+    assert.deepEqual(schematicGraph(input, {wireClearance: 0}), ordinary);
+    assertConnections(spaced);
+
+    nP.global.fList = [1e9];
+    const resistor = nP.R(50), inductor = nP.L(6e-9), capacitor = nP.C(2e-12);
+    const network = nP.nodal(
+        ['R1', resistor, 1, 2, 'R1.2 right corner down L1.1'],
+        ['L1', inductor, 2, 3, 'L1.2 down corner left C1.1'],
+        ['C1', capacitor, 3, 4, 'C1.2 left port 2'],
+        ['out', 1, 4]
+    );
+    assert.deepEqual(schematicGraph(network, options).wires, spaced.wires);
+    assert.deepEqual(schematicGraph({paths: [paths[2], paths[1], paths[0], paths[3]]}, options), spaced);
+    const straight = {paths: ['R1, R 1 2, R1.2 right port 2', ['out', 1, 2]]};
+    assert.deepEqual(schematicGraph(straight, options), schematicGraph(straight));
+    for (const wireClearance of [-1, NaN, Infinity, '60']) {
+        assert.throws(() => schematicGraph(input, {wireClearance}), /wireClearance must be a finite, nonnegative number/);
+    }
 });
 
 test('cross rows set the overpassing wire in both forms without changing the routes or analysis', () => {

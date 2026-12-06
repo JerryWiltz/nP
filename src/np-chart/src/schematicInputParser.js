@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-05
 import {schematicDrawingSymbols} from './schematicDrawingSymbols';
 import {schematicSymbols} from './schematicSymbols';
 import {drawingDirections, parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields,
@@ -6,6 +6,11 @@ import {drawingDirections, parseAlignmentRow, parseCrossoverRow, parseComponentD
 
 export function drawingError(line, message) {
     throw new TypeError(`${line ? `Path line ${line}` : 'Schematic input'}: ${message}`);
+}
+
+export function compareDrawingReferences(a, b) {
+    // The second comparison distinguishes equal numeric spellings such as R09 and R9.
+    return a.localeCompare(b, 'en', {numeric: true}) || a.localeCompare(b, 'en');
 }
 
 function tokensForLine(text, line) {
@@ -189,24 +194,21 @@ function bindWireSentences(parts, declarations, annotations) {
         const count = nodes.get(node).length;
         if (count !== (external ? 1 : 2)) drawingError(part.line,
             `"${text}" needs a two-end wire; use a Tee symbol for a junction or annotate a port on an existing wire.`);
-        // Normalize terminal order so a reversed spelling gives the same board and wire markers.
-        const reverse = !external && from > to;
+        // Normalize either sentence direction to the same geometry and marker.
+        const reverse = !external && compareDrawingReferences(from, to) > 0;
+        const requested = sentence.requestedDirections ?? sentence.directions ?? [];
         const route = {from: reverse ? to : from, to: reverse ? from : to, external, text, line: part.line,
-            directions: reverse ? reverseWireDirections(sentence.directions) : sentence.directions};
+            directions: reverse && sentence.directions ? reverseWireDirections(sentence.directions) : sentence.directions,
+            requestedDirections: reverse ? reverseWireDirections(requested) : requested};
         const previous = routes.get(node);
-        if (previous && (previous.from !== route.from || previous.to !== route.to ||
-            previous.directions.join(' ') !== route.directions.join(' '))) {
-            drawingError(part.line, `conflicting routes for node ${node}: "${previous.text}" (line ${previous.line}) and "${text}".`);
+        if (previous && (previous.from !== route.from || previous.to !== route.to)) {
+            drawingError(part.line, `conflicting endpoints for node ${node}: "${previous.text}" and "${text}".`);
         }
         if (!previous) routes.set(node, route);
-    }
-    for (const [node, ends] of nodes) {
-        if (ends.length > 2) drawingError(0,
-            `node ${node} has a bare junction; use a Tee symbol or the approach syntax.`);
-        if (ends.length === 1 && !portNodes.has(node) && !routes.has(node)) drawingError(0,
-            `missing route for node ${node} from ${ends[0]} to its open end.`);
-        if (ends.length === 2 && !routes.has(node)) drawingError(0,
-            `missing route for node ${node} between ${ends[0]} and ${ends[1]}.`);
+        else if (previous.directions?.join(' ') !== route.directions?.join(' ')) {
+            if (!route.directions && route.requestedDirections.length) previous.requestedDirections = route.requestedDirections;
+            previous.directions = null;
+        }
     }
     return routes;
 }
