@@ -3,11 +3,13 @@
 import {onMounted, onUnmounted, ref, shallowReactive} from 'vue'
 import {withBase} from 'vitepress'
 import gallery from 'virtual:np-schematic-gallery'
+import recorderUrl from './schematicGalleryCode.js?url&no-inline'
 
 const galleryRoot = ref(null)
 const fullSize = ref(null)
 const selected = ref(null)
 const previews = shallowReactive({})
+const copyStatus = shallowReactive({})
 const frames = new Set()
 const queue = []
 const active = new Set()
@@ -39,11 +41,30 @@ function drawingsAt(document, fragment) {
 
 function imageFor(svg) {
     const {width, height} = svg.viewBox.baseVal
+    const artwork = svg.cloneNode(true)
+    artwork.removeAttribute('style')
     return {
         width: Math.ceil(width),
         height: Math.ceil(height),
-        url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML)
+        code: svg.ownerDocument.defaultView.npGallerySnippets?.get(svg),
+        url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(artwork.outerHTML)
     }
+}
+
+async function recordedPage(url) {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error('Example unavailable')
+    const source = new DOMParser().parseFromString(await response.text(), 'text/html')
+    const bundle = [...source.querySelectorAll('script[src]')].find(script =>
+        new URL(script.getAttribute('src'), url).pathname === withBase('/gallery-examples/dist/nP.js'))
+    if (!bundle) throw new Error('Example bundle unavailable')
+    const base = source.createElement('base')
+    base.href = url
+    source.head.prepend(base)
+    const recorder = source.createElement('script')
+    recorder.src = new URL(recorderUrl, window.location.href).href
+    bundle.after(recorder)
+    return '<!doctype html>\n' + source.documentElement.outerHTML
 }
 
 function previewPage(page) {
@@ -73,8 +94,16 @@ function previewPage(page) {
             }
         }
         frame.onerror = cancel
-        frame.src = withBase(page)
-        galleryRoot.value.appendChild(frame)
+        const url = new URL(withBase(page), window.location.href).href
+        recordedPage(url).then(source => {
+            if (!frames.has(cancel)) return
+            frame.srcdoc = source
+            galleryRoot.value.appendChild(frame)
+        }).catch(() => {
+            if (!frames.has(cancel)) return
+            frame.src = url
+            galleryRoot.value.appendChild(frame)
+        })
     })
     pages.set(page, requested)
     return requested
@@ -105,6 +134,24 @@ function requestPreview(card) {
 function showFullSize(entry, image) {
     selected.value = {title: entry.title, image}
     fullSize.value.showModal()
+}
+
+async function copyCode(id, code, event) {
+    const codeBlock = event.currentTarget.closest('.gallery-code').querySelector('code')
+    try {
+        await navigator.clipboard.writeText(code)
+        copyStatus[id] = 'Copied'
+    } catch {
+        const range = document.createRange()
+        range.selectNodeContents(codeBlock)
+        window.getSelection().removeAllRanges()
+        window.getSelection().addRange(range)
+        copyStatus[id] = 'Code selected. Use your device’s copy command.'
+    }
+    const status = copyStatus[id]
+    window.setTimeout(() => {
+        if (copyStatus[id] === status) delete copyStatus[id]
+    }, 2000)
 }
 
 onMounted(() => {
@@ -163,6 +210,14 @@ onUnmounted(() => {
                                     <img :src="image.url" :width="image.width" :height="image.height"
                                         :alt="previews[entry.id].length === 1 ? entry.title : `${entry.title}, drawing ${index + 1}`">
                                     <button type="button" @click="showFullSize(entry, image)">View full size</button>
+                                    <details v-if="image.code" class="gallery-code">
+                                        <summary>Show code</summary>
+                                        <div class="gallery-code-toolbar">
+                                            <button type="button" @click="copyCode(entry.id + '-' + index, image.code, $event)">Copy code</button>
+                                            <span role="status">{{ copyStatus[entry.id + '-' + index] }}</span>
+                                        </div>
+                                        <pre tabindex="0"><code>{{ image.code }}</code></pre>
+                                    </details>
                                 </figure>
                             </div>
                             <p v-else class="gallery-status">
@@ -232,6 +287,7 @@ onUnmounted(() => {
 }
 .gallery-drawings {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: .75rem;
 }
 .gallery-drawings figure {
@@ -242,6 +298,27 @@ onUnmounted(() => {
     height: auto;
     background: white;
     border-radius: 4px;
+}
+.gallery-code {
+    margin-top: .6rem;
+}
+.gallery-code summary {
+    color: var(--vp-c-brand-1);
+    cursor: pointer;
+}
+.gallery-code-toolbar {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: .5rem;
+    font-size: .875rem;
+}
+.gallery-code pre {
+    margin: .5rem 0 0;
+    padding: .75rem;
+    background: var(--vp-c-bg);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .gallery-meta,
 .gallery-runnable,

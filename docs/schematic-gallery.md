@@ -10,6 +10,6 @@ import SchematicGallery from './.vitepress/theme/SchematicGallery.vue'
 
 # Schematic gallery
 
-Browse circuit drawings by family. Choose **View full size** to read crowded labels, or open the runnable HTML to see the original example.
+Browse circuit drawings by family. Choose **View full size** to read crowded labels. Use **Show code** and **Copy code** to try that drawing in the nPort REPL, or open the runnable HTML for the complete example.
 
 <SchematicGallery />
