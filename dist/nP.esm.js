@@ -11955,7 +11955,7 @@ function solveDrawingConstraints(state) {
     return [0, 1].map(axis => solveDrawingAxis(state.count, state.equalities[axis], state.minima[axis]));
 }
 
-// Modified: 2026-12-03
+// Modified: 2026-12-08
 // Shared measured separation while preserving electrical/authoring constraints.
 
 const GRID$2 = 10;
@@ -11975,20 +11975,40 @@ function overlap$1(a, b, gap = 20) {
 
 function separateComponents(state, entries, geometry, deferred = new Set()) {
     const boundsFor = geometry.packingBounds || geometry.bounds;
+    const clearance = Math.max(20, state.boxClearance ?? 0);
+    const separation = Math.max(MIN_STRAIGHT_WIRE_LENGTH, clearance);
     const fixed = entries.flatMap((_, index) => deferred.has(index) ? [] : [index]);
+    const reference = state.boxReference;
+    if (reference) {
+        const bounds = entries.map(({preview}) => boundsFor(preview));
+        for (const [index, a] of fixed.entries()) for (const b of fixed.slice(index + 1)) {
+            const alternatives = [];
+            for (const axis of [0, 1]) for (const [from, to] of [[a, b], [b, a]]) {
+                const gap = reference[to][axis] - reference[from][axis + 2];
+                if (gap >= 0) alternatives.push({axis, from, to, gap});
+            }
+            alternatives.sort((a, b) => b.gap - a.gap);
+            const preferred = alternatives[0];
+            if (!preferred) continue;
+            const {axis, from, to} = preferred;
+            const gap = Math.ceil((bounds[from][axis + 2] - bounds[to][axis] +
+                Math.max(clearance, preferred.gap)) / GRID$2) * GRID$2;
+            state.minima[axis].push({a: from, b: to, gap, line: entries[to].part.line});
+        }
+    }
     let values = solveDrawingConstraints(state);
     for (let pass = 0; pass < fixed.length * fixed.length + 1; pass++) {
         const placements = placedEntries(entries, values), boxes = fixed.map(index => boundsFor(placements[index]));
         let pair;
         for (let a = 0; a < boxes.length && !pair; a++) for (let b = a + 1; b < boxes.length; b++) {
-            if (overlap$1(boxes[a], boxes[b])) { pair = [fixed[a], fixed[b]]; break; }
+            if (overlap$1(boxes[a], boxes[b], clearance)) { pair = [fixed[a], fixed[b]]; break; }
         }
         if (!pair) return {values, placements};
         const [a, b] = pair, candidates = [];
         for (const axis of [0, 1]) for (const [from, to] of [[a, b], [b, a]]) {
             const start = boundsFor(entries[from].preview), end = boundsFor(entries[to].preview);
             const rule = {a: from, b: to,
-                gap: Math.ceil((start[axis + 2] - end[axis] + MIN_STRAIGHT_WIRE_LENGTH) / GRID$2) * GRID$2,
+                gap: Math.ceil((start[axis + 2] - end[axis] + separation) / GRID$2) * GRID$2,
                 line: entries[to].part.line};
             const trial = {...state, minima: state.minima.map((list, index) => index === axis ? list.concat(rule) : list)};
             try {
@@ -13579,7 +13599,7 @@ function measuredBranchAlignment(families, measurements) {
     return plan;
 }
 
-// Modified: 2026-12-05
+// Modified: 2026-12-08
 
 const GRID$1 = 10;
 const portSide = {right: 'left', left: 'right', down: 'top', up: 'bottom'};
@@ -13853,7 +13873,7 @@ function routePoints(route, values) {
     return points;
 }
 
-function overlap(a, b, gap = 20) {
+function overlap(a, b, gap) {
     return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 }
 
@@ -13999,7 +14019,9 @@ function placeLocalTerminations(local, state, entries, geometry, board) {
         const bounds = geometry.bounds(preview);
         const span = Math.max(...boxes.flatMap(box => [0, 1].map(axis =>
             Math.max(Math.abs(box[axis] - anchor[axis]), Math.abs(box[axis + 2] - anchor[axis])))));
-        const limit = 2 * span + board.routingMargin + Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
+        const clearance = Math.max(20, state.boxClearance);
+        const limit = 2 * span + Math.max(board.routingMargin, clearance) +
+            Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]);
         let selected;
         for (let extra = 0; extra <= limit && !selected; extra += board.grid) {
             for (let first = 0; first <= extra; first += board.grid) {
@@ -14008,7 +14030,7 @@ function placeLocalTerminations(local, state, entries, geometry, board) {
                 const at = end.map((value, axis) => value - terminal.offset[axis]);
                 const body = bounds.map((value, axis) => value + at[axis % 2]);
                 const points = [anchor, corner, end];
-                if (boxes.some(box => overlap(body, box)) || wires.some(wire => overlap(body, wire, 0)) ||
+                if (boxes.some(box => overlap(body, box, clearance)) || wires.some(wire => overlap(body, wire, 0)) ||
                     !pathClear(points, boxes) || !pathClear(points, wires)) continue;
                 selected = {at, body, points};
                 break;
@@ -14045,13 +14067,13 @@ function seriesBranch(entry, junction, entries, connections) {
     }
 }
 
-function moveBranch(branch, entry, anchorIndex, axis, delta, placements, paths, geometry) {
+function moveBranch(branch, entry, anchorIndex, axis, delta, placements, paths, geometry, clearance) {
     const move = point => point.map((value, index) => index === axis ? value + delta : value);
     const parts = placements.map((part, index) => branch.components.has(index) ? {...part,
         at: move(part.at), ports: part.ports.map(port => ({...port, at: move(port.at)}))} : part);
     const fixedBodies = [], movedBodies = [];
     parts.forEach((part, index) => (branch.components.has(index) ? movedBodies : fixedBodies).push(geometry.bounds(part)));
-    if (movedBodies.some(body => fixedBodies.some(box => overlap(body, box, GRID$1)))) return null;
+    if (movedBodies.some(body => fixedBodies.some(box => overlap(body, box, clearance)))) return null;
 
     const movedPaths = new Map();
     const fixedPaths = [];
@@ -14094,7 +14116,7 @@ function compactSeriesBranches(state, entries, geometry, placements, paths) {
         const distance = Math.abs(bend[axis] - anchor[axis]);
         for (let length = entry.minimum; length < distance; length += GRID$1) {
             const candidate = moveBranch(branch, entry, reversed ? 2 : 0, axis,
-                direction * (length - distance), placements, paths, geometry);
+                direction * (length - distance), placements, paths, geometry, Math.max(GRID$1, state.boxClearance));
             if (!candidate) continue;
             placements = candidate.parts;
             for (const [route, points] of candidate.movedPaths) paths.set(route, points);
@@ -14179,7 +14201,8 @@ function extendSeriesRuns(order, state, entries, geometry, wireClearance = 0) {
         earlier.push(...bounds.filter(({point}) => point !== run.points.at(-1))
             .map(bound => ({...bound, axis: across})));
     }
-    const values = solveDrawingConstraints(expanded);
+    const values = state.boxClearance ? separateComponents(expanded, entries, geometry).values :
+        solveDrawingConstraints(expanded);
     const position = point => point.offset.map((value, axis) => value + values[axis][point.variable]);
     const placements = entries.map(({preview}, variable) => {
         const at = position(endpoint(variable, [0, 0]));
@@ -14204,7 +14227,73 @@ function checkExplicitPaths(state, paths, placements, geometry, checkContacts) {
     }
 }
 
+function measuredSpan(a, b, from, to) {
+    return [0, 1].map(axis => from[axis] <= to[axis] ?
+        [{point: a, at: from[axis]}, {point: b, at: to[axis]}] :
+        [{point: b, at: to[axis]}, {point: a, at: from[axis]}]);
+}
+
+function keepSpanSeparation(first, second, state, line, minimumGap) {
+    let separation;
+    for (const axis of [0, 1]) {
+        for (const [left, right] of [[first, second], [second, first]]) {
+            const a = left[axis][1], b = right[axis][0], gap = b.at - a.at;
+            if (gap >= minimumGap && (!separation || gap > separation.gap)) separation = {axis, a, b, gap};
+        }
+    }
+    if (!separation) return;
+    const {axis, a, b, gap} = separation;
+    state.minima[axis].push({a: a.point.variable, b: b.point.variable, line,
+        gap: Math.ceil((a.point.offset[axis] - b.point.offset[axis] + gap) / GRID$1) * GRID$1});
+}
+
+function expandBoxClearance(state, entries, geometry, reference, checkContacts) {
+    const expanded = {...state, boxReference: reference.placements.map(geometry.bounds),
+        equalities: state.equalities.map(rows => rows.slice()), minima: state.minima.map(rows => rows.slice())};
+    const bodies = entries.map(({preview}, variable) => {
+        const local = geometry.bounds(preview), original = expanded.boxReference[variable];
+        return measuredSpan(endpoint(variable, local.slice(0, 2)), endpoint(variable, local.slice(2)),
+            original.slice(0, 2), original.slice(2));
+    });
+    const endpoints = new Map(), runs = [];
+    for (const route of state.routes) {
+        const original = reference.paths.get(route);
+        const start = route.a.free ? endpoint(expanded.count++, [0, 0]) : route.a;
+        const points = [start, ...route.directions.slice(1).map(() => endpoint(expanded.count++, [0, 0])), route.b];
+        endpoints.set(route, points);
+        for (const [index, direction] of route.directions.entries()) {
+            const a = points[index], b = points[index + 1];
+            const axis = drawingDirections[direction][0] ? 0 : 1;
+            const minimum = Math.abs(original[index + 1][axis] - original[index][axis]);
+            addRouteConstraints({...route, a, b, minimum, directions: [direction]}, expanded);
+            const span = measuredSpan(a, b, original[index], original[index + 1]);
+            bodies.forEach((body, variable) => {
+                if (variable === route.a.variable && !route.a.free || variable === route.b.variable) return;
+                keepSpanSeparation(span, body, expanded, route.line, 0);
+            });
+            // Separate wires which cleared one another before expansion.
+            for (const run of runs) if (run.node !== route.node) {
+                keepSpanSeparation(span, run.span, expanded, route.line, GRID$1);
+            }
+            runs.push({node: route.node, span});
+        }
+    }
+    const {values, placements} = separateComponents(expanded, entries, geometry);
+    const paths = new Map(Array.from(endpoints, ([route, points]) => [route, points.map(point =>
+        point.offset.map((value, axis) => value + values[axis][point.variable]))]));
+    checkExplicitPaths(state, paths, placements, geometry, checkContacts);
+    return {placements, paths};
+}
+
 function placeExplicitPaths(parsed, state, entries, geometry, board, wireClearance) {
+    if (state.boxClearance) {
+        try {
+            const ordinary = placeExplicitPaths(parsed, {...state, boxClearance: 0}, entries, geometry, board, wireClearance);
+            return expandBoxClearance(state, entries, geometry, ordinary, Boolean(parsed.fromTo));
+        } catch (error) {
+            if (!(error instanceof TypeError)) throw error;
+        }
+    }
     const canExpand = Boolean(parsed.fromTo) && !parsed.crossovers.length;
     const seriesOrder = () => seriesWireOrder(state, entries,
         parsed.annotations.filter(item => item.type === 'port').at(-1)?.node);
@@ -14262,13 +14351,14 @@ function placePreviewGroups(parsed, state, entries, geometry, board, wireClearan
         const originalRoutes = state.routes.filter(route => local.has(route.a.variable));
         const routes = originalRoutes.map(route => ({...route,
             a: {...route.a, variable: local.get(route.a.variable)}, b: {...route.b, variable: local.get(route.b.variable)}}));
-        const layout = placeExplicitPaths(parsed, {count: group.length, routes,
+        const layout = placeExplicitPaths(parsed, {count: group.length, routes, boxClearance: state.boxClearance,
             equalities: localRules(state.equalities), minima: localRules(state.minima)},
         group.map(member => entries[member]), geometry, board, wireClearance);
         const envelopes = layout.placements.map(geometry.bounds).concat(
             [...layout.paths.values()].flatMap(points => routeBounds(points)));
         const left = Math.min(...envelopes.map(box => box[0]));
-        const shift = Math.max(0, Math.ceil((rightEdge + board.routingMargin - left) / GRID$1) * GRID$1);
+        const gap = Math.max(board.routingMargin, state.boxClearance);
+        const shift = Math.max(0, Math.ceil((rightEdge + gap - left) / GRID$1) * GRID$1);
         const move = ([x, y]) => [x + shift, y];
         rightEdge = Math.max(...envelopes.map(box => box[2])) + shift;
         layout.placements.forEach((part, i) => {
@@ -14279,9 +14369,10 @@ function placePreviewGroups(parsed, state, entries, geometry, board, wireClearan
     return {placements, paths};
 }
 
-function resolveExplicitPreview(parsed, entries, geometry, board, wireClearance) {
+function resolveExplicitPreview(parsed, entries, geometry, board, {wireClearance, boxClearance}) {
     const place = draft => {
         const state = buildRoutes(draft, entries);
+        state.boxClearance = boxClearance;
         const layout = draft.missing?.size ? placePreviewGroups(draft, state, entries, geometry, board, wireClearance) :
             placeExplicitPaths(draft, state, entries, geometry, board, wireClearance);
         return {...layout, state, missing: draft.missing};
@@ -14315,7 +14406,7 @@ function resolveExplicitPreview(parsed, entries, geometry, board, wireClearance)
     }
 }
 
-function placeDrawing(parsed, geometry, board, wireClearance) {
+function placeDrawing(parsed, geometry, board, spacing) {
     const parts = parsed.parts.slice().sort((a, b) => compareDrawingReferences(a.id, b.id));
     const place = input => {
         const oriented = new Map();
@@ -14324,7 +14415,7 @@ function placeDrawing(parsed, geometry, board, wireClearance) {
         const requests = new Map([...(input.fromTo || [])].filter(([, route]) => !route.directions));
         const provisional = new Set(requests.keys());
         const placeDraft = (drawing, deferred = provisional) =>
-            ({...resolveExplicitPreview(drawing, entries, geometry, board, wireClearance), entries, provisional, deferred, requests});
+            ({...resolveExplicitPreview(drawing, entries, geometry, board, spacing), entries, provisional, deferred, requests});
         try {
             return placeDraft(draft);
         } catch (error) {
@@ -14485,9 +14576,9 @@ function routeProvisionalWires(result, {entries, paths, missing, deferred, reque
     return recovered;
 }
 
-function layoutSchematicInput(parsed, geometry, wireClearance = 0) {
+function layoutSchematicInput(parsed, geometry, spacing) {
     const board = {grid: GRID$1, cornerSize: 10, routingMargin: 200};
-    const layout = placeDrawing(parsed, geometry, board, wireClearance);
+    const layout = placeDrawing(parsed, geometry, board, spacing);
     const {placements, paths, state, missing, provisional} = layout;
     const result = {grid: GRID$1, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctions: [], regions: []};
     const recovered = routeProvisionalWires(result, layout, geometry, board);
@@ -16774,7 +16865,7 @@ function renderSchematicInputAnnotations(annotations, escapeXml) {
     }).join('');
 }
 
-// Modified: 2026-12-05
+// Modified: 2026-12-08
 
 const GRID = 10;
 // Keep annotation search coverage tied to text size, independently of placement resolution.
@@ -18026,13 +18117,13 @@ function detectedShapes(circuit) {
     return detectSchematicShapes(circuit, schematicShapeBoards, {symbol: symbolForSchematicEntry});
 }
 
-function buildPathModel(parsed, digits, networkRoot, wireClearance) {
+function buildPathModel(parsed, digits, networkRoot, spacing) {
     const result = layoutSchematicInput(parsed, {
         symbol: symbolForSchematicEntry, bounds: treeLayoutBounds,
         placement(entry, inputPort, at, angle, mirrorY, mirrorX, id) {
             return nodalPlacement(id, entry, inputPort, at, angle, mirrorY, mirrorX);
         }
-    }, wireClearance);
+    }, spacing);
     const allPorts = parsed.annotations.filter(item => item.type === 'port');
     result.crossoverRows = parsed.crossovers.filter(({underNode, overNode}) =>
         !result.missing?.has(underNode) && !result.missing?.has(overNode));
@@ -18057,9 +18148,12 @@ function buildPathModel(parsed, digits, networkRoot, wireClearance) {
 }
 
 function buildSchematicModel(circuit, options = {}, detected = detectedShapes(circuit)) {
-    const {wireClearance = 0} = options;
-    if (!Number.isFinite(wireClearance) || wireClearance < 0) {
-        throw new TypeError('schematic() wireClearance must be a finite, nonnegative number in drawing units.');
+    const {wireClearance = 0, boxClearance = 0} = options;
+    const spacing = {wireClearance, boxClearance};
+    for (const [name, value] of Object.entries(spacing)) {
+        if (!Number.isFinite(value) || value < 0) {
+            throw new TypeError(`schematic() ${name} must be a finite, nonnegative number in drawing units.`);
+        }
     }
     const hasOrientations = options.junctions !== undefined || options.axes !== undefined;
     if (circuit && Object.prototype.hasOwnProperty.call(circuit, 'paths')) {
@@ -18068,7 +18162,7 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
             throw new TypeError('Drawing input uses path directions, mirror and alignment instead of nPort shape/view options.');
         }
         const parsed = parseSchematicInput(circuit);
-        const model = buildPathModel(parsed, schematicSignificantDigits(options), undefined, wireClearance);
+        const model = buildPathModel(parsed, schematicSignificantDigits(options), undefined, spacing);
         return {...model, detected: null, dots: schematicDots(options.dots)};
     }
     const root = circuit?._schematic;
@@ -18078,9 +18172,10 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
             throw new TypeError('Nodal drawing rows supply the directions and alignments for this schematic.');
         }
         const named = assignNodalDesignators(root);
-        const model = buildPathModel(nodalSchematicInput(named), schematicSignificantDigits(options), named, wireClearance);
+        const model = buildPathModel(nodalSchematicInput(named), schematicSignificantDigits(options), named, spacing);
         return {...model, detected, dots: schematicDots(options.dots)};
     }
+    if (boxClearance) throw new TypeError('schematic() boxClearance requires paths or nodal drawing rows.');
     if (options.shapes === undefined) {
         const grouped = groupedSchematicShapes(circuit?._schematic, schematicShapeBoards,
             {symbol: symbolForSchematicEntry}, true);

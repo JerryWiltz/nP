@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-08 -->
 
 ## Read this complete file first
 
@@ -1076,6 +1076,11 @@ Use block view for stages without clear straight connections at their ports
 when supported by the installed bundle.
 In current bundles, crowded port labels can use nearby space beside their
 dots. An explicit port annotation with `side` keeps the requested side.
+
+Supporting newer standalone browser bundles accept `boxClearance: 60` to
+request at least 60 drawing units between symbol bodies for drawing objects
+and routed nodal networks. Use a finite nonnegative number, or `0` for ordinary
+spacing. The pinned Obsidian worker does not support this option.
 
 In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
 port1: 'south'}]})` points port 1 of a single placement of the original

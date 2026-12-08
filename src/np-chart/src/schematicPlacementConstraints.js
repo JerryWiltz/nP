@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-08
 // Shared measured separation while preserving electrical/authoring constraints.
 import {drawingError} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
@@ -20,20 +20,40 @@ function overlap(a, b, gap = 20) {
 
 export function separateComponents(state, entries, geometry, deferred = new Set()) {
     const boundsFor = geometry.packingBounds || geometry.bounds;
+    const clearance = Math.max(20, state.boxClearance ?? 0);
+    const separation = Math.max(MIN_STRAIGHT_WIRE_LENGTH, clearance);
     const fixed = entries.flatMap((_, index) => deferred.has(index) ? [] : [index]);
+    const reference = state.boxReference;
+    if (reference) {
+        const bounds = entries.map(({preview}) => boundsFor(preview));
+        for (const [index, a] of fixed.entries()) for (const b of fixed.slice(index + 1)) {
+            const alternatives = [];
+            for (const axis of [0, 1]) for (const [from, to] of [[a, b], [b, a]]) {
+                const gap = reference[to][axis] - reference[from][axis + 2];
+                if (gap >= 0) alternatives.push({axis, from, to, gap});
+            }
+            alternatives.sort((a, b) => b.gap - a.gap);
+            const preferred = alternatives[0];
+            if (!preferred) continue;
+            const {axis, from, to} = preferred;
+            const gap = Math.ceil((bounds[from][axis + 2] - bounds[to][axis] +
+                Math.max(clearance, preferred.gap)) / GRID) * GRID;
+            state.minima[axis].push({a: from, b: to, gap, line: entries[to].part.line});
+        }
+    }
     let values = solveDrawingConstraints(state);
     for (let pass = 0; pass < fixed.length * fixed.length + 1; pass++) {
         const placements = placedEntries(entries, values), boxes = fixed.map(index => boundsFor(placements[index]));
         let pair;
         for (let a = 0; a < boxes.length && !pair; a++) for (let b = a + 1; b < boxes.length; b++) {
-            if (overlap(boxes[a], boxes[b])) { pair = [fixed[a], fixed[b]]; break; }
+            if (overlap(boxes[a], boxes[b], clearance)) { pair = [fixed[a], fixed[b]]; break; }
         }
         if (!pair) return {values, placements};
         const [a, b] = pair, candidates = [];
         for (const axis of [0, 1]) for (const [from, to] of [[a, b], [b, a]]) {
             const start = boundsFor(entries[from].preview), end = boundsFor(entries[to].preview);
             const rule = {a: from, b: to,
-                gap: Math.ceil((start[axis + 2] - end[axis] + MIN_STRAIGHT_WIRE_LENGTH) / GRID) * GRID,
+                gap: Math.ceil((start[axis + 2] - end[axis] + separation) / GRID) * GRID,
                 line: entries[to].part.line};
             const trial = {...state, minima: state.minima.map((list, index) => index === axis ? list.concat(rule) : list)};
             try {

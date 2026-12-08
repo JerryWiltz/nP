@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-09 -->
+<!-- Modified: 2026-12-08 -->
 # Transformer hybrid power divider
 
 `trf5Port.html` builds the DigiKey hybrid divider with nP components. T1 is
@@ -38,8 +38,8 @@ unit transmission magnitude (0 dB) and zero reflection magnitude. The table show
 the four two-port S-parameters, with reflection in linear magnitude and transmission
 in dB. This avoids passing negative infinity from `20 * log10(0)` to `lineTable()`.
 
-The second `nP.schematic()` call deliberately supplies no shape hint. It exercises
-the current generic ORI board, leaving all ten components visible. Its layout is
-an unguided baseline. For guided divider/combiner composition, see
-[`shapes/powerDivider.html`](shapes/powerDivider.html). The renderer and board
-definitions are unchanged for this test.
+From-to route sentences on the second network's named component rows draw
+nodes 40 and 41 as parallel runs from splitter to combiner. Each 100 Ω
+isolation resistor bridges its pair of tees. The route fields control the
+drawing while the numbered terminals define the electrical connections.
+The drawing requests `boxClearance: 80` to leave room between symbol bodies.

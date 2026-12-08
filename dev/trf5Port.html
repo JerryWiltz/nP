@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-09 -->
+<!-- Modified: 2026-12-08 -->
 <html lang="en">
 
 <head>
@@ -43,8 +43,8 @@
   <section>
     <h2>Next test: splitter followed by a combiner</h2>
     <p>One nodal network contains both transformer arrangements. The two splitter
-      outputs feed the corresponding combiner inputs. This call omits shape guidance
-      to show the generic layout. Guided compositions are demonstrated in the shape harnesses.</p>
+      outputs feed the corresponding combiner inputs. From-to route sentences draw the
+      two paths as parallel runs, with an isolation resistor across each pair of tees.</p>
     <div id="splitter-combiner-schematic"></div>
     <div id="splitter-combiner-results"></div>
   </section>
@@ -95,22 +95,25 @@
     // Reuse the first example's individual parts, not its completed nodal network.
     // Nodes 40 and 41 join the two paths between splitter and combiner.
     var splitterCombiner = nP.nodal(
-      [t1, 1, 10],
-      [t2, 10, 20, 21],
-      [outputTee2, 30, 20, 40],
-      [outputTee3, 31, 21, 41],
-      [isolationResistor, 30, 31],
-      [combinerTee2, 130, 40, 120],
-      [combinerTee3, 131, 41, 121],
-      [combinerResistor, 130, 131],
-      [t4, 110, 120, 121],
-      [t3, 2, 110],
-      ['out', 1, 2]
+      ['TR1', t1, 1, 10, 'TR1.2 right TA1.1'],
+      ['TA1', t2, 10, 20, 21, 'TA1.2 up corner right T1.2', 'TA1.3 down corner right T2.2', 'TA1.1 mirror'],
+      ['T1', outputTee2, 30, 20, 40, 'T1.3 right T3.2'],
+      ['T2', outputTee3, 31, 21, 41, 'T2.3 right T4.2', 'T2.2 mirror'],
+      ['R1', isolationResistor, 30, 31, 'R1.1 up T1.1', 'R1.2 down T2.1'],
+      ['T3', combinerTee2, 130, 40, 120, 'T3.3 right corner down TA2.2'],
+      ['T4', combinerTee3, 131, 41, 121, 'T4.3 right corner up TA2.3', 'T4.2 mirror'],
+      ['R2', combinerResistor, 130, 131, 'R2.1 up T3.1', 'R2.2 down T4.1'],
+      ['TA2', t4, 110, 120, 121, 'TA2.1 right TR2.2'],
+      ['TR2', t3, 2, 110, 'TR2.1 right port 2', 'TR2.1 mirror'],
+      ['out', 1, 2],
+      ['TA1', 'R1', 'alignY'],
+      ['TA2', 'R2', 'alignY']
     );
 
     var splitterCombinerOut = splitterCombiner.out('s11mag', 's21dB', 's12dB', 's22mag');
     var splitterCombinerSchematic = nP.schematic(splitterCombiner, {
-      mount: '#splitter-combiner-schematic'
+      mount: '#splitter-combiner-schematic',
+      boxClearance: 80
     });
     nP.lineTable({
       inputTable: [splitterCombinerOut],

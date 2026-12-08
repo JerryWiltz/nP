@@ -1,4 +1,4 @@
-// Modified: 2026-12-05
+// Modified: 2026-12-08
 import {schematicSymbols} from './schematicSymbols';
 import {nodalBlockSymbol, symbolForSchematicEntry} from './nodalBlockSymbol';
 import {schematicShapeBoards} from './schematicShapeBoards';
@@ -1266,13 +1266,13 @@ function detectedShapes(circuit) {
     return detectSchematicShapes(circuit, schematicShapeBoards, {symbol: symbolForSchematicEntry});
 }
 
-function buildPathModel(parsed, digits, networkRoot, wireClearance) {
+function buildPathModel(parsed, digits, networkRoot, spacing) {
     const result = layoutSchematicInput(parsed, {
         symbol: symbolForSchematicEntry, bounds: treeLayoutBounds,
         placement(entry, inputPort, at, angle, mirrorY, mirrorX, id) {
             return nodalPlacement(id, entry, inputPort, at, angle, mirrorY, mirrorX);
         }
-    }, wireClearance);
+    }, spacing);
     const allPorts = parsed.annotations.filter(item => item.type === 'port');
     result.crossoverRows = parsed.crossovers.filter(({underNode, overNode}) =>
         !result.missing?.has(underNode) && !result.missing?.has(overNode));
@@ -1297,9 +1297,12 @@ function buildPathModel(parsed, digits, networkRoot, wireClearance) {
 }
 
 function buildSchematicModel(circuit, options = {}, detected = detectedShapes(circuit)) {
-    const {wireClearance = 0} = options;
-    if (!Number.isFinite(wireClearance) || wireClearance < 0) {
-        throw new TypeError('schematic() wireClearance must be a finite, nonnegative number in drawing units.');
+    const {wireClearance = 0, boxClearance = 0} = options;
+    const spacing = {wireClearance, boxClearance};
+    for (const [name, value] of Object.entries(spacing)) {
+        if (!Number.isFinite(value) || value < 0) {
+            throw new TypeError(`schematic() ${name} must be a finite, nonnegative number in drawing units.`);
+        }
     }
     const hasOrientations = options.junctions !== undefined || options.axes !== undefined;
     if (circuit && Object.prototype.hasOwnProperty.call(circuit, 'paths')) {
@@ -1308,7 +1311,7 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
             throw new TypeError('Drawing input uses path directions, mirror and alignment instead of nPort shape/view options.');
         }
         const parsed = parseSchematicInput(circuit);
-        const model = buildPathModel(parsed, schematicSignificantDigits(options), undefined, wireClearance);
+        const model = buildPathModel(parsed, schematicSignificantDigits(options), undefined, spacing);
         return {...model, detected: null, dots: schematicDots(options.dots)};
     }
     const root = circuit?._schematic;
@@ -1318,9 +1321,10 @@ function buildSchematicModel(circuit, options = {}, detected = detectedShapes(ci
             throw new TypeError('Nodal drawing rows supply the directions and alignments for this schematic.');
         }
         const named = assignNodalDesignators(root);
-        const model = buildPathModel(nodalSchematicInput(named), schematicSignificantDigits(options), named, wireClearance);
+        const model = buildPathModel(nodalSchematicInput(named), schematicSignificantDigits(options), named, spacing);
         return {...model, detected, dots: schematicDots(options.dots)};
     }
+    if (boxClearance) throw new TypeError('schematic() boxClearance requires paths or nodal drawing rows.');
     if (options.shapes === undefined) {
         const grouped = groupedSchematicShapes(circuit?._schematic, schematicShapeBoards,
             {symbol: symbolForSchematicEntry}, true);

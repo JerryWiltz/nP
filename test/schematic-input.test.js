@@ -1,4 +1,4 @@
-// Modified: 2026-12-05
+// Modified: 2026-12-08
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -476,6 +476,69 @@ test('wireClearance separates parallel runs of an explicit open chain', () => {
     assert.deepEqual(schematicGraph(straight, options), schematicGraph(straight));
     for (const wireClearance of [-1, NaN, Infinity, '60']) {
         assert.throws(() => schematicGraph(input, {wireClearance}), /wireClearance must be a finite, nonnegative number/);
+    }
+});
+
+test('boxClearance separates routed symbol bodies while preserving topology and turns', () => {
+    const paths = [
+        'T1, Tee 1 11 12, T1.2 up corner right R1.1, T1.3 down corner right L1.1',
+        'R1, R 11 21, R1.2 right corner down T2.2',
+        'L1, L 12 22, L1.2 right corner up T2.3',
+        'T2, Tee 2 21 22, T2.1 right port 2, T2.1 mirror',
+        ['out', 1, 2]
+    ];
+    const source = readFileSync(new URL('../dev/trf5Port.html', import.meta.url), 'utf8')
+        .match(/<script>([\s\S]*?)<\/script>/)[1];
+    const context = {nP: {...nP, schematic() {}, lineTable() {}}};
+    vm.runInNewContext(source, context);
+    for (const drawing of [{paths}, context.splitterCombiner]) {
+        const ordinary = schematicGraph(drawing);
+        const clearance = 150;
+        const spaced = schematicGraph(drawing, {boxClearance: clearance});
+        const boxes = spaced.board.boxes.filter(box => box.kind === 'component');
+        for (const [index, a] of boxes.entries()) for (const b of boxes.slice(index + 1)) {
+            const [ax1, ay1, ax2, ay2] = a.bounds, [bx1, by1, bx2, by2] = b.bounds;
+            assert.ok(Math.max(bx1 - ax2, ax1 - bx2, by1 - ay2, ay1 - by2) >= clearance,
+                `${a.id} and ${b.id} are too close`);
+        }
+        const corners = graph => graph.board.boxes.filter(box => box.kind === 'cornerWire').length;
+        assert.equal(corners(spaced), corners(ordinary));
+        assert.deepEqual(spaced.crossings, ordinary.crossings);
+        assert.ok(!spaced.wires.some(wire => wire.provisional));
+        assert.deepEqual(schematicTopology(drawing, {boxClearance: clearance}), schematicTopology(drawing));
+        assert.deepEqual(schematicGraph(drawing, {boxClearance: 0}), ordinary);
+        assertConnections(spaced);
+    }
+    const reordered = {paths: [...paths.slice(0, -1).reverse(), paths.at(-1)]};
+    assert.deepEqual(schematicGraph(reordered, {boxClearance: 150}), schematicGraph({paths}, {boxClearance: 150}));
+    const renamed = {paths: paths.map(line => Array.isArray(line) ? line :
+        line.replace(/(?<![.\w])(11|12|21|22)(?=\b)/g, node => Number(node) + 100))};
+    const wirePoints = drawing => schematicGraph(drawing, {boxClearance: 150}).wires
+        .map(wire => JSON.stringify(wire.points)).sort();
+    assert.deepEqual(wirePoints(renamed), wirePoints({paths}));
+    for (const boxClearance of [-1, NaN, Infinity, '60']) {
+        assert.throws(() => schematicGraph({paths}, {boxClearance}), /boxClearance must be a finite, nonnegative number/);
+    }
+});
+
+test('increasing boxClearance keeps a routed load branch on its original side of its neighbor', () => {
+    const source = readFileSync(new URL('../dev/schottkyDetector.html', import.meta.url), 'utf8')
+        .match(/<script>([\s\S]*?)<\/script>/)[1];
+    const context = {nP: {...nP, schematic() {}, lineChart() {}, lineTable() {}, log() {}}};
+    vm.runInNewContext(source, context);
+    const drawing = context.detector;
+    const ordinary = schematicGraph(drawing);
+    const cornerCount = graph => graph.board.boxes.filter(box => box.kind === 'cornerWire').length;
+    const gap = graph => graph.board.boxes.find(box => box.id === 'R1').bounds[0] -
+        graph.board.boxes.find(box => box.id === 'L1').bounds[2];
+    let previousGap = gap(ordinary);
+    for (const boxClearance of [20, 40, 50, 60, 65, 70, 75, 80, 100]) {
+        const spaced = schematicGraph(drawing, {boxClearance});
+        assert.ok(gap(spaced) >= Math.max(previousGap, boxClearance));
+        assert.equal(cornerCount(spaced), cornerCount(ordinary));
+        assert.ok(!spaced.wires.some(wire => wire.provisional));
+        assertConnections(spaced);
+        previousGap = gap(spaced);
     }
 });
 

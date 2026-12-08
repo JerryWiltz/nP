@@ -15,8 +15,15 @@ Instructions for `/home/jerrywiltz/cad-development/nP`. Use current source and t
 Treat these as user-message shorthands when they reach the agent as text; they are not built-in Codex CLI commands. The `--` prefix avoids the CLI's `/` command menu.
 
 - `--man`: List the repo shorthands in this section.
-- `--stop`: Do not change any files until the user sends `--start`. Read-only inspection and discussion may continue.
-- `--start`: Resume work on changes the user has requested. This does not authorize a commit, push, or deployment.
+- `--stop`: Enter a persistent read-only state. Do not create, edit, move,
+  rename, or delete files, or stage, commit, push, or deploy changes. Read-only
+  inspection and discussion may continue. Stay stopped until an exact `--start`
+  message.
+- `--start`: Recognize this shorthand only when the entire user message is
+  exactly `--start`, with no other text. End the `--stop` state and resume
+  previously requested file changes. Mentions of `--start` within other
+  messages, including requests to edit or proceed, do not resume changes. This
+  shorthand does not authorize staging, committing, pushing, or deployment.
 - `--screen`: Find and open the latest screenshot in `/mnt/chromeos/MyFiles/Downloads`, then report what it shows.
 - `--svg <name>`: Find the intended canonical SVG under `schematics/symbols/`, allowing for misspellings and capitalization differences. Report the resolved path and show its full SVG source. If multiple symbols remain plausible, list the candidates and ask which one the user means.
 

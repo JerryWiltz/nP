@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-08 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -47,7 +47,10 @@
             {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
                 outputNodes: ['load', 'ground']}}}
         );
-        var singleDrawing = nP.schematic(detector, {mount: '#singleSchematic'});
+        var singleDrawing = nP.schematic(detector, {
+            mount: '#singleSchematic',
+            boxClearance: 80
+        });
 
         // Two matched junctions share a bias resistor and specified temperature.
         // The second junction receives only RF leakage through the bias network.

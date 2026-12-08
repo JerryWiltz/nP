@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-08 -->
 
 <script setup>
 import { onMounted, ref } from 'vue'
@@ -173,6 +173,7 @@ Use these objects in the drawing's `annotations` array. They add labels, arrows,
 | `dots.terminals` | `false` | Shows component-terminal dots. |
 | `significantDigits` | `3` | Formats numeric component captions. Use an integer from 1 through 15. |
 | `wireClearance` | `0` | Sets a minimum gap in drawing units between parallel runs of an explicitly routed open series chain. Use a finite nonnegative number. `0` uses ordinary spacing. |
+| `boxClearance` | `0` | Sets a minimum gap in drawing units between symbol bodies in drawing objects and routed nodal drawings. Use a finite nonnegative number. `0` uses ordinary spacing. |
 | `shapes` | Automatic | Chooses a whole-network shape or a list of shape sections for an unrouted network. |
 | `junctions` | Automatic | Sets port 1 direction using entries such as `{component: tee, port1: 'south'}`. The component must identify one multiport occurrence. Accepts `north`, `east`, `south`, and `west`. |
 | `axes` | Automatic | Sets a straight two-terminal part's axis using entries such as `{component: r1, axis: 'vertical'}`. The original component object must identify one occurrence. Accepts `horizontal` and `vertical`. |

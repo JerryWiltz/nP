@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-08 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -405,7 +405,10 @@
             ]
         };
         document.getElementById('differentialDetector-paths').textContent = JSON.stringify(differentialDetectorPaths, null, 2);
-        var differentialDetectorDrawing = nP.schematic(differentialDetectorDescription, {mount: '#differentialDetector'});
+        var differentialDetectorDrawing = nP.schematic(differentialDetectorDescription, {
+            mount: '#differentialDetector',
+            boxClearance: 80
+        });
 
     </script>
 </body>

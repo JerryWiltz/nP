@@ -1,5 +1,5 @@
 # nP website code-writing agent
-<!-- Modified: 2026-12-05 -->
+<!-- Modified: 2026-12-08 -->
 
 ## Read this complete file first
 
@@ -1144,6 +1144,11 @@ numbers and `showLabels: false` to hide component captions. Both default to
 For a directly drawn open series chain with from-to routes, `wireClearance: 60`
 reserves 60 drawing units between parallel runs and their symbol bodies.
 Omit the option or use `0` for ordinary spacing. This needs a supporting bundle.
+
+In a supporting bundle, `boxClearance: 60` requests at least 60 drawing units
+between symbol bodies in drawing objects and routed nodal networks. Use a
+finite nonnegative number. Omit it or use `0` for ordinary spacing. The
+option preserves route directions and alignments.
 
 In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
 port1: 'south'}]})` points port 1 of a single placement of the original

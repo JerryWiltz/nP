@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-08 -->
 # Schottky detector analysis
 
 Open `schottkyDetector.html` after `npm run build`. It compares a zero-bias
@@ -7,7 +7,8 @@ and 300.15 K. The second circuit measures detector minus reference DC voltage.
 The examples use single-junction cards with no package parasitics or thermal
 model. Common bias and finite choke isolation are explicitly represented.
 Both schematics are drawn directly from the analyzed nPort networks with
-`nP.schematic()`. The single detector uses from-to routes on the nodal rows.
+`nP.schematic()`. The single detector uses from-to routes on the nodal rows
+and requests `boxClearance: 80` to separate the symbol bodies.
 The differential detector uses automatic layout. The DC measurement nodes
 are internal nodes, so the drawings
 have one external RF input each rather than extra RF output terminations.
