@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Modified: 2026-12-05 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Five-resistor meander</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <script>
+        var drawing = {
+            paths: [
+                'R1, R(15 Ω) 1 2, R1.2 right corner down R2.1',
+                'R2, R(15 Ω) 2 3, R2.2 down corner right R3.1',
+                'R3, R(15 Ω) 3 4, R3.2 right corner up R4.1',
+                'R4, R(15 Ω) 4 5',
+                'R5, R(15 Ω) 5 6, R5.2 up corner right port 2',
+                ['out', 1, 6]
+            ]
+        };
+
+        nP.schematic(drawing, {
+            showBox: true,
+            wireClearance: 60
+        });
+    </script>
+</body>
+
+</html>

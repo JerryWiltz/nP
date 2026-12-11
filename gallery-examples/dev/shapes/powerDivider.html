@@ -1,0 +1,216 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power-divider schematic guidance</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    a:any-link { color: #13558d; }
+    body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
+    section { margin: 2rem 0 3rem; }
+  </style>
+</head>
+<body>
+  <h1>Power-divider schematic guidance</h1>
+  <p>The first three networks are detected as powerDivider without shape hints. The last example
+    connects a divider, combiner and ladder in one nodal network. The transformer variant
+    remains in <a href="../trf5Port.html">the transformer divider page</a>.</p>
+  <section>
+    <h2>Ideal two-way Wilkinson divider at 2 GHz</h2>
+    <div id="ideal-divider"></div>
+    <p>Independent detection:</p>
+    <div id="ideal-divider-detected"></div>
+  </section>
+  <section>
+    <h2>Microstrip junctions and lines</h2>
+    <p>These dimensions illustrate symbol layout rather than a tuned physical design.</p>
+    <div id="microstrip-divider"></div>
+    <p>Independent detection:</p>
+    <div id="microstrip-divider-detected"></div>
+  </section>
+  <section>
+    <h2>Different component counts in the two arms</h2>
+    <p>Additional series parts exercise automatic spacing; this network is not a matched divider.</p>
+    <div id="extended-divider"></div>
+    <p>Independent detection:</p>
+    <div id="extended-divider-detected"></div>
+  </section>
+  <section>
+    <h2>Divider followed by a combiner and ladder — one nodal network</h2>
+    <p>Nodes 40 and 41 connect the two paths; node 50 joins the combiner to the LC
+      ladder. All twelve components belong to one nodal call. Route sentences place the junctions. The ladder values illustrate layout rather than a tuned filter.</p>
+    <div id="divider-combiner"></div>
+    <p>Independent detection:</p>
+    <div id="divider-combiner-detected"></div>
+  </section>
+  <section>
+    <h2>Tee junction with two transmission-line arms</h2>
+    <p>No isolation resistor: these are layout examples, not matched or isolated dividers.</p>
+    <div id="junction-two"></div>
+  </section>
+  <section>
+    <h2>Microstrip junction and arms</h2>
+    <div id="junction-microstrip"></div>
+  </section>
+  <section>
+    <h2>Tee4 junction with three arms</h2>
+    <div id="junction-three"></div>
+  </section>
+  <script>
+    // Ideal Wilkinson power divider
+    var g = nP.global;
+    g.fList = [2e9];
+    g.Ro = 50;
+
+    var inputTee = nP.Tee();
+    // One quarter wavelength in free space at 2 GHz, in meters.
+    var quarterWaveLength = 0.03747405725;
+    var upperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
+    var lowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
+    var r1 = nP.R(100);
+    var idealDivider = nP.nodal(
+      ['T1', inputTee, 1, 10, 11,
+        'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+      ['TL1', upperLine, 10, 2, 'TL1.2 right port 2'],
+      ['TL2', lowerLine, 11, 3, 'TL2.2 right port 3'],
+      ['R1', r1, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R1', 'alignY']
+    );
+    var idealDividerDrawing = nP.schematic(idealDivider, {
+      mount: '#ideal-divider'
+    });
+    var idealDividerDrawingDetected = idealDividerDrawing.detected;
+    nP.log(idealDividerDrawingDetected, {mount: '#ideal-divider-detected'});
+
+    // Microstrip Wilkinson arrangement
+    var inputMtee = nP.mtee();
+    var upperMtee = nP.mtee();
+    var lowerMtee = nP.mtee();
+    var upperMicrostrip = nP.mlin();
+    var lowerMicrostrip = nP.mlin();
+    var r2 = nP.R(100);
+    var microstripDivider = nP.nodal(
+      [inputMtee, 1, 10, 11],
+      [upperMicrostrip, 10, 20],
+      [lowerMicrostrip, 11, 21],
+      [upperMtee, 30, 20, 2],
+      [lowerMtee, 31, 21, 3],
+      [r2, 30, 31],
+      ['out', 1, 2, 3]
+    );
+    var microstripDividerDrawing = nP.schematic(microstripDivider, {
+      mount: '#microstrip-divider'
+    });
+    var microstripDividerDrawingDetected = microstripDividerDrawing.detected;
+    nP.log(microstripDividerDrawingDetected, {mount: '#microstrip-divider-detected'});
+
+    // Multiple series components with unequal arm lengths
+    var extendedInputTee = nP.Tee();
+    var upperLine1 = nP.Tlin(70.7, 0.01);
+    var upperLine2 = nP.Tlin(70.7, 0.02);
+    var lowerLine1 = nP.Tlin(70.7, 0.03);
+    var r3 = nP.R(5);
+    var c1 = nP.C(2e-12);
+    var r4 = nP.R(100);
+    var extendedDivider = nP.nodal(
+      ['T1', extendedInputTee, 1, 10, 11, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL3.1'],
+      ['TL1', upperLine1, 10, 12, 'TL1.2 right R1.1'],
+      ['R1', r3, 12, 13, 'R1.2 right TL2.1'],
+      ['TL2', upperLine2, 13, 2, 'TL2.2 right port 2'],
+      ['TL3', lowerLine1, 11, 14, 'TL3.2 right C1.1'],
+      ['C1', c1, 14, 3, 'C1.2 right port 3'],
+      ['R2', r4, 2, 3, 'junction 2 down R2.1', 'junction 3 up R2.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R2', 'alignY']
+    );
+    var extendedDividerDrawing = nP.schematic(extendedDivider, {
+      mount: '#extended-divider'
+    });
+    var extendedDividerDrawingDetected = extendedDividerDrawing.detected;
+    nP.log(extendedDividerDrawingDetected, {mount: '#extended-divider-detected'});
+
+    // Wilkinson divider, combiner and LC ladder in one nodal network
+    var combinerCommonTee = nP.Tee();
+    var combinerUpperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
+    var combinerLowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
+    var r5 = nP.R(100);
+    var l1 = nP.L(5e-9);
+    var l2 = nP.L(5e-9);
+    var c2 = nP.C(1e-12);
+    var ladderShort = nP.Short();
+    // Reuse individual parts from the first example, not the idealDivider network.
+    // Nodes 40 and 41 join the divider outputs to the combiner inputs.
+    // Node 50 joins the combiner output to the ladder input.
+    var dividerCombinerLadder = nP.nodal(
+      ['T1', inputTee, 1, 10, 11, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+      ['TL1', upperLine, 10, 40, 'TL1.2 right TL3.2'],
+      ['TL2', lowerLine, 11, 41, 'TL2.2 right TL4.2'],
+      ['R1', r1, 40, 41, 'junction 40 down R1.1', 'junction 41 up R1.2'],
+      ['R2', r5, 40, 41, 'junction 40 down R2.1', 'junction 41 up R2.2'],
+      ['T4', combinerCommonTee, 50, 111, 110, 'T4.3 up corner left TL3.1', 'T4.2 down corner left TL4.1'],
+      ['TL3', combinerUpperLine, 110, 40],
+      ['TL4', combinerLowerLine, 111, 41],
+      ['L1', l1, 50, 60, 'L1.1 left T4.1', 'L1.2 right L2.1'],
+      ['C1', c2, 60, 63, 'junction 60 down C1.1'],
+      ['S1', ladderShort, 63, 'S1.1 up C1.2'],
+      ['L2', l2, 60, 2],
+      ['out', 1, 2],
+      ['T1', 'T4', 'R1', 'R2', 'alignY']
+    );
+    var dividerCombinerDrawing = nP.schematic(dividerCombinerLadder, {
+      mount: '#divider-combiner'
+    });
+    var dividerCombinerDrawingDetected = dividerCombinerDrawing.detected;
+    var dividerCombinerDetectionReport = dividerCombinerDrawingDetected ||
+      'Route sentences lay out the divider, combiner, and ladder.';
+    nP.log(dividerCombinerDetectionReport, {mount: '#divider-combiner-detected'});
+
+    // Tee-only two-way network: automatic detection uses junction metadata.
+    var junctionTee = nP.Tee();
+    var junctionUpper = nP.Tlin(50, 0.0254);
+    var junctionLower = nP.Tlin(50, 0.0254);
+    var junctionTwo = nP.nodal(
+      [junctionTee, 1, 2, 3],
+      [junctionUpper, 2, 4],
+      [junctionLower, 3, 5],
+      ['out', 1, 4, 5]
+    );
+    nP.schematic(junctionTwo, {
+      mount: '#junction-two'
+    });
+
+    // Physical microstrip uses the same board operation and its own geometry.
+    var junctionMtee = nP.mtee();
+    var junctionMupper = nP.mlin();
+    var junctionMlower = nP.mlin();
+    var junctionMicrostrip = nP.nodal(
+      [junctionMtee, 1, 2, 3],
+      [junctionMupper, 2, 4],
+      [junctionMlower, 3, 5],
+      ['out', 1, 4, 5]
+    );
+    nP.schematic(junctionMicrostrip, {
+      mount: '#junction-microstrip'
+    });
+
+    // Tee4 has one common port and three branches; all three are retained.
+    var junctionTee4 = nP.Tee4();
+    var junctionTop = nP.Tlin(50, 0.0254);
+    var junctionMiddle = nP.Tlin(50, 0.0254);
+    var junctionBottom = nP.Tlin(50, 0.0254);
+    var junctionThree = nP.nodal(
+      [junctionTee4, 1, 2, 3, 4],
+      [junctionTop, 2, 5],
+      [junctionMiddle, 3, 6],
+      [junctionBottom, 4, 7],
+      ['out', 1, 5, 6, 7]
+    );
+    nP.schematic(junctionThree, {
+      mount: '#junction-three'
+    });
+  </script>
+</body>
+</html>

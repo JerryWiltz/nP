@@ -1,0 +1,1 @@
+import{_ as i,o as a,c as n,a0 as t}from"./chunks/framework.B93D6muR.js";const o=JSON.parse('{"title":"Math","description":"","frontmatter":{},"headers":[],"relativePath":"math.md","filePath":"math.md"}'),h={name:"math.md"};function e(l,s,k,p,r,d){return a(),n("div",null,[...s[0]||(s[0]=[t("",31)])])}const g=i(h,[["render",e]]);export{o as __pageData,g as default};

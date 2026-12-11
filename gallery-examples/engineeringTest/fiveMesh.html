@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Five-mesh resistor network</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <script>
+        nP.global.fList = [1e9];
+
+        var r1 = nP.R(5670);
+        var r2 = nP.R(842);
+        var r3 = nP.R(1017);
+        var r4 = nP.R(5732);
+        var r5 = nP.R(4821);
+        var r6 = nP.R(837);
+        var r7 = nP.R(986);
+        var r8 = nP.R(949);
+        var r9 = nP.R(3492);
+        var v1 = nP.V(59.76);
+        var v2 = nP.V(42.1);
+        var v3 = nP.V(38.9);
+
+        var ground = nP.Short();
+
+        var network = nP.nodal(
+            ['R1', r1, 4, 22, 'R1.1 left corner down V1.1', 'R1.2 right corner down junction 22'],
+            ['V1', v1, 4, 5, 'V1.2 down V2.1'],
+            ['R2', r2, 5, 12, 'junction 5 right R2.1', 'R2.2 right R4.1'],
+            ['V2', v2, 5, 7, 'V2.2 down V3.1'],
+            ['R3', r3, 7, 16, 'junction 7 right R3.1', 'R3.2 right junction 16'],
+            ['V3', v3, 7, 0, 'V3.2 down corner right junction 0'],
+            ['R4', r4, 12, 22, 'R4.2 right junction 22'],
+            ['R5', r5, 12, 16, 'junction 12 down R5.1', 'R5.2 down junction 16'],
+            ['R6', r6, 16, 26, 'R6.1 left junction 16', 'junction 26 left R6.2'],
+            ['R7', r7, 22, 26, 'R7.1 up junction 22', 'R7.2 down R8.1'],
+            ['R8', r8, 26, 0, 'R8.2 down corner left junction 0'],
+            ['R9', r9, 16, 0, 'R9.1 up junction 16', 'R9.2 down junction 0'],
+            ['S1', ground, 0, 'S1.1 up junction 0'],
+            ['out'],
+            { analysis: { dc: true } }
+        );
+
+        var drawing = nP.schematic(network);
+
+        var resistorTable = network.out('resistorOhms', 'v12', 'i1mA');
+        nP.lineTable({
+            inputTable: [resistorTable],
+            title: 'Resistor values, DC voltages and currents', metricPrefix: 'none'
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- Modified: 2026-12-03 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edge-coupled filter schematic guidance</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #202020;
+    }
+
+    section {
+      margin: 2rem 0 3rem;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Edge-coupled filter schematic guidance</h1>
+  <p>Successive coupled sections step down. Mirroring the symbols and specifying the termination routes produces the
+    upward version.</p>
+  <section>
+    <h2>Three ideal coupled sections</h2>
+    <p>Each section is 0.491 in long. The odd sections use 79.667 Ω even-mode and 37.834 Ω odd-mode impedances. The even
+      sections use 60.866 Ω and 42.505 Ω.</p>
+    <div id="ideal-filter"></div>
+  </section>
+  <section>
+    <h2>The same network stepping upward</h2>
+    <div id="flipped-filter"></div>
+  </section>
+  <section>
+    <h2>Microstrip coupled sections</h2>
+    <p>Default dimensions illustrate symbol layout rather than a tuned physical filter.</p>
+    <div id="microstrip-filter"></div>
+  </section>
+  <section>
+    <h2>Seven coupled sections</h2>
+    <div id="longer-filter"></div>
+  </section>
+  <section>
+    <h2>Explicit short and load terminations</h2>
+    <p>This variation exercises symbol clearance; it is not the standard open-ended filter.</p>
+    <div id="alternate-terminations"></div>
+  </section>
+  <script>
+    var idealFilterDescription = {
+      paths: [
+        'CL1, Tclin 1 2 3 4, CL1.1 left port 1',
+        'CL2, Tclin 3 5 6 7, CL2.1 left CL1.3',
+        'CL3, Tclin 6 8 9 10, CL3.1 left CL2.3',
+
+        'O1, Open 2, O1.1 down corner left CL1.2',
+        'O2, Open 4, O2.1 up corner right CL1.4',
+        'O3, Open 5, O3.1 down corner left CL2.2',
+        'O4, Open 7, O4.1 up corner right CL2.4',
+        'O5, Open 8, O5.1 down corner left CL3.2',
+        'O6, Open 10, O6.1 up corner right CL3.4',
+      ],
+      annotations: [
+        { type: 'port', number: 1, node: 1, side: 'left' },
+        { type: 'port', number: 2, node: 9, side: 'right' }
+      ]
+    };
+    var idealFilterDrawing = nP.schematic(idealFilterDescription, { mount: '#ideal-filter' });
+
+    var flippedFilterDescription = {
+      paths: [
+        'CL1, Tclin 4 3 2 1, CL1.4 left port 1',
+        'CL2, Tclin 7 6 5 3, CL2.4 left CL1.2',
+        'CL3, Tclin 10 9 8 6, CL3.4 left CL2.2',
+
+        'O1, Open 2, O1.1 up corner left CL1.3',
+        'O2, Open 4, O2.1 down corner right CL1.1',
+        'O3, Open 5, O3.1 up corner left CL2.3',
+        'O4, Open 7, O4.1 down corner right CL2.1',
+        'O5, Open 8, O5.1 up corner left CL3.3',
+        'O6, Open 10, O6.1 down corner right CL3.1',
+      ],
+      annotations: [
+        { type: 'port', number: 1, node: 1, side: 'left' },
+        { type: 'port', number: 2, node: 9, side: 'right' }
+      ]
+    };
+    var flippedFilterDrawing = nP.schematic(flippedFilterDescription, { mount: '#flipped-filter' });
+
+    var microstripFilterDescription = {
+      paths: [
+        'CL1, mclin 1 2 3 4, CL1.1 left port 1',
+        'CL2, mclin 3 5 6 7, CL2.1 left CL1.3',
+        'CL3, mclin 6 8 9 10, CL3.1 left CL2.3',
+
+        'O1, Open 2, O1.1 down corner left CL1.2',
+        'O2, Open 4, O2.1 up corner right CL1.4',
+        'O3, Open 5, O3.1 down corner left CL2.2',
+        'O4, Open 7, O4.1 up corner right CL2.4',
+        'O5, Open 8, O5.1 down corner left CL3.2',
+        'O6, Open 10, O6.1 up corner right CL3.4',
+      ],
+      annotations: [
+        { type: 'port', number: 1, node: 1, side: 'left' },
+        { type: 'port', number: 2, node: 9, side: 'right' }
+      ]
+    };
+    var microstripFilterDrawing = nP.schematic(microstripFilterDescription, { mount: '#microstrip-filter' });
+
+    var longerFilterDescription = {
+      paths: [
+        'CL1, Tclin 1 2 3 4, CL1.1 left port 1',
+        'CL2, Tclin 3 5 6 7, CL2.1 left CL1.3',
+        'CL3, Tclin 6 8 9 10, CL3.1 left CL2.3',
+        'CL4, Tclin 9 11 12 13, CL4.1 left CL3.3',
+        'CL5, Tclin 12 14 15 16, CL5.1 left CL4.3',
+        'CL6, Tclin 15 17 18 19, CL6.1 left CL5.3',
+        'CL7, Tclin 18 20 21 22, CL7.1 left CL6.3',
+
+        'O1, Open 2, O1.1 down corner left CL1.2',
+        'O2, Open 4, O2.1 up corner right CL1.4',
+        'O3, Open 5, O3.1 down corner left CL2.2',
+        'O4, Open 7, O4.1 up corner right CL2.4',
+        'O5, Open 8, O5.1 down corner left CL3.2',
+        'O6, Open 10, O6.1 up corner right CL3.4',
+        'O7, Open 11, O7.1 down corner left CL4.2',
+        'O8, Open 13, O8.1 up corner right CL4.4',
+        'O9, Open 14, O9.1 down corner left CL5.2',
+        'O10, Open 16, O10.1 up corner right CL5.4',
+        'O11, Open 17, O11.1 down corner left CL6.2',
+        'O12, Open 19, O12.1 up corner right CL6.4',
+        'O13, Open 20, O13.1 down corner left CL7.2',
+        'O14, Open 22, O14.1 up corner right CL7.4',
+      ],
+      annotations: [
+        { type: 'port', number: 1, node: 1, side: 'left' },
+        { type: 'port', number: 2, node: 21, side: 'right' }
+      ]
+    };
+    var longerFilterDrawing = nP.schematic(longerFilterDescription, { mount: '#longer-filter' });
+
+    var alternateTerminationsDescription = {
+      paths: [
+        'CL1, Tclin 1 2 3 4, CL1.3 right CL2.1',
+        'CL2, Tclin 3 5 6 7, CL2.3 right port 2',
+
+        'O1, Open 2, O1.1 down corner left CL1.2',
+        'S1, Short 4, S1.1 up corner right CL1.4',
+        'R1, Load 5, R1.1 left CL2.2',
+        'O2, Open 7, O2.1 up corner right CL2.4',
+      ],
+      annotations: [
+        { type: 'port', number: 1, node: 1, side: 'left' },
+        { type: 'port', number: 2, node: 6, side: 'right' }
+      ]
+    };
+    var alternateTerminationsDrawing = nP.schematic(alternateTerminationsDescription, { mount: '#alternate-terminations' });
+  </script>
+</body>
+
+</html>

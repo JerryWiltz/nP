@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Divider-biased MOSFET common-source amplifier</title>
+    <script src="../../dist/nP.js"></script>
+</head>
+<body>
+    <script>
+        nP.global.fList = nP.global.fGen(1e6, 100e6, 51);
+        nP.global.Temp = 300.15;
+        // For the P-channel circuit, use PMOS({model: 'DMP58D0SV'}) and V(-12).
+        var q1 = nP.NMOS({model: 'DMN55D0UT'});
+        var v1 = nP.V(12);
+        var r1 = nP.R(100e3);
+        var r2 = nP.R(47e3);
+        var r3 = nP.R(2200);
+        var r4 = nP.R(1000);
+        var c1 = nP.C(10e-9);
+        var c2 = nP.C(10e-9);
+        var c3 = nP.C(10e-9);
+        var c4 = nP.C(10e-9);
+        var short1 = nP.Short();
+        var network = nP.nodal(
+            [c1, 1, 9],
+            [q1, 9, 4, 11],
+            [r1, 9, 16],
+            [r2, 9, 10],
+            [short1, 10],
+            [v1, 16, 17],
+            [short1, 17],
+            [r3, 16, 4],
+            [c4, 4, 5],
+            [c2, 16, 22],
+            [short1, 22],
+            [r4, 11, 13],
+            [short1, 13],
+            [c3, 11, 15],
+            [short1, 15],
+            ['out', 1, 5]
+        );
+        var dcTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
+        nP.lineTable({inputTable: [dcTable], metricPrefix: 'none'});
+        var response = network.out('s11dB', 's21dB');
+        nP.lineChart({inputTable: [response], title: 'Divider-biased MOSFET: 50 ohm S-parameters', xAxisTitle: 'Frequency (MHz)', metricPrefix: 'M'});
+        var drawing = nP.schematic(network);
+    </script>
+</body>
+</html>

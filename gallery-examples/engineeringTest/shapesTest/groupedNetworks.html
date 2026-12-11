@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shape groups in nodal networks</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
+    section { margin: 2rem 0 3rem; }
+  </style>
+</head>
+<body>
+  <h1>Shape groups in nodal networks</h1>
+  <p>Shape groups keep related rows together. Directions and alignments on those rows guide the drawing.</p>
+  <section>
+    <h2>Series–ladder–series</h2>
+    <div id="series-ladder-series"></div>
+    <p>Independent detection of the component groups:</p>
+    <div id="series-ladder-series-detected"></div>
+  </section>
+  <section>
+    <h2>Two series groups reuse the same resistor object four times</h2>
+    <div id="reused-resistor"></div>
+    <p>Independent detection:</p>
+    <div id="reused-resistor-detected"></div>
+  </section>
+  <section>
+    <h2>Wilkinson divider and combiner around series and ladder paths</h2>
+    <p>Default dots: external ports and numbered nodes are shown; component terminals are hidden.</p>
+    <div id="parallel-groups"></div>
+    <p>Independent detection:</p>
+    <div id="parallel-groups-detected"></div>
+  </section>
+  <section>
+    <h2>The same network with component-terminal dots enabled</h2>
+    <p>Only the terminal-dot option changes. Component positions, wires and node labels are identical.</p>
+    <div id="parallel-terminal-dots"></div>
+  </section>
+  <script>
+    // Series–ladder–series with shape names beside the electrical connections
+    var g = nP.global;
+    g.fList = [2e9];
+    var r1 = nP.R(75);
+    var r2 = nP.R(50);
+    var c1 = nP.C(1e-12);
+    var short1 = nP.Short();
+    var network = nP.nodal(
+      {series: [
+        ['R1', r1, 1, 2, 'R1.1 left port 1'],
+        ['R2', r2, 2, 3, 'R2.1 left R1.2', 'R2.2 right R3.1']
+      ]},
+      {ladder: [
+        ['C1', c1, 3, 6, 'junction 3 down C1.1'],
+        ['S1', short1, 6, 'S1.1 up C1.2'],
+        ['R3', r2, 3, 7]
+      ]},
+      {series: [
+        ['R4', r1, 7, 8, 'R4.1 left R3.2']
+      ]},
+      ['out', 1, 8]
+    );
+    var drawing = nP.schematic(network, {mount: '#series-ladder-series'});
+    var detected = drawing.detected;
+    nP.log(detected, {mount: '#series-ladder-series-detected'});
+
+    // The same resistor object appears in both series groups
+    var reused = nP.nodal(
+      {series: [
+        ['R1', r1, 1, 2, 'R1.1 left port 1'],
+        ['R2', r1, 2, 3, 'R2.1 left R1.2']
+      ]},
+      {series: [
+        ['R3', r1, 3, 4, 'R3.1 left R2.2'],
+        ['R4', r1, 4, 5, 'R4.1 left R3.2']
+      ]},
+      ['out', 1, 5]
+    );
+    var reusedDrawing = nP.schematic(reused, {mount: '#reused-resistor'});
+    var reusedDetected = reusedDrawing.detected;
+    nP.log(reusedDetected, {mount: '#reused-resistor-detected'});
+
+    // Wilkinson power divider and combiner with independently shaped paths
+    var dividerInputTee = nP.Tee();
+    var combinerOutputTee = nP.Tee();
+    // Quarter wavelength in free space at 2 GHz, in meters.
+    var quarterWaveLength = 0.03747405725;
+    var line1 = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
+    var r3 = nP.R(100);
+    var parallel = nP.nodal(
+      {powerDivider: [
+        ['T1', dividerInputTee, 1, 100, 101, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+        ['TL1', line1, 100, 10, 'TL1.2 right R2.1'],
+        ['TL2', line1, 101, 20, 'TL2.2 right R3.1'],
+        ['R1', r3, 10, 20, 'junction 10 down R1.1', 'junction 20 up R1.2']
+      ]},
+      {series: [
+        ['R2', r1, 10, 30, 'R2.2 right TL3.2']
+      ]},
+      {ladder: [
+        ['C1', c1, 20, 23, 'junction 20 down C1.1'],
+        ['S1', short1, 23, 'S1.1 up C1.2'],
+        ['R3', r2, 20, 40, 'R3.2 right TL4.2']
+      ]},
+      {powerCombiner: [
+        ['T5', combinerOutputTee, 2, 201, 200, 'T5.3 up corner left TL3.1', 'T5.2 down corner left TL4.1'],
+        ['TL3', line1, 200, 30],
+        ['TL4', line1, 201, 40],
+        ['R4', r3, 30, 40, 'junction 30 down R4.1', 'junction 40 up R4.2']
+      ]},
+      ['out', 1, 2]
+    );
+    var parallelDrawing = nP.schematic(parallel, {mount: '#parallel-groups'});
+    var parallelDetected = parallelDrawing.detected;
+    nP.log(parallelDetected, {mount: '#parallel-groups-detected'});
+
+    // Compare the same network with optional component-terminal dots
+    var terminalDotsDrawing = nP.schematic(parallel, {
+      mount: '#parallel-terminal-dots',
+      dots: {terminals: true}
+    });
+  </script>
+</body>
+</html>

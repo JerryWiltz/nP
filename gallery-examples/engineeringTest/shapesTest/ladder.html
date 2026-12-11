@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ladder schematic guidance</title>
+  <script src="../../dist/nP.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 2rem;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #202020;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Ladder schematic guidance</h1>
+  <h2>Ideal transmission line shunts</h2>
+  <div id="ladder"></div>
+  <h2>Microstrip junction and lines</h2>
+  <div id="microstrip-ladder"></div>
+    <p>Independent detection:</p>
+    <div id="microstrip-ladder-detected"></div>
+  <script>
+    var g = nP.global;
+    g.fList = [2e9];
+
+    var shuntR = nP.R(100);
+    var seriesR1 = nP.R(50);
+    var shuntRL = nP.sePaRL(100, 5e-9);
+    var seriesR2 = nP.R(75);
+    var shuntLine = nP.Tlin(50, 0.01);
+    var short = nP.Short();
+    var open = nP.Open();
+    var circuit = nP.nodal(
+      ['R3', shuntR, 1, 5, 'junction 1 down R3.1'],
+      ['S1', short, 5, 'S1.1 up R3.2'],
+      ['R1', seriesR1, 1, 6, 'R1.1 left port 1', 'R1.2 right R2.1'],
+      ['RL1', shuntRL, 6, 8, 'junction 6 down RL1.1'],
+      ['S2', short, 8, 'S2.1 up RL1.2'],
+      ['R2', seriesR2, 6, 11, 'R2.2 right port 2'],
+      ['TL1', shuntLine, 11, 12, 'junction 11 down TL1.1'],
+      ['O1', open, 12, 'O1.1 up TL1.2'],
+      ['out', 1, 11],
+      ['S1.1', 'S2.1', 'O1.1', 'alignY']
+    );
+    var ladderDrawing = nP.schematic(circuit, {
+      mount: '#ladder'
+    });
+
+    var microstripJunction = nP.mtee();
+    var microstripShunt = nP.mlin({ length: 0.01 });
+    var microstripMain = nP.mlin({ length: 0.02 });
+    var microstripShort = nP.mvgnd();
+    var microstripLadder = nP.nodal(
+      ['T1', microstripJunction, 20, 17, 18, 'T1.3 right TL1.1'],
+      ['TL2', microstripShunt, 20, 21, 'TL2.1 up T1.1'],
+      ['S1', microstripShort, 21, 'S1.1 up TL2.2'],
+      ['TL1', microstripMain, 18, 19, 'TL1.2 right port 2'],
+      ['out', 17, 19]
+    );
+    var microstripLadderDrawing = nP.schematic(microstripLadder, {
+      mount: '#microstrip-ladder'
+    });
+    var microstripLadderDrawingDetected = microstripLadderDrawing.detected;
+    nP.log(microstripLadderDrawingDetected, {mount: '#microstrip-ladder-detected'});
+  </script>
+</body>
+
+</html>

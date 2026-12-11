@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Self-biased NE760 common-source amplifier</title>
+    <script src="../../dist/nP.js"></script>
+</head>
+<body>
+    <script>
+        nP.global.fList = nP.global.fGen(100e6, 3e9, 51);
+        nP.global.Temp = 300.15;
+        // Intusoft NE760 family card; no package-specific or measured noise fit.
+        var q1 = nP.MESFET({model: 'NE760'});
+        var v1 = nP.V(5);
+        var r1 = nP.R(1e6);
+        var r2 = nP.R(150);
+        var r3 = nP.R(47);
+        var c1 = nP.C(10e-9);
+        var c2 = nP.C(10e-9);
+        var c3 = nP.C(10e-9);
+        var c4 = nP.C(10e-9);
+        var short1 = nP.Short();
+        var network = nP.nodal(
+            ['C1', c1, 100, 1, 'C1.2 right Q1.1'],
+            ['R1', r1, 1, 4, 'junction 1 down R1.1', 'R1.2 down S1.1'],
+            ['S1', short1, 4],
+            ['Q1', q1, 1, 5, 6, 'Q1.2 up R2.2', 'Q1.3 down R3.1'],
+            ['R2', r2, 9, 5, 'R2.1 up junction 9'],
+            ['V1', v1, 9, 10, 'V1.1 left C2.1', 'V1.2 right corner down S2.1'],
+            ['S2', short1, 10],
+            ['C4', c4, 5, 101, 'junction 5 right C4.1', 'C4.2 right port 2'],
+            ['C2', c2, 9, 17, 'C2.2 left corner down S3.1'],
+            ['S3', short1, 17],
+            ['R3', r3, 6, 12, 'R3.2 down S4.1'],
+            ['S4', short1, 12],
+            ['C3', c3, 6, 14, 'junction 6 right corner down C3.1', 'C3.2 down S5.1'],
+            ['S5', short1, 14],
+            ['out', 100, 101],
+            ['S4', 'S5', 'alignY']
+        );
+        var dcTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
+        nP.lineTable({inputTable: [dcTable], metricPrefix: 'none'});
+        var response = network.out('s11dB', 's21dB');
+        nP.lineChart({inputTable: [response], title: 'Self-biased NE760: 50 ohm S-parameters', xAxisTitle: 'Frequency (GHz)', metricPrefix: 'G'});
+        var drawing = nP.schematic(network);
+    </script>
+</body>
+</html>
