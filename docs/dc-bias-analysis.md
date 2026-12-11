@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-10 -->
 # DC bias analysis
 
 DC analysis determines voltages and currents from the circuit's sources, components and connections. nP retains that information when you use `nodal()`, `.cas()` or `cascade()`, so DC and RF share one network description.
@@ -22,7 +22,7 @@ These DC rules do not replace the components' frequency-dependent RF behavior. A
 
 ## Solve a resistor circuit
 
-Here a 1 V supply drives a 100 Ω resistor to ground. A Tee exposes a measurement port while retaining the source and resistor branches. The expected DC current is **10 mA**.
+Here a 1 V supply drives a 100 Ω resistor to ground. Node 2 joins the source, resistor, and measurement port. The expected DC current is **10 mA**.
 
 ```js
 var g = nP.global();
@@ -31,14 +31,12 @@ g.fList = [1e6];
 
 var v1 = nP.V(1);
 var r1 = nP.R(100);
-var t1 = nP.Tee();
 var short1 = nP.Short();
 
 var network = nP.nodal(
-    [t1, 1, 2, 3],
-    [v1, 1, 4],
+    [v1, 2, 4],
     [short1, 4],
-    [r1, 3, 5],
+    [r1, 2, 5],
     [short1, 5],
     ['out', 2],
     {analysis: {dc: true}}

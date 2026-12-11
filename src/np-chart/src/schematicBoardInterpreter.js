@@ -1,9 +1,10 @@
-// Modified: 2026-11-27
+// Modified: 2026-12-10
 import {layoutAutomaticBoard} from './schematicBoardGraph';
 import {composeSchematicBoards} from './schematicBoardComposition';
 import {schematicBranchFamilies, measuredBranchAlignment} from './schematicBranches';
 import {layoutSchematicRelations} from './schematicRelations';
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
+import {boardJunctionBindings, restoreSharedBoardNodes} from './schematicBoardJunctions';
 
 // Shared board operations. This module never selects a layout by shape name.
 const DIRECTIONS = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
@@ -19,6 +20,8 @@ function acceptsEntry(entry, predicate) {
 }
 
 function boardPortPairs(entry, geometry, predicate = {}) {
+    if (entry.part.junctionNode !== undefined) return entry.nodes.flatMap((_, input) =>
+        entry.nodes.flatMap((_, output) => input === output ? [] : [[input + 1, output + 1]]));
     if (predicate.portPairs) {
         if (!Array.isArray(predicate.portPairs) || predicate.portPairs.some(pair =>
             !Array.isArray(pair) || pair.length !== 2 || pair[0] === pair[1] ||
@@ -43,16 +46,16 @@ function boardPortPairs(entry, geometry, predicate = {}) {
     }));
 }
 
-function traceBoardPath(root, rule, adjacency, geometry, excluded = new Set()) {
+function* traceBoardPaths(root, rule, adjacency, geometry, excluded = new Set()) {
     const start = rule.from.node ?? root.externalNodes[rule.from.externalPort - 1];
     const finish = rule.to?.externalPort ? root.externalNodes[rule.to.externalPort - 1] : undefined;
-    if (start === undefined || start === finish) return null;
+    if (start === undefined || start === finish) return;
     // Iterative search avoids overflowing the JS stack on long repeated sections.
     const pending = [{node: start, path: [], used: new Set(excluded), visited: new Set()}];
     while (pending.length) {
         const state = pending.pop();
         if (state.node === finish) {
-            if (state.path.length >= (rule.minimum ?? 1)) return state.path;
+            if (state.path.length >= (rule.minimum ?? 1)) yield state.path;
             continue;
         }
         if (state.visited.has(state.node)) continue;
@@ -63,7 +66,8 @@ function traceBoardPath(root, rule, adjacency, geometry, excluded = new Set()) {
             if (state.used.has(index)) continue;
             if (rule.until && acceptsEntry(entry, rule.until) &&
                 state.path.length >= (rule.minimum ?? 1)) {
-                return state.path.concat({index, inputPort, outputPort: null});
+                yield state.path.concat({index, inputPort, outputPort: null});
+                continue;
             }
             if (!acceptsEntry(entry, rule.through)) continue;
             for (const [input, outputPort] of boardPortPairs(entry, geometry, rule.through)) {
@@ -74,7 +78,6 @@ function traceBoardPath(root, rule, adjacency, geometry, excluded = new Set()) {
             }
         }
     }
-    return null;
 }
 
 function unusedBoardPorts(root, path) {
@@ -125,17 +128,20 @@ function bindBoardLinks(root, match, bindings, adjacency, used) {
     return occupied;
 }
 
-function bindBoardPaths(root, match, adjacency, geometry) {
-    const bindings = {}, used = new Set();
-    for (const rule of match.paths) {
+function bindBoardPaths(root, match, adjacency, geometry, index = 0, bindings = {}, used = new Set()) {
+    if (index < match.paths.length) {
+        const rule = match.paths[index];
         if (!rule.bind || !rule.from?.externalPort || (!rule.to?.externalPort && !rule.until) || !rule.through) {
             boardError('a path needs a binding, a start, an end or termination, and a through predicate.');
         }
-        const path = traceBoardPath(root, rule, adjacency, geometry, used);
-        if (!path) return null;
-        bindings[rule.bind] = path;
-        path.forEach(part => used.add(part.index));
-        if (rule.coverAllComponents && used.size !== root.components.length) return null;
+        for (const path of traceBoardPaths(root, rule, adjacency, geometry, used)) {
+            const next = new Set([...used, ...path.map(part => part.index)]);
+            if (rule.coverAllComponents && next.size !== root.components.length) continue;
+            const bound = bindBoardPaths(root, match, adjacency, geometry, index + 1,
+                {...bindings, [rule.bind]: path}, next);
+            if (bound) return bound;
+        }
+        return null;
     }
     const occupied = bindBoardLinks(root, match, bindings, adjacency, used);
     if (!occupied) return null;
@@ -149,8 +155,8 @@ function bindBoardPaths(root, match, adjacency, geometry) {
             for (let port = 1; port <= entry.nodes.length; port++) {
                 if (port === part.inputPort || port === part.outputPort) continue;
                 if (occupied.has(`${part.index}:${port}`)) continue;
-                const path = traceBoardPath(root, {...rule,
-                    from: {node: entry.nodes[port - 1]}}, adjacency, geometry, used);
+                const path = traceBoardPaths(root, {...rule,
+                    from: {node: entry.nodes[port - 1]}}, adjacency, geometry, used).next().value;
                 if (!path) return null;
                 path.forEach(step => used.add(step.index));
                 branches.push({anchor: {index: part.index, port},
@@ -162,6 +168,44 @@ function bindBoardPaths(root, match, adjacency, geometry) {
     }
     if (match.coverAllComponents && used.size !== root.components.length) return null;
     return bindings;
+}
+
+function orientSharedPathJunctions(root, board, bindings) {
+    const remap = new Map(), components = root.components.slice();
+    const branchDirections = new Map();
+    for (const attachment of board.attachments || []) {
+        for (const {anchor} of bindings[attachment.source]) {
+            branchDirections.set(`${anchor.index}:${anchor.port}`, attachment.direction);
+        }
+    }
+    for (const connection of board.connections || []) {
+        for (const {anchor, end} of bindings[connection.source]) {
+            branchDirections.set(`${anchor.index}:${anchor.port}`, connection.direction);
+            branchDirections.set(`${end.index}:${end.port}`, connection.direction);
+        }
+    }
+    for (const path of Object.values(bindings)) for (const {index, inputPort, outputPort} of path) {
+        if (!outputPort || root.components[index].part.junctionNode === undefined) continue;
+        const {nodes} = root.components[index];
+        const unused = nodes.map((_, port) => port + 1).filter(port => port !== inputPort && port !== outputPort);
+        const down = unused.find(port => branchDirections.get(`${index}:${port}`) === 'down') ?? unused[0];
+        const order = unused.length === 1 ? [down, inputPort, outputPort] :
+            [down, inputPort, unused.find(port => port !== down), outputPort];
+        remap.set(index, order);
+        components[index] = {...root.components[index], nodes: order.map(port => nodes[port - 1])};
+    }
+    if (!remap.size) return root;
+    const mapped = (index, port) => remap.has(index) && port ? remap.get(index).indexOf(port) + 1 : port;
+    for (const list of Object.values(bindings)) for (const step of list) {
+        if (step.inputPort) {
+            step.inputPort = mapped(step.index, step.inputPort);
+            step.outputPort = mapped(step.index, step.outputPort);
+        }
+        for (const endpoint of [step.anchor, step.end]) {
+            if (endpoint) endpoint.port = mapped(endpoint.index, endpoint.port);
+        }
+    }
+    return {...root, components};
 }
 
 function expandBoardTiles(template, bindings) {
@@ -865,10 +909,17 @@ function bindBoardSlots(root, slots, board, geometry, bindings = new Map(), used
         if (bindings.has(slot.name)) continue;
         const candidates = root.components.flatMap((entry, index) => {
             if (used.has(index) || !acceptsEntry(entry, slot)) return [];
-            return slotPortBindings(slot.ports, entry.nodes.length).flatMap(ports => {
-                const tile = board.components.find(component => component.slot === slot.name);
-                if (!tile || !boardSlotOrientation(entry, ports, tile.directions, geometry)) return [];
-                const candidate = {index, ports};
+            const tile = board.components.find(component => component.slot === slot.name);
+            if (!tile) return [];
+            const virtual = entry.part.junctionNode !== undefined;
+            const geometricPorts = virtual && slotPortBindings(slot.ports, entry.nodes.length)
+                .find(ports => boardSlotOrientation(entry, ports, tile.directions, geometry));
+            if (virtual && !geometricPorts) return [];
+            const roles = !virtual ? slot.ports :
+                Object.fromEntries(Object.keys(slot.ports).map(role => [role, entry.nodes.map((_, port) => port + 1)]));
+            return slotPortBindings(roles, entry.nodes.length).flatMap(ports => {
+                if (!virtual && !boardSlotOrientation(entry, ports, tile.directions, geometry)) return [];
+                const candidate = {index, ports, geometricPorts};
                 const tentative = new Map([...bindings, [slot.name, candidate]]);
                 return board.wires.every(wire => {
                     const a = slotEndpoint(root, wire.from, tentative), b = slotEndpoint(root, wire.to, tentative);
@@ -1021,6 +1072,18 @@ function placeNamedBoardSlots(root, definition, geometry) {
     if (board.layout !== 'relations' && !onGrid(board.origin, board.grid)) boardError('invalid board origin or grid.');
     const bindings = bindBoardSlots(root, match.slots, board, geometry);
     if (!bindings) return null;
+    if ([...bindings.values()].some(binding => binding.geometricPorts)) {
+        const components = root.components.slice();
+        for (const binding of bindings.values()) {
+            if (!binding.geometricPorts) continue;
+            const {index, ports, geometricPorts} = binding, entry = root.components[index];
+            const nodes = [];
+            for (const [role, port] of Object.entries(geometricPorts)) nodes[port - 1] = entry.nodes[ports[role] - 1];
+            components[index] = {...entry, nodes};
+            binding.ports = geometricPorts;
+        }
+        root = {...root, components};
+    }
     if (board.layout === 'relations') {
         const entries = new Array(root.components.length);
         for (const tile of board.components) {
@@ -1126,8 +1189,6 @@ function reflectBoardResult(result, definition, source) {
     result.externalPorts = result.externalPorts.map(port => ({...port,
         at: reflectBoardPoint(port.at, mirrorX, mirrorY),
         ...(port.direction ? {direction: reflectBoardPoint(port.direction, mirrorX, mirrorY)} : {})}));
-    if (result.junctions) result.junctions = result.junctions.map(junction => ({...junction,
-        at: reflectBoardPoint(junction.at, mirrorX, mirrorY)}));
     if (result.crossings) result.crossings = result.crossings.map(point => reflectBoardPoint(point, mirrorX, mirrorY));
     return {...result, definition: {...selected, name: definition.name,
         layout: definition.layout || definition.name, board}};
@@ -1280,6 +1341,13 @@ export function matchSchematicBoard(root, definition, geometry, references = [])
         return [primary, ...alternatives].some(choice => matchSchematicBoard(root, choice, geometry, visited));
     }
     if (definition.board?.automatic || definition.sections || !definition.match) return false;
+    for (const {root: candidate} of boardJunctionBindings(root, !!definition.match.slots)) {
+        if (matchesBoundBoard(candidate, definition, geometry)) return true;
+    }
+    return false;
+}
+
+function matchesBoundBoard(root, definition, geometry) {
     const adjacency = boardAdjacency(root, definition, geometry);
     if (!adjacency) return false;
     if (definition.match.fan) return !!bindBoardFan(root, definition.match.fan, adjacency, geometry);
@@ -1354,12 +1422,26 @@ export function interpretSchematicBoard(root, definition, geometry, references =
         }
         return layoutAutomaticBoard(root, definition, geometry);
     }
-    // A wire box joins two terminals. Junctions belong to component symbols.
+    for (const {root: candidate, originalNodes} of boardJunctionBindings(root, !!match.slots)) {
+        try {
+            const result = placeBoundBoard(candidate, definition, geometry);
+            if (result) return restoreSharedBoardNodes(result, originalNodes, definition.board);
+        } catch (error) {
+            if (!originalNodes.size || !(error instanceof RangeError || error instanceof TypeError &&
+                error.message.startsWith('Schematic input:'))) throw error;
+        }
+    }
+    return null;
+}
+
+function placeBoundBoard(root, definition, geometry) {
+    const {match} = definition;
     const adjacency = boardAdjacency(root, definition, geometry);
     if (!adjacency) return null;
     if (match.fan) return placeBoardFan(root, definition, adjacency, geometry);
     if (match.slots) return placeNamedBoardSlots(root, definition, geometry);
     if (definition.board.rows || definition.board.anchors) return placeBoardConnections(root, definition, adjacency, geometry);
     const bindings = bindBoardPaths(root, match, adjacency, geometry);
-    return bindings ? placeBoardPaths(root, definition, bindings, geometry) : null;
+    return bindings ? placeBoardPaths(orientSharedPathJunctions(root, definition.board, bindings),
+        definition, bindings, geometry) : null;
 }

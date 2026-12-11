@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-09 -->
 # Chart and table functions
 
 The [output-unit contract](../analysis/outputUnits.md) lets original tables from
@@ -117,7 +117,7 @@ var table = nP.lineTable({
     showWHAlert: false,      // show calculated width and height in an alert
     columnWidth: 100,       // px
     rowHeight: 20,          // px
-    margin: { top: 72, right: 20, bottom: 20, left: 20 }
+    margin: { top: 28, right: 20, bottom: 20, left: 20 }
 });
 // returns an object with the container, SVG, table elements, and style setters
 ```

@@ -1,4 +1,4 @@
-// Modified: 2026-12-08
+// Modified: 2026-12-10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -51,6 +51,25 @@ for (const {input, name} of authoringCases()) {
         assert.equal(JSON.stringify(input), before);
     });
 }
+
+test('two external ports on one wire can leave the same junction in opposite directions', () => {
+    const {input} = authoringCases().find(({name}) => name === '#ladder');
+    const graph = schematicGraph(input);
+    const [left, right] = graph.externalPorts;
+    const [junction] = graph.junctions;
+    assert.equal(graph.junctions.length, 1);
+    assert.equal(graph.components.length, 2);
+    assert.equal(graph.unresolvedRoutes, undefined);
+    for (const port of [left, right]) {
+        assert.equal(port.node, junction.node);
+        assert.equal(port.at[1], junction.at[1]);
+    }
+    assert.ok(left.at[0] < junction.at[0] && junction.at[0] < right.at[0]);
+    const partial = {...input, paths: input.paths.map(line => line.replace(', junction 10 right port 2', ''))};
+    const preview = schematicGraph(partial);
+    assert.deepEqual(preview.externalPorts.map(port => port.port), [1]);
+    assert.deepEqual(preview.unresolvedRoutes, [{node: 10, terminals: ['port 2']}]);
+});
 
 test('Figure 1 preserves polarity, matching component heights, two inward arrows and return-node references', () => {
     const {input} = authoringCases()[0], graph = schematicGraph(input);
@@ -561,13 +580,14 @@ test('cross rows set the overpassing wire in both forms without changing the rou
     const [x, y] = at;
     assert.ok(svg.includes(`<path d="M${x} ${y - 10} L${x} ${y + 10}"/>`));
     assert.throws(() => schematicGraph({paths: [...reverse.paths, [36, 21, 'cross']]}), /duplicates an existing crossover/);
-    const centeredPaths = wilkinsonLayers.paths.map(row => row[0] === 'R3.1' ? ['R3.1', 'R2.2', 'alignY'] : row);
-    const centered = schematicGraph({paths: centeredPaths.filter(row => row.at(-1) !== 'cross')});
-    const cleared = schematicGraph({paths: centeredPaths});
+    const centered = schematicGraph({paths: wilkinsonLayers.paths.filter(row => row.at(-1) !== 'cross')});
+    const cleared = schematicGraph(wilkinsonLayers);
     assert.deepEqual(centered.nodes.find(node => node.id === 36).at, centered.crossings[0]);
     assert.notDeepEqual(cleared.nodes.find(node => node.id === 36).at, cleared.crossings[0]);
-    const labeled = run(source.replace(/\b(21|36)\b/g, label => label === '21' ? "'center'" : "'lower'").split('    var wilkinsonLayers')[0] +
-        'var wilkinsonLayers;');
+    const labeledSource = source.split('    var wilkinsonLayers')[0]
+        .replaceAll('junction 21', 'junction center')
+        .replace(/\b(21|36)\b/g, label => label === '21' ? "'center'" : "'lower'");
+    const labeled = run(labeledSource + 'var wilkinsonLayers;');
     assert.deepEqual(schematicGraph(labeled.wilkinson).crossovers, [{at, underNode: 'lower', overNode: 'center', vertical: false}]);
 });
 
@@ -621,6 +641,143 @@ test('raw wire junctions can join three component terminals without a tee symbol
     assertConnections(graph);
     assert.equal(graph.nodes.length, 6);
     assert.deepEqual(graph.junctions.map(junction => junction.node).sort(), [2, 5]);
+});
+
+test('junction sentences place ordered taps on a rail in paths and nodal drawings', () => {
+    nP.global.fList = [1e9];
+    const r = nP.R(75), s = nP.Short();
+    const rows = [
+        ['R1', r, 1, 2, 'R1.2 right R4.1'],
+        ['R2', r, 2, 4, 'junction 2 down R2.1', 'R2.2 down S1.1'],
+        ['R3', r, 2, 4, 'junction 2 down R3.1', 'R3.2 down corner left junction 4'],
+        ['R4', r, 2, 3],
+        ['S1', s, 4],
+        ['out', 1, 3]
+    ];
+    const network = nP.nodal(...rows);
+    const input = {paths: rows.map(row => {
+        if (row[0] === 'out') return row;
+        const terminalCount = row[0] === 'S1' ? 1 : 2;
+        const [name, , ...fields] = row;
+        const symbol = terminalCount === 1 ? 'Short' : 'R(75 ohm)';
+        return [name, `${symbol} ${fields.slice(0, terminalCount).join(' ')}`, ...fields.slice(terminalCount)].join(', ');
+    })};
+    const graph = schematicGraph(network), drawn = schematicGraph(input);
+    assertConnections(graph);
+    assert.deepEqual(graph.wires, drawn.wires);
+    assert.deepEqual(graph.junctions, drawn.junctions);
+    const boxes = graph.board.boxes.filter(box => box.kind === 'junction');
+    assert.equal(boxes.length, 3);
+    assert.match(schematicSvg(input, {showBox: true}), /data-box-kind="junction"/);
+    const part = id => graph.components.find(component => component.id === id);
+    const [first, second] = boxes.filter(box => box.node === 2);
+    assert.ok(first.at[0] < second.at[0]);
+    assert.equal(first.at[0], part('R2').ports[0].at[0]);
+    assert.equal(second.at[0], part('R3').ports[0].at[0]);
+    assert.ok(second.at[0] < part('R4').ports[0].at[0]);
+    assert.equal(part('R2').ports[1].at[0], part('S1').ports[0].at[0]);
+    assert.ok(graph.board.boxes.some(box => box.kind === 'wire' && box.node === 2 &&
+        box.bounds[0] === first.bounds[2] && box.bounds[2] === second.bounds[0]));
+    const partial = {paths: input.paths.map((line, index) => index === 2 ? 'R3, R(75 ohm) 2 4' : line)};
+    const preview = schematicGraph(partial);
+    assert.deepEqual(preview.unresolvedRoutes, [{node: 2, terminals: ['R3.1']}, {node: 4, terminals: ['R3.2']}]);
+    assert.equal(preview.board.boxes.filter(box => box.kind === 'junction').length, 1);
+    const wrong = {paths: input.paths.map(line => typeof line === 'string' ? line.replace('junction 2 down R3.1', 'junction 4 down R3.1') : line)};
+    assert.throws(() => schematicGraph(wrong), /junction on the same node/);
+});
+
+test('a two-corner rail keeps ordered taps on its middle leg', () => {
+    const paths = [
+        'R1, R(15 ohm) 1 2, R1.2 up corner right corner down R4.1',
+        'R2, R(50 ohm) 2 5, junction 2 up R2.1, R2.2 up S1.1',
+        'R3, R(75 ohm) 2 6, junction 2 up R3.1, R3.2 up S2.1',
+        'R4, R(100 ohm) 2 3',
+        'S1, Short 5',
+        'S2, Short 6',
+        ['out', 1, 3]
+    ];
+    const graph = schematicGraph({paths});
+    assertConnections(graph);
+    const [first, second] = graph.junctions.filter(junction => junction.node === 2);
+    const terminal = id => graph.components.find(part => part.id === id).ports[0].at;
+    assert.ok(first.at[0] < second.at[0]);
+    assert.equal(first.at[1], second.at[1]);
+    assert.equal(first.at[0], terminal('R2')[0]);
+    assert.equal(second.at[0], terminal('R3')[0]);
+    assert.deepEqual(graph.unresolvedRoutes ?? [], []);
+    assert.ok(graph.wires.every(wire => !wire.provisional));
+
+    const rotation = {up: 'right', right: 'down', down: 'left', left: 'up'};
+    const rotated = [paths[3], ...paths.slice(0, 3), ...paths.slice(4)].map(path => typeof path === 'string' ?
+        path.replace(/\b(up|right|down|left)\b/g, direction => rotation[direction]).replace(/ 2(?=,| |$)/g, ' 20') : path);
+    const vertical = schematicGraph({paths: rotated});
+    assertConnections(vertical);
+    const [top, bottom] = vertical.junctions.filter(junction => junction.node === 20);
+    assert.equal(top.at[0], bottom.at[0]);
+    assert.ok(top.at[1] < bottom.at[1]);
+    assert.ok(vertical.wires.every(wire => !wire.provisional));
+
+    const portPaths = paths.filter((_, index) => index !== 3);
+    portPaths[0] = portPaths[0].replace('R4.1', 'port 2');
+    portPaths[portPaths.length - 1] = ['out', 1, 2];
+    const portGraph = schematicGraph({paths: portPaths});
+    assertConnections(portGraph);
+    assert.equal(portGraph.externalPorts.length, 2);
+    assert.equal(portGraph.junctions.filter(junction => junction.node === 2).length, 2);
+    assert.ok(portGraph.wires.every(wire => !wire.provisional));
+});
+
+test('a straight rail can end at an external port with a tap before the port', () => {
+    nP.global.fList = [1e9];
+    const r = nP.R(75);
+    const short = nP.Short();
+    const paths = [
+        'R1, R(75 ohm) 1 2, R1.2 right port 2',
+        'R2, R(75 ohm) 2 3, junction 2 down R2.1',
+        'S1, Short 3, R2.2 down S1.1',
+        ['out', 1, 2]
+    ];
+    const network = nP.nodal(
+        ['R1', r, 1, 2, 'R1.2 right port 2'],
+        ['R2', r, 2, 3, 'junction 2 down R2.1'],
+        ['S1', short, 3, 'R2.2 down S1.1'],
+        ['out', 1, 2]
+    );
+    for (const boxClearance of [0, 80]) {
+        const graph = schematicGraph(network, {boxClearance});
+        const drawing = schematicGraph({paths}, {boxClearance});
+        assertConnections(graph);
+        assert.deepEqual(graph.wires, drawing.wires);
+        assert.deepEqual(graph.junctions, drawing.junctions);
+        assert.equal(graph.unresolvedRoutes, undefined);
+        const tap = graph.junctions.find(junction => junction.node === 2);
+        const port = graph.externalPorts.find(external => external.port === 2);
+        const r1 = graph.components.find(component => component.id === 'R1');
+        assert.ok(r1.ports[1].at[0] < tap.at[0]);
+        assert.ok(tap.at[0] < port.at[0]);
+        assert.equal(tap.at[1], port.at[1]);
+    }
+});
+
+test('three or four routed branches can meet at one junction without a straight rail', () => {
+    const paths = [
+        'R1, R(75 ohm) 1 7, R1.2 right junction 7',
+        'R2, R(75 ohm) 7 2, junction 7 right R2.1',
+        'R3, R(75 ohm) 7 3, junction 7 down R3.1',
+        'R4, R(75 ohm) 7 4, R4.1 left corner down junction 7',
+        ['out', 1, 2, 3, 4]
+    ];
+    for (const count of [3, 4]) {
+        const graph = schematicGraph({paths: [...paths.slice(0, count), paths.at(-1).slice(0, count + 1)]});
+        assertConnections(graph);
+        assert.equal(graph.unresolvedRoutes, undefined);
+        assert.equal(graph.junctions.filter(junction => junction.node === 7).length, 1);
+        assert.equal(graph.board.boxes.filter(box => box.kind === 'junction' && box.node === 7).length, 1);
+        assert.equal(graph.board.boxes.filter(box => box.kind === 'cornerWire').length, count - 3);
+    }
+    const invalid = {paths: paths.map((line, index) =>
+        index === 2 ? line.replace('7 down R3.1', '7 right R3.1') : line)};
+    assert.throws(() => schematicGraph(invalid), /distinct departure directions/);
 });
 
 test('captions are literal text, not evaluated JavaScript, and are XML escaped', () => {

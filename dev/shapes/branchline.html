@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -52,10 +52,6 @@
     var g = nP.global;
     g.fList = [2e9];
 
-    var tee1 = nP.Tee();
-    var tee2 = nP.Tee();
-    var tee3 = nP.Tee();
-    var tee4 = nP.Tee();
     var topLine = nP.Tlin(35.35, 0.025);
     var leftLine = nP.Tlin(50, 0.025);
     var rightLine = nP.Tlin(50, 0.025);
@@ -63,16 +59,12 @@
     var topResistor = nP.R(10);
     var bottomResistor = nP.R(15);
     var oneCell = nP.nodal(
-      [tee1, 5, 1, 2],
-      [topLine, 2, 13],
-      [topResistor, 13, 3],
-      [tee2, 6, 3, 4],
-      [leftLine, 5, 7],
-      [rightLine, 6, 8],
-      [tee3, 7, 10, 9],
-      [bottomLine, 10, 14],
-      [bottomResistor, 14, 11],
-      [tee4, 8, 12, 11],
+      ['TL1', topLine, 1, 13, 'junction 1 right TL1.1', 'TL1.2 right R1.1', 'junction 1 left port 1'],
+      ['R1', topResistor, 13, 4, 'R1.2 right junction 4', 'junction 4 right port 2'],
+      ['TL2', leftLine, 1, 9, 'junction 1 down TL2.1', 'TL2.2 down junction 9'],
+      ['TL3', rightLine, 4, 12, 'junction 4 down TL3.1', 'TL3.2 down junction 12'],
+      ['TL4', bottomLine, 9, 14, 'junction 9 right TL4.1', 'TL4.2 right R2.1', 'junction 9 left port 4'],
+      ['R2', bottomResistor, 14, 12, 'R2.2 right junction 12', 'junction 12 right port 3'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineOneCellDrawing = nP.schematic(oneCell, {
@@ -81,12 +73,6 @@
     var branchlineOneCellDrawingDetected = branchlineOneCellDrawing.detected;
     nP.log(branchlineOneCellDrawingDetected, {mount: '#branchline-one-cell-detected'});
 
-    var tee5 = nP.Tee();
-    var tee6 = nP.Tee();
-    var tee7 = nP.Tee();
-    var tee8 = nP.Tee();
-    var tee9 = nP.Tee();
-    var tee10 = nP.Tee();
     var topLine1 = nP.Tlin(50, 0.025);
     var topLine2 = nP.Tlin(50, 0.025);
     var bottomLine1 = nP.Tlin(50, 0.025);
@@ -95,19 +81,13 @@
     var middleLine = nP.Tlin(50, 0.025);
     var rightLine2 = nP.Tlin(50, 0.025);
     var twoCell = nP.nodal(
-      [tee5, 11, 1, 12],
-      [topLine1, 12, 13],
-      [tee6, 14, 13, 15],
-      [topLine2, 15, 16],
-      [tee7, 17, 16, 2],
-      [leftLine2, 11, 21],
-      [tee8, 21, 22, 4],
-      [bottomLine1, 22, 23],
-      [tee9, 24, 25, 23],
-      [bottomLine2, 25, 26],
-      [tee10, 27, 3, 26],
-      [middleLine, 14, 24],
-      [rightLine2, 17, 27],
+      ['TL1', topLine1, 1, 14, 'junction 1 right TL1.1', 'TL1.2 right TL2.1', 'junction 1 left port 1'],
+      ['TL2', topLine2, 14, 2, 'TL2.2 right junction 2', 'junction 2 right port 2'],
+      ['TL3', leftLine2, 1, 4, 'junction 1 down TL3.1', 'TL3.2 down junction 4', 'junction 4 left port 4'],
+      ['TL4', bottomLine1, 4, 24, 'junction 4 right TL4.1', 'TL4.2 right TL5.1'],
+      ['TL5', bottomLine2, 24, 3, 'TL5.2 right junction 3', 'junction 3 right port 3'],
+      ['TL6', middleLine, 14, 24, 'junction 14 down TL6.1', 'TL6.2 down junction 24'],
+      ['TL7', rightLine2, 2, 3, 'junction 2 down TL7.1', 'TL7.2 down junction 3'],
       ['out', 1, 2, 3, 4]
     );
     var branchlineTwoCellDrawing = nP.schematic(twoCell, {

@@ -1,11 +1,11 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-10 -->
 # Parallel and nested shape composition
 
-Open `parallelComposition.html` after rebuilding `dist/nP.js`. Each example has one `nodal()` network; existing shape names guide its paths, while direct `Tee()` and `Tee4()` junctions use canonical symbols. Component values illustrate layout rather than RF matching.
+Open `parallelComposition.html` after rebuilding `dist/nP.js`. Each example has one `nodal()` network. The resistor and ladder examples use shared nodes and explicit routes. The nested splitter and crossover fixture use explicit Tee stages. Component values illustrate layout rather than RF matching.
 
 The page shows:
 
-1. Two resistor paths between ideal tees.
+1. Two resistor paths on shared nodes.
 2. A series path above a ladder path.
 3. A nested splitter feeding two amplifiers, beside a ladder track, with all three paths joining a `Tee4()`.
 4. Nested splitting into three independent external outputs.

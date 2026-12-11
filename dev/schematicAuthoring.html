@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -23,7 +23,7 @@
     <div id="open-series"></div>
   </section>
   <section>
-    <h2>Tee with a terminated shunt</h2>
+    <h2>Wire junction with a terminated shunt</h2>
     <div id="ladder"></div>
   </section>
   <section>
@@ -79,13 +79,15 @@
       mount: '#open-series'
     });
 
-    // Tee with a terminated shunt
+    // Wire junction with a terminated shunt
     var ladderSchematic = {
       paths: [
-        'T1, Tee 10 2 1, T1.2 right port 2',
-        'C1, C(10 pF) 10 11, C1.1 down T1.1',
-        'S1, Short 11, S1.1 down C1.2',
-        ['out', 1, 2]
+        'C1, C(10 pF) 10 11, junction 10 left port 1, junction 10 right port 2, junction 10 down C1.1',
+        'S1, Short 11, S1.1 up C1.2'
+      ],
+      annotations: [
+        {type: 'port', number: 1, node: 10},
+        {type: 'port', number: 2, node: 10}
       ]
     };
     var ladderDrawing = nP.schematic(ladderSchematic, {

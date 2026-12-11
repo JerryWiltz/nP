@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 # Schematics
 
 **Signature**
@@ -32,28 +32,24 @@ Use the same network for analysis and drawing.
 ```js
 nP.global.fList = [1e9];
 var r1 = nP.R(50);
-var tee = nP.Tee();
 var short = nP.Short();
 
 var network = nP.nodal(
-    ['R1', r1, 1, 2, 'R1.2 right T1.2'],
-    ['T1', tee, 4, 2, 3, 'T1.1 down S1.1', 'T1.3 right port 2'],
-    ['S1', short, 4],
-    ['out', 1, 3],
-    ['R1', 'T1', 'alignY']
+    ['R1', r1, 1, 2, 'R1.2 right port 2'],
+    ['S1', short, 2, 'junction 2 down S1.1'],
+    ['out', 1, 2]
 );
 var drawing = nP.schematic(network);
 ```
 
-`R1.2 right T1.2` runs right on node 2, from resistor terminal 2 to tee
-terminal 2. The tee row routes node 4 down to the short and node 3 right to
-port 2. The renderer infers the straight lead from port 1 to R1. The short's
-row needs no sentence because the tee row already describes that wire.
+`R1.2 right port 2` draws the main rail on node 2, from the resistor's second
+terminal to the output. `junction 2 down S1.1` adds a grounded branch on that
+rail. The renderer infers the straight lead from port 1 to R1.
 
 Use `right`, `left`, `up`, or `down` for a straight wire. Put `corner` between
 perpendicular directions for a turn. Alignment rows go after `out`.
-`['R1', 'T1', 'alignY']` keeps the symbol centers at the same height. Use a
-reference such as `T1.2` to align a specific terminal.
+`['R1', 'R2', 'alignY']` keeps two symbol centers at the same height. Use a
+reference such as `R2.2` to align a specific terminal.
 
 Use `[36, 21, 'cross']` to draw wire 36 passing under wire 21. Put crossover
 rows after `out` and before alignment rows. The two distinct nodes must
@@ -99,6 +95,8 @@ object used once in the `nodal()` connections.
 
 ## Draw from a schematic description
 
+Build up a drawing one wire at a time with the [Schematic sentences tutorial](./schematic-sentences.md).
+
 For a note, article or presentation, pass a drawing description instead of constructing an electrical network. No frequency list or S-parameter calculation is required:
 
 ```js
@@ -114,7 +112,9 @@ var mySchematic = {
 var mySchematicSVG = nP.schematic(mySchematic);
 ```
 
-Each row gives the designator, symbol and terminal nodes, followed by any wire sentences. `R1.2 right R2.1` starts at R1 terminal 2, goes right, and ends at R2 terminal 1. Both terminals share node 37. A component can have zero or several sentences, and each sentence starts at a terminal on its row. Append the same sentence as a trailing string in a named `nodal()` row. Values in parentheses are display text.
+Each row gives the designator, symbol and terminal nodes, followed by any wire sentences. `R1.2 right R2.1` starts at R1 terminal 2, goes right, and ends at R2 terminal 1. Both terminals share node 37. A component can have zero or several sentences. A terminal-to-terminal sentence goes on the starting component’s row. Append the same sentence as a trailing string in a named `nodal()` row. Values in parentheses are display text.
+
+To draw a shared node as a rail, start with a straight route such as `R1.2 right R4.1`. Add `junction 2 down R2.1` on R2’s line and `junction 2 down R3.1` on R3’s line to tap that rail in order. A sentence can end at the rail as well, as in `R3.2 down corner left junction 4`. Each tap adds one junction box on its shared node. [Junction syntax](./reference/schematics.md#junctions-on-a-straight-rail)
 
 Start with a sentence for the first turn. For example, `R1.2 right corner down R2.1` turns into R2 from above. The renderer carries that direction through a straight series chain of additional parts and draws straight port leads from `out`. Add a sentence when a wire needs a turn or when the terminal directions leave its route unresolved.
 
@@ -195,7 +195,7 @@ Three kinds of information work together:
 - **Network connections** specify which terminals are electrically joined. These remain authoritative throughout the drawing process.
 - **Shapes** guide the placement of those parts and their connecting wires into a recognizable schematic.
 
-For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with tee-led shunt branches drawn downward to their terminations. Its series and shunt arms can each contain several components; a tee branch may also connect directly to a one-port termination such as `nP.Short()`. The ladder shape also supports a one-port form: the main path ends at a one-port termination, while a tee branch is separately terminated. The renderer considers `mesh` when all the network’s multi-terminal junctions belong to one region with at least two independent loops and three junctions. It uses the internal junctions and routes external leads after internal connections. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
+For example, `series` asks for a succession of two-port components along a signal path. It can contain two resistors, thirteen transmission-line sections, or other two-port nPorts. `ladder` asks for a main path with shunt branches at shared nodes or explicit tees drawn downward to their terminations. Its series and shunt arms can each contain several components; a tee branch may also connect directly to a one-port termination such as `nP.Short()`. The ladder shape also supports a one-port form: the main path ends at a one-port termination, while a tee branch is separately terminated. The renderer considers `mesh` when all the network’s multi-terminal junctions belong to one region with at least two independent loops and three junctions. It uses the internal junctions and routes external leads after internal connections. The renderer takes the actual parts, values, and connections from your network and fits them into the supported arrangement. You supply the intended arrangement; it calculates the drawing coordinates.
 
 You can begin with **`nP.schematic(network)`**. The renderer tries the detected whole-network shape, then uses the generic layout if that shape cannot produce a drawing or if no shape matches. Explicit shape requests report a layout error when the requested board cannot draw the circuit. For a larger network containing several recognizable sections, your knowledge of where those sections begin and end becomes valuable. The current detector cannot automatically divide every flat netlist into the sections an engineer has in mind. Supplying shape groups gives it that information and makes a familiar layout more dependable. The groups affect the drawing while preserving the electrical analysis.
 
@@ -240,7 +240,7 @@ Each group belongs to one final nodal network. It adds no intermediate nPort, ex
 | Shape name | Engineering arrangement |
 | --- | --- |
 | `series` | A continuous path of two-port components, with bends when present |
-| `ladder` | A main path with tee-led, downward terminated shunts |
+| `ladder` | A main path with downward terminated shunts |
 | `bridgedT` | A main path with upper bridges and downward terminated shunts |
 | `branchline` | Rectangular transmission-line cells with four external ports |
 | `edgeCoupledFilter` | A staircase of coupled sections with explicit terminations |
@@ -258,28 +258,26 @@ use `var drawing = nP.schematic(amplifier, {shapes: ['commonEmitter']});`.
 The input appears on the left, the collector output on the right, the collector
 load above, and the emitter network below. The voltage source sits at the far
 right, beyond the optional supply bypass capacitor. A supported supply rail
-runs from the upper divider resistor through the collector-feed Tee, then the
-bypass Tee and voltage source. The earlier grouping with a source branch before
-the collector Tee remains supported; the supplied connections select the layout.
+can carry separate wire taps for the collector load and optional supply bypass
+along a single shared node connected to the voltage source. Explicit tee-based
+rails can also specify the order of those connections.
 
 Related terminated branches share a baseline even when their symbols have
 different heights. The renderer measures component, caption and terminal space;
 supply returns stay above the signal path. Layout is calculated from these
 relationships rather than fixed amplifier coordinates.
 
-The initial layout covers one `NPN()` or `PNP()`, a `Tee4()` base junction,
-a two-resistor divider, a collector resistor and `Tee()`, a grounded `V()`
-supply and `Tee()`, and two coupling capacitors. It accepts either a separate
-emitter resistor/capacitor with a `Tee()` and separate `Short()` terminations,
-a `sePaRC()` ending in `Short()`, or an unbypassed resistor ending in `Short()`.
-An optional supply bypass uses another `Tee()`, capacitor and `Short()`.
-The collector Tee's common branch may carry the output or the collector resistor.
+The layout covers one `NPN()` or `PNP()`, a two-resistor base divider,
+a collector load, a grounded supply and two coupling capacitors. It accepts
+separate emitter resistor and capacitor branches, `sePaRC()` or an unbypassed
+emitter resistor. Both the emitter and optional supply bypass can end in
+`Short()`. Use shared node labels for the branch connections.
 PNP uses the same numbered base/collector/emitter roles and its own canonical symbol;
 the supplied circuit determines source polarity and bias.
 
 Every drawn part comes from the network. Layout does not insert bypass
 capacitors or modify the solved bias or RF response. Other bias arrangements,
-direct shared-node junctions, missing coupling capacitors and multiple transistors
+missing coupling capacitors, and multiple transistors
 are outside this first board's coverage. An explicit incompatible shape reports
 a drawing error. A supplied drawing-description object still follows its own
 directions instead of using network shape detection.
@@ -398,7 +396,7 @@ Use `nP.schematic(network, {view: 'blocks'})` to draw completed stages as two-po
 
 ## Dot options
 
-The default drawing shows external-port dots and numbered-node dots, with component-terminal dots hidden:
+The default drawing shows external-port dots, wire-node dots, and junction dots. Component-terminal dots are hidden.
 
 ```js
 // These are the defaults; schematic(network) uses them automatically
@@ -406,7 +404,8 @@ nP.schematic(network, {
   dots: {
     ports: true,
     nodes: true,
-    terminals: false
+    terminals: false,
+    junctions: true
   }
 });
 ```
@@ -414,16 +413,17 @@ nP.schematic(network, {
 | Option | Default | Controls |
 | --- | --- | --- |
 | `dots.ports` | `true` | Solid dots at external ports such as Port 1 and Port 2 |
-| `dots.nodes` | `true` | Solid dots on wires identifying numbered electrical nodes |
+| `dots.nodes` | `true` | Solid dots for numbered nodes without a junction |
 | `dots.terminals` | `false` | Solid dots where wires meet component leads |
+| `dots.junctions` | `true` | Solid dots where three or more leads on the same node meet |
 
-Omitted fields keep their defaults. Use `dots: {terminals: true}` to show the component connections as well. Each field accepts a boolean. These switches apply to nodal, grouped, cascade, and MOD/DEMOD drawings. They change the rendered dots without changing the layout, topology or circuit calculation. Actual wire-junction dots and dots inside canonical symbol artwork remain visible so connection meaning and symbol artwork are preserved.
+Omitted fields keep their defaults. Use `dots: {terminals: true}` to show component connections, or `dots: {junctions: false}` to hide wire-junction dots. Each field accepts a boolean. These switches apply to nodal, grouped, cascade, and MOD/DEMOD drawings. They change dot visibility only. Marks built into canonical symbol artwork remain part of the symbol.
 
 Set `showNodeNumbers: false` to hide the circled numbers, and `showLabels: false` to hide component captions. Both default to `true` and work independently of `dots`. External-port labels and explicit drawing annotations remain visible.
 
-A connection retains one electrical node identity through all its straight wires and corners. It receives one numbered marker, regardless of how many wire boxes describe its route. Junction dots mark actual branches; external-port dots and optional component-terminal dots identify endpoints on those same nodes. They do not introduce extra node numbers. In nodal drawings, `drawing.graph.nodes` contains the numbered marker positions. The wire and corner records in `drawing.graph.board.boxes` carry their shared `node` identity and no longer contain per-box `nodeDot` coordinates.
+A connection retains one electrical node identity through all its straight wires, corners, and taps. Each tap gets a junction dot and the node number sits next to one of those dots. On a node with junctions, the renderer uses the selected junction as the number’s anchor. The drawing shows one dot where a junction coincides with a terminal or port.
 
-For a connection with corners, the numbered dot belongs on the straight wire before its first corner, following the layout's route direction. The renderer prefers that wire's midpoint and shifts the dot along the wire to avoid crossings and terminals. It chooses branching paths automatically; if the incoming lead has no clear position, another straight segment of the same node carries the marker. Straight connections keep their midpoint markers. Turns inside `Tee()`/`mtee()` symbols are component geometry, so a branchline square made with those symbols keeps its usual markers.
+For a node without junctions, the numbered dot belongs on a straight wire. The renderer prefers the midpoint before the first corner and can shift the dot along the wire to clear crossings and terminals. Straight connections keep their midpoint markers. In nodal drawings, `drawing.graph.nodes` gives the numbered marker positions and `drawing.graph.junctions` gives the tap positions.
 
 ## Labels and drawing controls
 
@@ -473,4 +473,4 @@ The MOD and DEMOD connectors describe signal flow; they are not RF S-parameter p
 
 ### Common-source JFET stage
 
-Current bundles detect `commonSource` for a self-biased NJF/PJF/NMOS/PMOS with a gate return resistor, drain load, AC-coupled ports and source resistance. Source bypass may be separate R/C or `sePaRC`; supply bypass is optional. Shape groups use the same `{commonSource: [component rows]}` syntax as other boards. Divider-biased three-terminal FET stages also use commonSource, with a Tee4 control junction and two divider resistors. The divider board shares measured placement rules with commonEmitter; both supply-rail orders are covered. Independent-body MOSFET amplifier boards and common-gate/common-drain remain future work.
+Current bundles detect `commonSource` for a self-biased NJF/PJF/NMOS/PMOS with a gate return resistor, drain load, AC-coupled ports and source resistance. Source bypass may be separate R/C or `sePaRC`; supply bypass is optional. Shape groups use the same `{commonSource: [component rows]}` syntax as other boards. Divider-biased three-terminal FET stages also use commonSource, with a shared gate node and two divider resistors. The divider board shares measured placement rules with commonEmitter; both supply-rail orders are covered. Independent-body MOSFET amplifier boards and common-gate/common-drain remain future work.

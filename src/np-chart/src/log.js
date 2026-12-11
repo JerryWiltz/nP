@@ -1,4 +1,4 @@
-// Modified: 2026-11-21
+// Modified: 2026-12-09
 
 function isComplex(value) {
 	return value !== null && typeof value === 'object' &&
@@ -55,9 +55,8 @@ function createTable(rows) {
 	return table;
 }
 
-export function log(input, options = {}) {
+export function log(input = 'Hello, nPort!', options = {}) {
 	var pre = document.createElement('pre');
-	pre.className = 'outputSection remove';
 
 	if (typeof input === 'string' || typeof input === 'number' || typeof input === 'boolean') {
 		pre.textContent = typeof input === 'number' ? input.toPrecision(4) : String(input);
@@ -100,9 +99,13 @@ export function log(input, options = {}) {
 			throw new TypeError('nP.log(): mount must be a CSS selector or DOM element.');
 		}
 	} else {
-		destination = document.getElementsByClassName('outputBox')[0] || document.body;
+		destination = document.body;
 	}
 
-	destination.appendChild(pre);
+	var container = document.createElement('div');
+	container.className = 'outputSection remove';
+	container.style.display = 'block';
+	container.appendChild(pre);
+	destination.appendChild(container);
 	return pre;
 }

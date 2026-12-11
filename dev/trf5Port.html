@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -25,7 +25,7 @@
 <body>
   <h1>Transformer hybrid power divider</h1>
   <p>T1 transforms the 50 Ω input to the 25 Ω center-tap impedance of T2. T2 is the
-    center-tapped autotransformer. Two Tee junctions connect the 100 Ω isolation resistor
+    center-tapped autotransformer. Wire junctions connect the 100 Ω isolation resistor
     across the outputs. All three external ports use a 50 Ω reference.</p>
 
   <section>
@@ -44,7 +44,7 @@
     <h2>Next test: splitter followed by a combiner</h2>
     <p>One nodal network contains both transformer arrangements. The two splitter
       outputs feed the corresponding combiner inputs. From-to route sentences draw the
-      two paths as parallel runs, with an isolation resistor across each pair of tees.</p>
+      two paths as parallel runs, with an isolation resistor across each pair of branches.</p>
     <div id="splitter-combiner-schematic"></div>
     <div id="splitter-combiner-results"></div>
   </section>
@@ -57,22 +57,15 @@
 
     var t1 = nP.trf(Math.sqrt(2));
     var t2 = nP.trfAuto();
-    var outputTee2 = nP.Tee();
-    var outputTee3 = nP.Tee();
     var isolationResistor = nP.R(100);
     var hybridDivider = nP.nodal(
-      [t1, 1, 10],
-      [t2, 10, 20, 21],
-      [outputTee2, 30, 20, 2],
-      [outputTee3, 31, 21, 3],
-      [isolationResistor, 30, 31],
+      ['TR1', t1, 1, 10, 'TR1.2 right TA1.1'],
+      ['TA1', t2, 10, 2, 3, 'TA1.2 up corner right junction 2', 'TA1.3 down corner right junction 3', 'TA1.1 mirror'],
+      ['R1', isolationResistor, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2', 'junction 2 right port 2', 'junction 3 right port 3'],
       ['out', 1, 2, 3]
     );
 
-    var dividerSchematic = nP.schematic(hybridDivider, {
-      shapes: ['powerDivider'],
-      mount: '#divider-schematic'
-    });
+    var dividerSchematic = nP.schematic(hybridDivider, {mount: '#divider-schematic'});
 
     var dividerOut = hybridDivider.out(
       's11mag', 's21dB', 's31dB', 's22mag', 's33mag', 's23mag'
@@ -88,22 +81,18 @@
     // Transformer splitter followed by the same circuit used as a combiner
     var t3 = nP.trf(Math.sqrt(2));
     var t4 = nP.trfAuto();
-    var combinerTee2 = nP.Tee();
-    var combinerTee3 = nP.Tee();
     var combinerResistor = nP.R(100);
 
-    // Reuse the first example's individual parts, not its completed nodal network.
-    // Nodes 40 and 41 join the two paths between splitter and combiner.
+    // Nodes 40 and 41 carry the two tracks and both isolation resistor taps.
     var splitterCombiner = nP.nodal(
       ['TR1', t1, 1, 10, 'TR1.2 right TA1.1'],
-      ['TA1', t2, 10, 20, 21, 'TA1.2 up corner right T1.2', 'TA1.3 down corner right T2.2', 'TA1.1 mirror'],
-      ['T1', outputTee2, 30, 20, 40, 'T1.3 right T3.2'],
-      ['T2', outputTee3, 31, 21, 41, 'T2.3 right T4.2', 'T2.2 mirror'],
-      ['R1', isolationResistor, 30, 31, 'R1.1 up T1.1', 'R1.2 down T2.1'],
-      ['T3', combinerTee2, 130, 40, 120, 'T3.3 right corner down TA2.2'],
-      ['T4', combinerTee3, 131, 41, 121, 'T4.3 right corner up TA2.3', 'T4.2 mirror'],
-      ['R2', combinerResistor, 130, 131, 'R2.1 up T3.1', 'R2.2 down T4.1'],
-      ['TA2', t4, 110, 120, 121, 'TA2.1 right TR2.2'],
+      ['TA1', t2, 10, 40, 41,
+        'TA1.2 up corner right corner down TA2.2',
+        'TA1.3 down corner right corner up TA2.3',
+        'TA1.1 mirror'],
+      ['R1', isolationResistor, 40, 41, 'junction 40 down R1.1', 'junction 41 up R1.2'],
+      ['R2', combinerResistor, 40, 41, 'junction 40 down R2.1', 'junction 41 up R2.2'],
+      ['TA2', t4, 110, 40, 41, 'TA2.1 right TR2.2'],
       ['TR2', t3, 2, 110, 'TR2.1 right port 2', 'TR2.1 mirror'],
       ['out', 1, 2],
       ['TA1', 'R1', 'alignY'],

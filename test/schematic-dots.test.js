@@ -1,10 +1,11 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicTopology, schematicSvg} from '../src/np-chart/src/schematic';
 import {schematicSymbols} from '../src/np-chart/src/schematicSymbols';
+import {MIN_STRAIGHT_WIRE_LENGTH} from '../src/np-chart/src/schematicPlacementConstraints';
 import {drawingNetwork} from './fixtures/schematic-topology';
 
 function circles(svg, kind) {
@@ -57,7 +58,7 @@ test('partial dot options keep defaults and are not retained by subsequent calls
     assert.equal(circles(schematicSvg(circuit), 'terminal').length, 0);
 });
 
-test('real wire junctions remain visible when optional dot categories are hidden', () => {
+test('junction dots have an independent switch and serve as the numbered node marker', () => {
     const r1 = nP.R(50);
     const circuit = drawingNetwork([r1, 1, 2], [r1, 2, 3], [r1, 2, 4], ['out', 1, 3, 4]);
     const graph = schematicGraph(circuit);
@@ -68,6 +69,51 @@ test('real wire junctions remain visible when optional dot categories are hidden
     assert.equal(circles(svg, 'terminal').length, 0);
     assert.equal(circles(svg, 'junction').length, graph.junctions.length);
     assert.equal(circles(svg, 'label').length, graph.nodes.length);
+    const hidden = schematicSvg(circuit, {dots: {junctions: false}});
+    assert.equal(circles(hidden, 'junction').length, 0);
+    assert.equal(circles(hidden, 'node').length, graph.nodes.length - 1);
+    assert.equal(circles(hidden, 'label').length, graph.nodes.length);
+});
+
+test('shared rails leave a straight wire between the last tap and the symbol terminal', () => {
+    nP.global.fList = [1e9];
+    const resistor = nP.R(75), short = nP.Short();
+    for (const [rail, ground, reorder, reflected, boxClearance] of [
+        [2, 4, false, false, 0], ['rail', 'return', true, false, 0], ['rail', 'return', true, true, 80]
+    ]) {
+        const forward = reflected ? 'left' : 'right', back = reflected ? 'right' : 'left';
+        const rows = [
+            ['R1', resistor, 1, rail, `R1.1 ${forward}`],
+            ['R2', resistor, rail, ground, `R2.2 ${back} corner up`],
+            ['R3', resistor, rail, ground, `R3.1 ${forward} corner down`],
+            ['R4', resistor, rail, 3, `R4.1 ${forward}`],
+            ['S1', short, ground, 'S1.1 down']
+        ];
+        if (reorder) rows.reverse();
+        const circuit = nP.nodal(...rows, ['out', 1, 3]);
+        const graph = schematicGraph(circuit, {boxClearance});
+        const main = graph.junctions.filter(({node}) => node === rail);
+        const returned = graph.junctions.filter(({node}) => node === ground);
+        const r3 = graph.components.find(({id}) => id === 'R3');
+        const r4 = graph.components.find(({id}) => id === 'R4');
+        assert.equal(main.length, 2);
+        assert.ok(main.every(({at}) => at[1] === r4.ports[0].at[1]));
+        const sign = reflected ? -1 : 1;
+        assert.ok(main.every(({at}) => sign * (r4.ports[0].at[0] - at[0]) >= MIN_STRAIGHT_WIRE_LENGTH));
+        assert.equal(returned.length, 1);
+        assert.equal(returned[0].at[0], r3.ports[1].at[0]);
+        for (const node of [rail, ground]) {
+            const marker = graph.nodes.find(({id}) => id === node);
+            assert.ok(graph.junctions.some(junction => junction.node === node &&
+                junction.at.every((value, axis) => marker.at[axis] === value)));
+        }
+        const svg = schematicSvg(circuit, {boxClearance, dots: {terminals: true}});
+        assert.equal(circles(svg, 'junction').length, 3);
+        assert.equal(circles(svg, 'node').length, graph.nodes.length - 2);
+        assert.equal(circles(svg, 'terminal').length, 9);
+        const hidden = schematicSvg(circuit, {boxClearance, dots: {terminals: true, junctions: false}});
+        assert.equal(circles(hidden, 'terminal').length, 9);
+    }
 });
 
 test('canonical symbol artwork is preserved independently of terminal dots', () => {
@@ -103,7 +149,7 @@ test('MOD and DEMOD signal-path drawings use the same dot options', () => {
 
 test('invalid dot options fail clearly instead of accepting misspelled controls', () => {
     const circuit = circuits()[0];
-    for (const dots of [null, false, [], 'all', {ports: 1}, {nodes: 'false'}, {terminal: true}]) {
+    for (const dots of [null, false, [], 'all', {ports: 1}, {nodes: 'false'}, {junctions: 0}, {terminal: true}]) {
         assert.throws(() => schematicSvg(circuit, {dots}), /dots.*boolean/);
     }
 });

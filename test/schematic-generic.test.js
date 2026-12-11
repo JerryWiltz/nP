@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -147,7 +147,7 @@ test('a drawing-only shared electrical node becomes a real junction, not a false
         [nP.R(100), 2, 4],
         ['out', 1, 3, 4]
     );
-    const graph = schematicGraph(circuit);
+    const graph = schematicGraph(circuit, {shapes: ['generic']});
     assert.equal(graph.board.regions.length, 0);
     assert.equal(schematicTopology(circuit).loopAnalysis.hasLoops, false);
     assertElectricalDrawing(graph);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -85,25 +85,19 @@
             var rc1 = nP.sePaRC(1e3, 0.01e-6);
             var c1 = nP.C(0.01e-6);
             var c2 = nP.C(0.01e-6);
-            var t1 = nP.Tee4();
-            var t2 = nP.Tee();
-            var t3 = nP.Tee();
             var short = nP.Short();
 
             // 3. nodal() solves the external DC network before combining RF.
             var amplifier = nP.nodal(
-                [c1, 6, 10],
-                [t1, 11, 10, 12, 13],
-                [r1, 14, 11],
-                [r2, 12, 15],
+                [c1, 6, 11],
+                [r1, 24, 11],
+                [r2, 11, 15],
                 [short, 15],
-                [q1, 13, 20, 30], // base, collector, emitter
-                [t2, 21, 20, 22],
-                [r3, 23, 21],
-                [c2, 22, 7],
+                [q1, 11, 21, 30], // base, collector, emitter
+                [r3, 24, 21],
+                [c2, 21, 7],
                 [rc1, 30, 31],
                 [short, 31],
-                [t3, 24, 14, 23],
                 [v1, 24, 25],
                 [short, 25],
                 ['out', 6, 7]

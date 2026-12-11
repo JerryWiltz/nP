@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -21,35 +21,24 @@
         var c2 = nP.C(10e-9);
         var c3 = nP.C(10e-9);
         var c4 = nP.C(10e-9);
-        var t1 = nP.Tee4();
-        var t2 = nP.Tee();
-        var t3 = nP.Tee();
-        var t4 = nP.Tee();
-        var t5 = nP.Tee();
         var short1 = nP.Short();
         var network = nP.nodal(
-            ['C1', c1, 1, 2, 'C1.1 left port 1'],
-            ['T1', t1, 9, 2, 21, 3, 'T1.2 left C1.2'],
-            ['Q1', q1, 3, 20, 11, 'Q1.1 left T1.4', 'Q1.2 up T4.2'],
-            ['R1', r1, 21, 6, 'R1.1 down T1.3'],
-            ['R2', r2, 9, 10, 'R2.1 up T1.1'],
-            ['S1', short1, 10, 'S1.1 up R2.2'],
-            ['T2', t2, 18, 6, 8, 'T2.2 left corner down R1.2'],
-            ['V1', v1, 7, 17, 'V1.1 left T3.2'],
-            ['S2', short1, 17, 'S2.1 left V1.2'],
-            ['R3', r3, 18, 19, 'R3.1 up T2.1', 'R3.2 down T4.3'],
-            ['T4', t4, 4, 20, 19, 'T4.1 right C4.1'],
-            ['C4', c4, 4, 5, 'C4.2 right port 2'],
-            ['T3', t3, 16, 7, 8, 'T3.3 left T2.3'],
-            ['C2', c2, 16, 22, 'C2.1 down T3.1'],
-            ['S3', short1, 22, 'S3.1 down C2.2'],
-            ['T5', t5, 11, 14, 12, 'T5.1 up Q1.3'],
-            ['R4', r4, 12, 13, 'R4.1 up corner right T5.3'],
-            ['S4', short1, 13, 'S4.1 up R4.2'],
-            ['C3', c3, 14, 15, 'C3.1 up corner left T5.2'],
-            ['S5', short1, 15, 'S5.1 up C3.2'],
+            ['C1', c1, 1, 2, 'C1.2 right Q1.1'],
+            ['Q1', q1, 2, 20, 11, 'Q1.2 up R3.2', 'Q1.3 down R4.1'],
+            ['R1', r1, 2, 6, 'junction 2 up R1.1', 'R1.2 up junction 6'],
+            ['R2', r2, 2, 10, 'junction 2 down R2.1', 'R2.2 down S1.1'],
+            ['S1', short1, 10],
+            ['V1', v1, 6, 17, 'V1.2 right corner down S2.1'],
+            ['S2', short1, 17],
+            ['C2', c2, 6, 22, 'C2.1 right V1.1', 'C2.2 left corner down S3.1'],
+            ['S3', short1, 22],
+            ['R3', r3, 6, 20, 'R3.1 up junction 6'],
+            ['C4', c4, 20, 5, 'junction 20 right C4.1', 'C4.2 right port 2'],
+            ['R4', r4, 11, 13, 'R4.2 down S4.1'],
+            ['S4', short1, 13],
+            ['C3', c3, 11, 15, 'junction 11 right corner down C3.1', 'C3.2 down S5.1'],
+            ['S5', short1, 15],
             ['out', 1, 5],
-            ['Q1.1', 'R4.1', 'alignX'],
             ['S4', 'S5', 'alignY']
         );
         var dcTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});

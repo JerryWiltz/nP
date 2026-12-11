@@ -1,4 +1,4 @@
-// Modified: 2026-12-05
+// Modified: 2026-12-10
 
 export const drawingDirections = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
 const oppositeDirection = {right: 'left', left: 'right', up: 'down', down: 'up'};
@@ -57,14 +57,16 @@ export function parseComponentDrawingFields(fields, name, portCount, fail) {
             mirrorPort = ownTerminal(mirror[1]);
             continue;
         }
-        const route = /^(\S+) (?:(.+?) )?([A-Za-z_][\w-]*\.[1-9]\d*|port [1-9]\d*|open)$/.exec(text);
+        const route = /^(junction \S+|\S+) (?:(.+?) )?([A-Za-z_][\w-]*\.[1-9]\d*|junction \S+|port [1-9]\d*|open)$/.exec(text);
         if (!route) {
             approaches.push(text);
             continue;
         }
         const [, from, words, to] = route;
         // Keep both endpoints even when the direction words cannot be drawn.
-        const onOwnRow = from.slice(0, from.lastIndexOf('.')) === name;
+        const ownerTerminal = from.startsWith('junction ') ? to : from;
+        const onOwnRow = ownerTerminal.slice(0, ownerTerminal.lastIndexOf('.')) === name ||
+            (from.startsWith('junction ') && to.startsWith('port '));
         const tokens = words?.split(' ') ?? [];
         const directions = tokens.length && onOwnRow ? parseWireDirections(tokens, () => null) : null;
         const requestedDirections = directions ?? tokens.filter(token => Object.hasOwn(drawingDirections, token));

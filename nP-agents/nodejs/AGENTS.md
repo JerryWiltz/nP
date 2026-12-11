@@ -1,5 +1,5 @@
 # nP Node.js code-writing agent
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 
 ## Read this complete file first
 
@@ -296,18 +296,18 @@ There is no public `circuit()` constructor and no second DC netlist to write.
 
 Current standalone builds validate connections before automatic DC bias or RF:
 frequency rows and positive finite Ro must match across all components. nodal()
-rejects wire labels that do not appear exactly twice and duplicate output labels;
-each output label must pair with one component terminal. Older or pinned bundles
-may not enforce these errors; always follow the connection rules below.
+rejects dangling labels and duplicate output labels. Each output label must
+also occur on at least one component terminal.
 
 - A nodal component row is `[component, nodeForPort1, nodeForPort2, ...]`.
   Supply exactly one node label per actual port. Labels are finite numbers
   or strings. Numeric and string labels are distinct; use a consistent type.
 - The final `['out', ...nodes]` sets external port order. Node 6 can be external
   port 1 and node 7 port 2. Node labels are not port indices or voltages.
-- Ordinary RF wire labels occur exactly twice across component and output rows.
-  Use an explicit junction for three or more connected wave ports. Do not
-  repeat one label across several component terminals as a substitute for a Tee.
+- For electrical analysis in a bundle with shared-node support, use the same
+  label on every terminal at an ideal junction. An exposed port with that label
+  is another branch. Older bundles that require each label to occur exactly
+  twice need explicit tees for branching.
 - `Tee()` port 1 is the common/shunt branch. A usual through path is ports 2/3.
   A grounded shunt runs from port 1 through its component to `Short()`. Tee4/5
   extend the junction to additional terminals. `seriesTee()` is a different
@@ -1343,7 +1343,7 @@ coupling. Direct Taylor IM2/IM3 omits quadratic remixing, compression and switch
 MOS3/BSIM/EKV and generic model-text import are not implemented.
 
 Updated commonSource boards support three-terminal MOSFET/FET divider bias with
-a Tee4 gate junction, two bias resistors, drain load, V supply, AC-coupled ports,
+a shared gate node, two bias resistors, drain load, V supply, AC-coupled ports,
 optional supply bypass and source R, split R/C or sePaRC. Both rail orders share
 the divider-amplifier layout rules with BJTs; do not add corrective coordinates.
 Self-bias drawings also work, but an enhancement FET returned to zero gate bias
@@ -1453,18 +1453,11 @@ present a partial drawing as success.
 
 Optional shapes affect geometry, not electrical behavior. Newer browser/host
 renderers detect commonEmitter automatically or accept {shapes:['commonEmitter']}.
-It covers one NPN/PNP, Tee4 base junction, two divider resistors, collector
-resistor/Tee, grounded V supply/Tee and two coupling capacitors. The emitter
-is R to Short, sePaRC to Short, or Tee-led separate R/C branches with a Short
-on each. Supply bypass is optional via another Tee/C/Short. Both the original
-source-first rail and an R1-to-collector-Tee-to-bypass-Tee-to-V rail are supported;
-preserve the supplied numbered terminal assignments. The collector
-Tee common branch can carry the output or collector resistor. Other bias
-arrangements are outside this first board. Confirm host renderer availability;
-the standard Node bundle still supplies no DOM and no pure schematic exports.
-A drawing can fail even when the circuit analysis succeeds. Current browser
-renderers retry the generic layout if an automatically detected board cannot
-draw the circuit. Explicit shape requests report their own layout errors.
+It covers one NPN/PNP, a two-resistor base divider, a collector load,
+a grounded supply and two coupling capacitors. Current renderers recognize
+shared-node base, collector, emitter and supply junctions. Older bundles can
+require explicit Tee and Tee4 rows. A separate or combined emitter R/C network
+and an optional supply bypass are supported.
 
 The mesh shape is available only in a renderer that exposes the current
 schematic API. Current renderers consider it when one region with at least

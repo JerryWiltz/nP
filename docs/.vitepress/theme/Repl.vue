@@ -1,5 +1,5 @@
 <script setup>
-// Modified: 2026-10-26
+// Modified: 2026-12-09
 import { onMounted, onUnmounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { examples } from './replExamples'
@@ -304,7 +304,7 @@ onUnmounted(() => {
           <h2 id="output-heading">Output</h2>
           <button id="view-code" type="button">View code</button>
         </div>
-        <iframe id="output" title="REPL output" sandbox="allow-scripts" allow="clipboard-write"></iframe>
+        <iframe id="output" title="REPL output" sandbox="allow-scripts allow-downloads" allow="clipboard-write"></iframe>
         <p class="note">The editor survives refreshes in this tab and is normally cleared when the tab closes. Code runs in an isolated output frame.</p>
       </section>
     </div>

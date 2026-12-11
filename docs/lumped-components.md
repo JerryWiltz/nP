@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 # Lumped components
 
 Lumped resistors, inductors, capacitors, and transformers are n-port building blocks. Set `nP.global.fList` first, then construct and connect the parts. The values below use ohms, henries, and farads.
@@ -34,11 +34,11 @@ var seriesL = nP.seL(9e-9);
 var seriesC = nP.seC(3e-12);
 ```
 
-The corresponding value defaults are the same as `R()`, `L()`, and `C()`. A parallel constructor is already a two-port network element; for a schematic with a discrete component connected from a Tee to ground, use the separate part and `nP.nodal()` instead.
+The corresponding value defaults are the same as `R()`, `L()`, and `C()`. A parallel constructor is already a two-port network element. To draw a discrete shunt component, connect it between the shared node and a `Short()` in `nP.nodal()`.
 
 ## Build a ladder from parts
 
-Name the physical parts before connecting them. `Tee()` and `Short()` make the shunt node visible:
+Name the physical parts before connecting them. Node 4 joins both inductors and the capacitor. The capacitor's far end goes to `Short()` at node 5.
 
 ```js
 nP.global.fList = nP.global.fGen(10e6, 2e9, 51);
@@ -46,15 +46,13 @@ nP.global.fList = nP.global.fGen(10e6, 2e9, 51);
 var l1 = nP.L(9.57e-9);
 var c1 = nP.C(3.17e-12);
 var l2 = nP.L(9.57e-9);
-var junction = nP.Tee();
 var ground = nP.Short();
 
 var ladder = nP.nodal(
-    [l1, 1, 2],
-    [junction, 4, 2, 3],
+    [l1, 1, 4],
     [c1, 4, 5],
     [ground, 5],
-    [l2, 3, 6],
+    [l2, 4, 6],
     ['out', 1, 6]
 );
 

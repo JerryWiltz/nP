@@ -1,4 +1,4 @@
-// Modified: 2026-12-08
+// Modified: 2026-12-10
 import {drawingDirections, reverseWireDirections} from '../../schematicDirections';
 import {compareDrawingReferences, drawingError, drawingTerminal} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
@@ -67,6 +67,15 @@ function completeStraightRoutes(parsed, geometry) {
         add(route.from, route.directions[0], route);
         if (!route.external) add(route.to, reverseWireDirections(route.directions)[0], route);
     }
+    for (const {rail, branches} of parsed.junctionPlans.values()) {
+        if (rail) {
+            add(rail.from, rail.directions[0], rail);
+            if (!rail.external) add(rail.to, reverseWireDirections(rail.directions)[0], rail);
+        }
+        for (const branch of branches) if (!branch.port) {
+            add(branch.terminal, reverseWireDirections(branch.directions)[0], branch);
+        }
+    }
     const oriented = new Map();
     for (const part of parsed.parts) {
         const leads = constraints.get(part).sort((a, b) => a.port - b.port);
@@ -96,7 +105,7 @@ function completeStraightRoutes(parsed, geometry) {
         }
     }
     const directionAt = ({part, port}) => directionName(oriented.get(part).outward[port - 1]);
-    const candidates = [...byNode].filter(([node, ends]) => !fromTo.has(node) && ends.length === 2);
+    const candidates = [...byNode].filter(([node, ends]) => !fromTo.has(node) && !parsed.junctionPlans.has(node) && ends.length === 2);
     for (;;) {
         const requests = new Map();
         for (const [, ends] of candidates) {
@@ -127,7 +136,7 @@ function completeStraightRoutes(parsed, geometry) {
             fromTo.set(node, {from: start.ref, to: finish.ref, directions: [direction], line: start.part.line, inferred: true});
         }
     }
-    const missing = new Map([...byNode].flatMap(([node, ends]) => fromTo.has(node) ||
+    const missing = new Map([...byNode].flatMap(([node, ends]) => fromTo.has(node) || parsed.junctionPlans.has(node) ||
         (ends.length === 1 && (ports.has(node) || parsed.fromTo.get(node)?.external)) ?
         [] : [[node, ends.map(end => end.ref).sort(compareDrawingReferences)]]));
     return {fromTo, missing, orient: part => oriented.get(part) ??
@@ -204,6 +213,59 @@ function alignmentPosition(ref, rule, parsed, byId, entries) {
     return {index, offset: entries[index].preview.ports[port - 1].at[rule.axis]};
 }
 
+function setRailTapConstraints(routes, state) {
+    const straight = routes.filter(route => route.directions.length === 1);
+    for (const route of routes) {
+        if (route.directions.length < 2) continue;
+        const direction = route.directions.at(-1);
+        const rails = straight.filter(rail => rail.directions[0] === direction);
+        if (!rails.length) continue;
+
+        // The final turn joins the straight arm before its symbol terminal.
+        // Give both sides of the tap a real wire segment on that arm.
+        const tap = endpoint(state.count++, [0, 0]);
+        route.tap = tap;
+        addRouteConstraints({...route, b: tap, directions: route.directions.slice(0, -1), minimum: WIRE}, state);
+        addRouteConstraints({...route, a: tap, directions: [direction], minimum: WIRE}, state);
+        for (const rail of rails) addRouteConstraints({...rail, b: tap, minimum: WIRE}, state);
+    }
+}
+
+function addJunctionRoutes(node, {rail, branches}, ends, state) {
+    const terminal = reference => ends.find(end => `${end.part.id}.${end.port}` === reference);
+    const tap = () => endpoint(state.count++, [0, 0], null, {hub: true, junctionBox: true, node});
+    const portRoute = (b, directions, port, line) => {
+        const inward = reverseWireDirections(directions);
+        const a = endpoint(b.variable, [0, 0], drawingDirections[inward[0]], {free: true, node});
+        state.routes.push({node, a, b, directions: inward, port, line});
+    };
+    const addBranch = (hub, branch) => {
+        if (branch.port) portRoute(hub, branch.directions, branch.port, branch.line);
+        else state.routes.push({node, a: hub, b: terminal(branch.terminal), directions: branch.directions, line: branch.line});
+    };
+    if (!rail) {
+        const hub = tap();
+        for (const branch of branches) addBranch(hub, branch);
+        return;
+    }
+    const taps = branches.map(tap);
+    const points = [terminal(rail.from), ...taps];
+    if (!rail.external) points.push(terminal(rail.to));
+    for (let index = 1; index < points.length; index++) {
+        const firstLeg = index === 1 ? 0 : rail.tapLeg;
+        const lastLeg = !rail.external && index === points.length - 1 ? rail.directions.length : rail.tapLeg + 1;
+        const directions = rail.directions.slice(firstLeg, lastLeg);
+        state.routes.push({node, a: points[index - 1], b: points[index], directions, line: rail.line});
+    }
+    if (rail.external) {
+        const directions = rail.directions.slice(taps.length ? rail.tapLeg : 0);
+        portRoute(points.at(-1), directions, Number(rail.to.slice(5)), rail.line);
+    }
+    for (const [index, branch] of branches.entries()) {
+        addBranch(taps[index], branch);
+    }
+}
+
 function buildRoutes(parsed, entries) {
     const state = {count: entries.length, equalities: [[], []], minima: [[], []], routes: []};
     const byNode = new Map(), byId = new Map(entries.map((entry, index) => [entry.part.id, index]));
@@ -219,6 +281,11 @@ function buildRoutes(parsed, entries) {
     }
     for (const [node, ends] of byNode) {
         if (parsed.missing?.has(node)) continue;
+        const junction = parsed.junctionPlans?.get(node);
+        if (junction) {
+            addJunctionRoutes(node, junction, ends, state);
+            continue;
+        }
         const fromTo = parsed.fromTo?.get(node);
         const targets = ends.filter(end => end.port === end.part.inputPort);
         if (ends.length === 1) {
@@ -245,9 +312,11 @@ function buildRoutes(parsed, entries) {
         } else {
             const hub = endpoint(state.count++, [0, 0], null, {hub: true, node});
             // Junction coordinates are independent of component/node label positions.
-            for (const end of ends) state.routes.push({node, a: end, b: hub,
+            const branches = ends.map(end => ({node, a: end, b: hub,
                 directions: end.port === end.part.inputPort ? reverseApproach(end) : [directionName(end.direction)],
-                line: end.part.line});
+                line: end.part.line}));
+            setRailTapConstraints(branches, state);
+            state.routes.push(...branches);
         }
     }
     for (const route of state.routes) {
@@ -343,7 +412,7 @@ function localTerminationRoutes(parsed, state, entries) {
     const aligned = new Set(parsed.alignments.flatMap(rule => rule.references.map(ref => ref.split('.')[0])));
     const local = new Map();
     for (const route of state.routes) {
-        if (route.a.free || route.b.hub || route.directions.length !== 2) continue;
+        if (route.a.free || route.a.hub || route.b.hub || route.directions.length !== 2) continue;
         for (const [terminal, other] of [[route.a, route.b], [route.b, route.a]]) {
             if (entries[terminal.variable].preview.ports.length === 1 &&
                 entries[other.variable].preview.ports.length > 1 && !aligned.has(terminal.part.id)) {
@@ -363,6 +432,11 @@ function routeBounds(points, padding = 0) {
 }
 
 function explicitRoutePoints(route, values, boxes, board) {
+    if (route.tap) {
+        const branch = {...route, tap: undefined, b: route.tap, directions: route.directions.slice(0, -1)};
+        const hub = route.b.offset.map((offset, axis) => offset + values[axis][route.b.variable]);
+        return [...explicitRoutePoints(branch, values, boxes, board), hub];
+    }
     const preferred = routePoints(route, values);
     // With at most one turn the endpoints determine the whole route. Branch
     // placement can still move an endpoint before final clearance is checked.
@@ -461,7 +535,7 @@ function seriesBranch(entry, junction, entries, connections) {
         routes.add(step);
         const next = step.a.variable === previous ? step.b.variable : step.a.variable;
         if (step.a.free) return {components, routes};
-        if (step.b.hub || next === junction || components.has(next)) return null;
+        if (step.a.hub || step.b.hub || next === junction || components.has(next)) return null;
         components.add(next);
         const terminals = entries[next].preview.ports.length;
         if (terminals === 1) return {components, routes};
@@ -500,11 +574,11 @@ function moveBranch(branch, entry, anchorIndex, axis, delta, placements, paths, 
 function compactSeriesBranches(state, entries, geometry, placements, paths) {
     const connections = entries.map(() => []);
     for (const route of state.routes) {
-        connections[route.a.variable].push(route);
+        connections[route.a.variable]?.push(route);
         if (!route.a.free && !route.b.hub) connections[route.b.variable].push(route);
     }
     for (const entry of state.routes) {
-        if (entry.a.free || entry.b.hub || entry.directions.length !== 2) continue;
+        if (entry.a.free || entry.a.hub || entry.b.hub || entry.directions.length !== 2) continue;
         const [a, b] = [entry.a.variable, entry.b.variable];
         const reversed = entries[b].preview.ports.length > 2;
         const [junction, first] = reversed ? [b, a] : [a, b];
@@ -539,7 +613,7 @@ function seriesWireOrder(state, entries, startNode) {
             (!value && preview.ports[0].at[axis] !== preview.ports[1].at[axis])))) return [];
     const connections = entries.map(() => []);
     const free = state.routes.filter(route => route.a.free);
-    if (free.length !== 2 || state.routes.some(route => route.b.hub)) return [];
+    if (free.length !== 2 || state.routes.some(route => route.a.hub || route.b.hub)) return [];
     for (const route of state.routes) {
         connections[route.b.variable].push(route);
         if (!route.a.free) connections[route.a.variable].push(route);
@@ -665,7 +739,9 @@ function expandBoxClearance(state, entries, geometry, reference, checkContacts) 
     for (const route of state.routes) {
         const original = reference.paths.get(route);
         const start = route.a.free ? endpoint(expanded.count++, [0, 0]) : route.a;
-        const points = [start, ...route.directions.slice(1).map(() => endpoint(expanded.count++, [0, 0])), route.b];
+        const corners = route.directions.slice(1).map((_, index) =>
+            (index === route.directions.length - 2 ? route.tap : undefined) ?? endpoint(expanded.count++, [0, 0]));
+        const points = [start, ...corners, route.b];
         endpoints.set(route, points);
         for (const [index, direction] of route.directions.entries()) {
             const a = points[index], b = points[index + 1];
@@ -738,7 +814,7 @@ function placeExplicitPaths(parsed, state, entries, geometry, board, wireClearan
 }
 
 function placePreviewGroups(parsed, state, entries, geometry, board, wireClearance) {
-    const links = entries.map(() => []);
+    const links = Array.from({length: state.count}, () => []);
     const connect = ({a, b}) => { links[a].push(b); links[b].push(a); };
     for (const {a, b} of state.routes) connect({a: a.variable, b: b.variable});
     state.equalities.flat().forEach(connect);
@@ -751,6 +827,8 @@ function placePreviewGroups(parsed, state, entries, geometry, board, wireClearan
         for (const member of group) for (const next of links[member]) {
             if (!visited.has(next)) { visited.add(next); group.push(next); }
         }
+        const componentIndices = group.filter(member => member < entries.length);
+        group.splice(0, group.length, ...componentIndices, ...group.filter(member => member >= entries.length));
         const local = new Map(group.map((member, i) => [member, i]));
         const localRules = lists => lists.map(rules => rules.filter(({a, b}) => local.has(a) && local.has(b))
             .map(rule => ({...rule, a: local.get(rule.a), b: local.get(rule.b)})));
@@ -759,7 +837,7 @@ function placePreviewGroups(parsed, state, entries, geometry, board, wireClearan
             a: {...route.a, variable: local.get(route.a.variable)}, b: {...route.b, variable: local.get(route.b.variable)}}));
         const layout = placeExplicitPaths(parsed, {count: group.length, routes, boxClearance: state.boxClearance,
             equalities: localRules(state.equalities), minima: localRules(state.minima)},
-        group.map(member => entries[member]), geometry, board, wireClearance);
+        componentIndices.map(member => entries[member]), geometry, board, wireClearance);
         const envelopes = layout.placements.map(geometry.bounds).concat(
             [...layout.paths.values()].flatMap(points => routeBounds(points)));
         const left = Math.min(...envelopes.map(box => box[0]));
@@ -986,20 +1064,23 @@ export function layoutSchematicInput(parsed, geometry, spacing) {
     const board = {grid: GRID, cornerSize: 10, routingMargin: 200};
     const layout = placeDrawing(parsed, geometry, board, spacing);
     const {placements, paths, state, missing, provisional} = layout;
-    const result = {grid: GRID, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctions: [], regions: []};
+    const result = {grid: GRID, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctionBoxes: [], regions: []};
+    const boxed = new Set();
     const recovered = routeProvisionalWires(result, layout, geometry, board);
     const backups = new Map(recovered.map(route => [route.node, route]));
     for (const [index, route] of state.routes.entries()) {
         if (backups.has(route.node)) continue;
         const points = paths.get(route);
         graphWireBoxes(result, route.node, points, board, `input:${route.node}:${index}`);
+        for (const [point, at] of [[route.a, points[0]], [route.b, points.at(-1)]]) {
+            if (point.junctionBox && !boxed.has(point.variable)) {
+                boxed.add(point.variable);
+                result.junctionBoxes.push({node: route.node, at});
+            }
+        }
         result.nodePoints.set(route.node, points[0].map((value, axis) =>
             Math.round((value + points[1][axis]) / (2 * GRID)) * GRID));
-        if (route.b.hub) {
-            const at = points.at(-1);
-            result.nodePoints.set(route.node, at);
-            if (!result.junctions.some(junction => junction.node === route.node)) result.junctions.push({node: route.node, at});
-        }
+        if (route.b.hub) result.nodePoints.set(route.node, points.at(-1));
     }
     for (const {node, shortened} of recovered) {
         if (shortened) provisional.add(node);
@@ -1008,7 +1089,9 @@ export function layoutSchematicInput(parsed, geometry, spacing) {
         if (provisional.has(wire.node)) wire.provisional = true;
     }
     for (const annotation of parsed.annotations.filter(item => item.type === 'port')) {
-        const free = state.routes.find(route => route.node === annotation.node && route.a.free);
+        if (parsed.junctionPlans?.get(annotation.node)?.missing.includes(`port ${annotation.number}`)) continue;
+        const free = state.routes.find(route => route.node === annotation.node && route.a.free &&
+            (route.port === undefined || route.port === annotation.number));
         const backup = backups.get(annotation.node);
         const at = backup?.freeSide ? backup.points.at(-1) :
             free ? paths.get(free)[0] : result.nodePoints.get(annotation.node);
@@ -1022,6 +1105,8 @@ export function layoutSchematicInput(parsed, geometry, spacing) {
         result.wireRoutes = Array.from(paths, ([{node}, points]) => ({node, points}))
             .filter(({node}) => !backups.has(node)).concat(recovered);
     }
-    if (missing?.size) result.missing = missing;
+    const pending = new Map(missing);
+    for (const [node, plan] of parsed.junctionPlans ?? []) if (plan.missing.length) pending.set(node, plan.missing);
+    if (pending.size) result.missing = pending;
     return result;
 }

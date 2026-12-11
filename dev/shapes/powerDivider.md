@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-13 -->
+<!-- Modified: 2026-12-10 -->
 # Power-divider schematic guidance
 
 Open `powerDivider.html` to compare three single-stage, two-way Wilkinson arrangements:
@@ -7,18 +7,7 @@ Open `powerDivider.html` to compare three single-stage, two-way Wilkinson arrang
 - The same connections using `mtee()` and `mlin()` symbols. Its illustrative dimensions are not a tuned physical design.
 - Two arms containing different numbers and types of two-port components. This tests layout coverage and spacing rather than matching or isolation performance.
 
-The first three examples now use blind detection. Their equivalent explicit request is:
-
-```js
-nP.schematic(network, {
-  shapes: ['powerDivider'],
-  mount: '#drawing'
-});
-```
-
-The existing transformer divider remains in `../trf5Port.html` and uses the same shape name. The `powerDivider` definition has three data alternatives: transformer, Wilkinson and junction-only. Both explicit requests and blind detection use these alternatives. Unsupported networks retain the generic fallback.
-
-For Wilkinson, the input tee's common port faces left and its through ports split upward and downward. The output tees have horizontal through paths; their common ports face inward and connect to the vertical isolation resistor. Port 2 is the upper output and port 3 is the lower output. The input lies halfway between them. Electrical node numbers remain those in `nodal()`.
+The ideal examples use route sentences on the nodal rows. The splitter tee feeds the two line arms. At the outputs, the 100 Ω resistor connects to shared wire nodes at ports 2 and 3. The microstrip example keeps the physical junctions.
 
 ## How the board supplies the layout
 
@@ -32,27 +21,11 @@ This first variant covers a single two-way divider with three junctions. Multist
 
 ## Divider followed by a combiner and ladder
 
-The fourth example contains all seventeen component occurrences in one `nodal()` call. It reuses the first example's individual parts for the divider, adds six combiner parts, and joins their upper and lower tracks at nodes 40 and 41. Node 50 connects the combiner to a five-component LC ladder: two series 5 nH inductors with a tee-led, downward 1 pF capacitor terminated in `Short()`. The values illustrate layout rather than a tuned filter design. All components appear directly in the same nodal network.
-
-```js
-nP.schematic(dividerCombinerLadder, {
-  shapes: [
-    {name: 'powerDivider', from: 1, to: [40, 41]},
-    {name: 'powerCombiner', from: [40, 41], to: 50},
-    {name: 'ladder', from: 50, to: 2}
-  ],
-  mount: '#divider-combiner'
-});
-```
-
-The shared ORI composition operation treats these node numbers as section boundaries. It binds each of the three regions to its existing board, measures and positions complete sections, connects their interface endpoints, and combines the geometry before common annotation and SVG rendering. Internal interface ports do not become external ports in the final drawing. All components retain their original numbered electrical terminals, and every component must belong to exactly one section. The divider–combiner pair alone has essentially 0 dB transmission at 2 GHz; adding the ladder changes the final network's response.
-
-The composition operation now supports unequal interface spacing, parallel paths and nested splits. It measures and translates complete boards, then routes the connecting wires without stretching symbols or adding circuit-specific coordinates. Crossed track order and connections that cannot be routed without a crossover report an error. The dedicated examples are in `parallelComposition.html`. The broader unguided splitter/combiner baseline in `../trf5Port.html` remains unchanged.
-
+The fourth example uses one `nodal()` call for twelve parts. Nodes 40 and 41 connect the upper and lower tracks between the divider and combiner and carry both isolation resistors. Node 50 connects the combiner to two series 5 nH inductors. The junction between the inductors connects a 1 pF shunt capacitor terminated in `Short()`. The route sentences set the wire directions.
 
 ## Blind detection
 
-The whole-network examples now omit shape hints and log `drawing.detected`. ORI uses the independently detected board; the equivalent explicit call remains valid. Any example composing several bounded sections keeps its explicit section list, because automatic composition detection is not enabled.
+The junction-only examples log `drawing.detected` to show which board recognizes the circuit.
 
 ## Junction-only networks
 

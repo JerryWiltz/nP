@@ -5390,7 +5390,55 @@
 	    });
 	}
 
-	// Modified: 2026-11-26
+	// Modified: 2026-12-09
+
+	function appendChartToolbar(container) {
+	    return container.append('div')
+	        .style('display', 'flex')
+	        .style('justify-content', 'flex-end')
+	        .style('flex-wrap', 'wrap')
+	        .style('gap', '8px');
+	}
+
+	function appendChartButton(toolbar, label) {
+	    return toolbar.append('button')
+	        .attr('type', 'button')
+	        .attr('aria-label', label)
+	        .style('background', 'none')
+	        .style('border', 'none')
+	        .style('padding', '4px 8px')
+	        .style('cursor', 'pointer')
+	        .style('display', 'inline-flex')
+	        .style('align-items', 'center')
+	        .style('gap', '4px')
+	        .style('border-radius', '6px')
+	        .style('font', 'inherit')
+	        .on('mouseover mouseup', function () { this.style.background = '#ccf2ff'; })
+	        .on('mouseout', function () { this.style.background = 'none'; })
+	        .on('mousedown', function () { this.style.background = '#00ace6'; });
+	}
+
+	function saveSvg(markup, filename) {
+	    const url = URL.createObjectURL(new Blob([markup], {type: 'image/svg+xml;charset=utf-8'}));
+	    const link = document.createElement('a');
+	    link.href = url;
+	    link.download = filename;
+	    link.click();
+	    setTimeout(URL.revokeObjectURL.bind(URL, url), 0);
+	}
+
+	function appendSaveSvgButton(toolbar, svg, filename) {
+	    appendChartButton(toolbar, 'Save SVG').text('Save SVG').on('click', () => {
+	        const graphic = svg.cloneNode(true);
+	        // Use the SVG's intrinsic dimensions when the file is opened on its own.
+	        graphic.style.removeProperty('width');
+	        graphic.style.removeProperty('height');
+	        graphic.style.removeProperty('max-width');
+	        saveSvg(new XMLSerializer().serializeToString(graphic), filename);
+	    });
+	}
+
+	// Modified: 2026-12-09
 
 	function lineChart(options = {}) {
 	            // ======== Options & defaults ========
@@ -5654,6 +5702,8 @@
 		                .attr('id', containerId || null)
 		                .attr('class', 'containerClass');
 
+	            const toolbar = appendChartToolbar(container);
+
 	            // Add SVG
 	            const svg = container.append('svg')
 		                .attr('width', width)
@@ -5678,29 +5728,7 @@
 	                .attr('fill', effectiveBackgroundColor === 'transparent' ? 'none' : effectiveBackgroundColor)
 	                .attr('class', 'svgRectClass');
 
-	            // Ensure container is positioned correctly
-	            container.style('position', 'relative');
-
-	            // Button
-	            const button = container.append('button')
-	                .attr('aria-label', 'Copy PNG')
-	                .style('position', 'absolute')
-	                .style('top', '5px')
-	                .style('right', '5px')
-	                .style('background', 'none')
-	                .style('border', 'none')
-	                .style('padding', '4px 8px')
-	                .style('cursor', 'pointer')
-	                .style('display', 'inline-flex')
-	                .style('align-items', 'center')
-	                .style('gap', '4px')
-	                .style('border-radius', '6px')
-	                .style('font-family', fontFamily)
-	                .style('font-size', `${effectiveFontSize}px`)
-	                .on('mouseover', function () { select(this).style('background', '#ccf2ff'); })  //#ccf2ff
-	                .on('mouseout', function () { select(this).style('background', 'none'); })
-	                .on('mousedown', function () { select(this).style('background', '#00ace6'); }) //#00ace6
-	                .on('mouseup', function () { select(this).style('background', '#ccf2ff'); });
+	            const button = appendChartButton(toolbar, 'Copy PNG');
 
 	            // Button icon + text
 	            button.html(`
@@ -5719,6 +5747,7 @@
 
 	            // New button function fire
 	            button.on('click', copyPNG);
+	            appendSaveSvgButton(toolbar, svg.node(), 'line-chart.svg');
 
 	            // --- One function to copy the current SVG as PNG to clipboard ---
 	            function copyPNG() {
@@ -5728,7 +5757,7 @@
 	                }
 
 	                const pngBlob = new Promise((resolve, reject) => {
-	                    const svgElement = container.node().querySelector('svg');
+	                    const svgElement = svg.node();
 	                    const svgString = new XMLSerializer().serializeToString(svgElement);
 	                    const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
 	                    const url = URL.createObjectURL(svgBlob);
@@ -11508,7 +11537,7 @@
 	    "Varactor": "varactor-diode"
 	};
 
-	// Modified: 2026-12-05
+	// Modified: 2026-12-10
 
 	const drawingDirections = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
 	const oppositeDirection = {right: 'left', left: 'right', up: 'down', down: 'up'};
@@ -11567,14 +11596,16 @@
 	            mirrorPort = ownTerminal(mirror[1]);
 	            continue;
 	        }
-	        const route = /^(\S+) (?:(.+?) )?([A-Za-z_][\w-]*\.[1-9]\d*|port [1-9]\d*|open)$/.exec(text);
+	        const route = /^(junction \S+|\S+) (?:(.+?) )?([A-Za-z_][\w-]*\.[1-9]\d*|junction \S+|port [1-9]\d*|open)$/.exec(text);
 	        if (!route) {
 	            approaches.push(text);
 	            continue;
 	        }
 	        const [, from, words, to] = route;
 	        // Keep both endpoints even when the direction words cannot be drawn.
-	        const onOwnRow = from.slice(0, from.lastIndexOf('.')) === name;
+	        const ownerTerminal = from.startsWith('junction ') ? to : from;
+	        const onOwnRow = ownerTerminal.slice(0, ownerTerminal.lastIndexOf('.')) === name ||
+	            (from.startsWith('junction ') && to.startsWith('port '));
 	        const tokens = words?.split(' ') ?? [];
 	        const directions = tokens.length && onOwnRow ? parseWireDirections(tokens, () => null) : null;
 	        const requestedDirections = directions ?? tokens.filter(token => Object.hasOwn(drawingDirections, token));
@@ -11609,7 +11640,7 @@
 	    return {underNode, overNode};
 	}
 
-	// Modified: 2026-12-05
+	// Modified: 2026-12-10
 
 	function drawingError(line, message) {
 	    throw new TypeError(`${line ? `Path line ${line}` : 'Schematic input'}: ${message}`);
@@ -11785,9 +11816,30 @@
 	    const ports = new Map(annotations.filter(annotation => annotation.type === 'port')
 	        .map(annotation => [`port ${annotation.number}`, annotation.node]));
 	    const portNodes = new Set(ports.values());
-	    const routes = new Map();
+	    const routes = new Map(), junctionPlans = new Map();
+	    const plan = node => {
+	        if (!junctionPlans.has(node)) junctionPlans.set(node, {branches: []});
+	        return junctionPlans.get(node);
+	    };
 	    for (const part of parts) for (const sentence of part.wireSentences || []) {
 	        const {from, to, text} = sentence;
+	        const fromJunction = from.startsWith('junction '), toJunction = to.startsWith('junction ');
+	        if (fromJunction || toJunction) {
+	            const terminal = fromJunction ? to : from;
+	            const external = fromJunction && to.startsWith('port ');
+	            if (external && !ports.has(to)) drawingError(part.line, `unknown external ${to} in "${text}".`);
+	            const end = external ? null : drawingTerminal(terminal, declarations, part.line);
+	            const node = external ? ports.get(to) : end.part.nodes[end.port - 1];
+	            const reference = fromJunction ? from : to;
+	            if (reference.slice(9) !== String(node) || (external ? !part.nodes.includes(node) : end.part !== part)) {
+	                drawingError(part.line, `"${text}" must connect to a junction on the same node listed on this row.`);
+	            }
+	            if (!sentence.directions?.length) drawingError(part.line, `"${text}" needs valid directions between the terminal and junction.`);
+	            const directions = fromJunction ? sentence.directions : reverseWireDirections(sentence.directions);
+	            plan(node).branches.push({terminal, directions, text, line: part.line,
+	                ...(external ? {port: Number(to.slice(5))} : {})});
+	            continue;
+	        }
 	        const fromTerminal = drawingTerminal(from, declarations, part.line);
 	        const node = fromTerminal.part.nodes[fromTerminal.port - 1];
 	        const open = to === 'open';
@@ -11799,8 +11851,16 @@
 	        if (from === to || node !== toNode) drawingError(part.line,
 	            `"${text}" must connect two distinct endpoints on the same node (found ${node} and ${toNode}).`);
 	        const count = nodes.get(node).length;
+	        const legs = sentence.directions?.length;
+	        if (!open && count + Number(external) > 2 && (legs === 1 || legs === 3)) {
+	            const junction = plan(node);
+	            if (junction.rail) drawingError(part.line, `node ${node} already has a junction rail.`);
+	            junction.rail = {from, to, external, directions: sentence.directions,
+	                tapLeg: legs === 3 ? 1 : 0, text, line: part.line};
+	            continue;
+	        }
 	        if (count !== (external ? 1 : 2)) drawingError(part.line,
-	            `"${text}" needs a two-end wire; use a Tee symbol for a junction or annotate a port on an existing wire.`);
+	            `"${text}" needs a two-end wire or a junction rail with zero or two corners.`);
 	        // Normalize either sentence direction to the same geometry and marker.
 	        const reverse = !external && compareDrawingReferences(from, to) > 0;
 	        const requested = sentence.requestedDirections ?? sentence.directions ?? [];
@@ -11817,13 +11877,33 @@
 	            previous.directions = null;
 	        }
 	    }
-	    return routes;
+	    for (const [node, {rail, branches}] of junctionPlans) {
+	        if (routes.has(node)) drawingError(rail?.line ?? branches[0].line, `node ${node} already has a separate route.`);
+	        const used = new Set(rail ? [rail.from, rail.to] : []);
+	        const directions = new Set();
+	        const railAxis = rail && (drawingDirections[rail.directions[rail.tapLeg]][0] ? 0 : 1);
+	        for (const branch of branches) {
+	            if (used.has(branch.terminal)) drawingError(branch.line, `${branch.terminal} already has a route on node ${node}.`);
+	            const direction = branch.directions[0];
+	            if (rail && drawingDirections[direction][railAxis]) {
+	                drawingError(branch.line, `junction ${node} must leave its rail at a right angle.`);
+	            }
+	            if (!rail && directions.has(direction)) {
+	                drawingError(branch.line, `branches at junction ${node} need distinct departure directions.`);
+	            }
+	            directions.add(direction);
+	            used.add(branch.terminal);
+	        }
+	        const endpoints = nodes.get(node).concat([...ports].filter(([, label]) => label === node).map(([port]) => port));
+	        junctionPlans.get(node).missing = endpoints.filter(terminal => !used.has(terminal));
+	    }
+	    return {fromTo: routes, junctionPlans};
 	}
 
 	function fromToInput(parsed) {
 	    const approach = parsed.parts.find(part => part.directions);
 	    if (approach) drawingError(approach.line, 'use from-to wire sentences throughout this drawing, or use approach hints throughout.');
-	    return {...parsed, fromTo: bindWireSentences(parsed.parts, parsed.declarations, parsed.annotations)};
+	    return {...parsed, ...bindWireSentences(parsed.parts, parsed.declarations, parsed.annotations)};
 	}
 
 	function parseSchematicInput(input) {
@@ -12059,7 +12139,7 @@
 	    return placedEntries(entries, values);
 	}
 
-	// Modified: 2026-12-05
+	// Modified: 2026-12-10
 	// General graph operations for ORI's automatic board. No RF circuit patterns.
 	const AXES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 	const MIN_MESH_JUNCTIONS = 3;
@@ -12145,11 +12225,17 @@
 
 	function hasMeshCore(root, graph, junctions = meshJunctions(root)) {
 	    if (junctions.length < MIN_MESH_JUNCTIONS) return false;
-	    return graphBlocks(graph ?? graphIncidence(root)).some(edges => {
+	    graph ??= graphIncidence(root);
+	    const external = new Set(root.externalNodes);
+	    const sharedNodes = new Set([...graph.byNode].filter(([node, terminals]) =>
+	        terminals.length + Number(external.has(node)) > 2).map(([node]) => node));
+	    return graphBlocks(graph).some(edges => {
 	        const vertices = new Set(edges.flatMap(({a, b}) => [a, b]));
+	        const nodes = new Set(edges.map(edge => edge.node));
 	        // External two-terminal leads can attach to the mesh. A junction in
 	        // a separate region needs its own placement, outside this board.
-	        return edges.length - vertices.size + 1 >= 2 && junctions.every(index => vertices.has(index));
+	        return edges.length - vertices.size + 1 >= 2 && junctions.every(index => vertices.has(index)) &&
+	            [...sharedNodes].every(node => nodes.has(node));
 	    });
 	}
 
@@ -12816,26 +12902,6 @@
 	    }
 	}
 
-	function automaticJunctions(wires, grid) {
-	    const nodes = new Map();
-	    for (const wire of wires) {
-	        if (!nodes.has(wire.node)) nodes.set(wire.node, new Map());
-	        const points = nodes.get(wire.node), [a, b] = wire.points;
-	        const length = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
-	        for (let step = 0; step < length; step += grid) {
-	            const from = a.map((value, axis) => value + Math.sign(b[axis] - value) * step);
-	            const to = a.map((value, axis) => value + Math.sign(b[axis] - value) * (step + grid));
-	            for (const [p, q] of [[from, to], [to, from]]) {
-	                const key = p.join(',');
-	                if (!points.has(key)) points.set(key, new Set());
-	                points.get(key).add(q.join(','));
-	            }
-	        }
-	    }
-	    return [...nodes].flatMap(([node, points]) => [...points].flatMap(([key, neighbors]) =>
-	        neighbors.size > 2 ? [{node, at: key.split(',').map(Number)}] : []));
-	}
-
 	function layoutAutomaticBoard(root, definition, geometry) {
 	    const {board} = definition;
 	    const graph = graphIncidence(root);
@@ -12925,7 +12991,6 @@
 	        if (!point) throw new RangeError('ORI could not place a node dot clear of other connections.');
 	        result.nodePoints.set(node, point);
 	    }
-	    result.junctions = automaticJunctions(result.wires, board.grid);
 	    result.crossings = [...occupied].filter(([, ids]) => ids.size > 1)
 	        .map(([key]) => key.split(',').map(Number));
 	    return result;
@@ -13605,7 +13670,7 @@
 	    return plan;
 	}
 
-	// Modified: 2026-12-08
+	// Modified: 2026-12-10
 
 	const GRID$1 = 10;
 	const portSide = {right: 'left', left: 'right', down: 'top', up: 'bottom'};
@@ -13667,6 +13732,15 @@
 	        add(route.from, route.directions[0], route);
 	        if (!route.external) add(route.to, reverseWireDirections(route.directions)[0], route);
 	    }
+	    for (const {rail, branches} of parsed.junctionPlans.values()) {
+	        if (rail) {
+	            add(rail.from, rail.directions[0], rail);
+	            if (!rail.external) add(rail.to, reverseWireDirections(rail.directions)[0], rail);
+	        }
+	        for (const branch of branches) if (!branch.port) {
+	            add(branch.terminal, reverseWireDirections(branch.directions)[0], branch);
+	        }
+	    }
 	    const oriented = new Map();
 	    for (const part of parsed.parts) {
 	        const leads = constraints.get(part).sort((a, b) => a.port - b.port);
@@ -13696,7 +13770,7 @@
 	        }
 	    }
 	    const directionAt = ({part, port}) => directionName(oriented.get(part).outward[port - 1]);
-	    const candidates = [...byNode].filter(([node, ends]) => !fromTo.has(node) && ends.length === 2);
+	    const candidates = [...byNode].filter(([node, ends]) => !fromTo.has(node) && !parsed.junctionPlans.has(node) && ends.length === 2);
 	    for (;;) {
 	        const requests = new Map();
 	        for (const [, ends] of candidates) {
@@ -13727,7 +13801,7 @@
 	            fromTo.set(node, {from: start.ref, to: finish.ref, directions: [direction], line: start.part.line, inferred: true});
 	        }
 	    }
-	    const missing = new Map([...byNode].flatMap(([node, ends]) => fromTo.has(node) ||
+	    const missing = new Map([...byNode].flatMap(([node, ends]) => fromTo.has(node) || parsed.junctionPlans.has(node) ||
 	        (ends.length === 1 && (ports.has(node) || parsed.fromTo.get(node)?.external)) ?
 	        [] : [[node, ends.map(end => end.ref).sort(compareDrawingReferences)]]));
 	    return {fromTo, missing, orient: part => oriented.get(part) ??
@@ -13804,6 +13878,59 @@
 	    return {index, offset: entries[index].preview.ports[port - 1].at[rule.axis]};
 	}
 
+	function setRailTapConstraints(routes, state) {
+	    const straight = routes.filter(route => route.directions.length === 1);
+	    for (const route of routes) {
+	        if (route.directions.length < 2) continue;
+	        const direction = route.directions.at(-1);
+	        const rails = straight.filter(rail => rail.directions[0] === direction);
+	        if (!rails.length) continue;
+
+	        // The final turn joins the straight arm before its symbol terminal.
+	        // Give both sides of the tap a real wire segment on that arm.
+	        const tap = endpoint(state.count++, [0, 0]);
+	        route.tap = tap;
+	        addRouteConstraints({...route, b: tap, directions: route.directions.slice(0, -1), minimum: MIN_STRAIGHT_WIRE_LENGTH}, state);
+	        addRouteConstraints({...route, a: tap, directions: [direction], minimum: MIN_STRAIGHT_WIRE_LENGTH}, state);
+	        for (const rail of rails) addRouteConstraints({...rail, b: tap, minimum: MIN_STRAIGHT_WIRE_LENGTH}, state);
+	    }
+	}
+
+	function addJunctionRoutes(node, {rail, branches}, ends, state) {
+	    const terminal = reference => ends.find(end => `${end.part.id}.${end.port}` === reference);
+	    const tap = () => endpoint(state.count++, [0, 0], null, {hub: true, junctionBox: true, node});
+	    const portRoute = (b, directions, port, line) => {
+	        const inward = reverseWireDirections(directions);
+	        const a = endpoint(b.variable, [0, 0], drawingDirections[inward[0]], {free: true, node});
+	        state.routes.push({node, a, b, directions: inward, port, line});
+	    };
+	    const addBranch = (hub, branch) => {
+	        if (branch.port) portRoute(hub, branch.directions, branch.port, branch.line);
+	        else state.routes.push({node, a: hub, b: terminal(branch.terminal), directions: branch.directions, line: branch.line});
+	    };
+	    if (!rail) {
+	        const hub = tap();
+	        for (const branch of branches) addBranch(hub, branch);
+	        return;
+	    }
+	    const taps = branches.map(tap);
+	    const points = [terminal(rail.from), ...taps];
+	    if (!rail.external) points.push(terminal(rail.to));
+	    for (let index = 1; index < points.length; index++) {
+	        const firstLeg = index === 1 ? 0 : rail.tapLeg;
+	        const lastLeg = !rail.external && index === points.length - 1 ? rail.directions.length : rail.tapLeg + 1;
+	        const directions = rail.directions.slice(firstLeg, lastLeg);
+	        state.routes.push({node, a: points[index - 1], b: points[index], directions, line: rail.line});
+	    }
+	    if (rail.external) {
+	        const directions = rail.directions.slice(taps.length ? rail.tapLeg : 0);
+	        portRoute(points.at(-1), directions, Number(rail.to.slice(5)), rail.line);
+	    }
+	    for (const [index, branch] of branches.entries()) {
+	        addBranch(taps[index], branch);
+	    }
+	}
+
 	function buildRoutes(parsed, entries) {
 	    const state = {count: entries.length, equalities: [[], []], minima: [[], []], routes: []};
 	    const byNode = new Map(), byId = new Map(entries.map((entry, index) => [entry.part.id, index]));
@@ -13819,6 +13946,11 @@
 	    }
 	    for (const [node, ends] of byNode) {
 	        if (parsed.missing?.has(node)) continue;
+	        const junction = parsed.junctionPlans?.get(node);
+	        if (junction) {
+	            addJunctionRoutes(node, junction, ends, state);
+	            continue;
+	        }
 	        const fromTo = parsed.fromTo?.get(node);
 	        const targets = ends.filter(end => end.port === end.part.inputPort);
 	        if (ends.length === 1) {
@@ -13845,9 +13977,11 @@
 	        } else {
 	            const hub = endpoint(state.count++, [0, 0], null, {hub: true, node});
 	            // Junction coordinates are independent of component/node label positions.
-	            for (const end of ends) state.routes.push({node, a: end, b: hub,
+	            const branches = ends.map(end => ({node, a: end, b: hub,
 	                directions: end.port === end.part.inputPort ? reverseApproach(end) : [directionName(end.direction)],
-	                line: end.part.line});
+	                line: end.part.line}));
+	            setRailTapConstraints(branches, state);
+	            state.routes.push(...branches);
 	        }
 	    }
 	    for (const route of state.routes) {
@@ -13943,7 +14077,7 @@
 	    const aligned = new Set(parsed.alignments.flatMap(rule => rule.references.map(ref => ref.split('.')[0])));
 	    const local = new Map();
 	    for (const route of state.routes) {
-	        if (route.a.free || route.b.hub || route.directions.length !== 2) continue;
+	        if (route.a.free || route.a.hub || route.b.hub || route.directions.length !== 2) continue;
 	        for (const [terminal, other] of [[route.a, route.b], [route.b, route.a]]) {
 	            if (entries[terminal.variable].preview.ports.length === 1 &&
 	                entries[other.variable].preview.ports.length > 1 && !aligned.has(terminal.part.id)) {
@@ -13963,6 +14097,11 @@
 	}
 
 	function explicitRoutePoints(route, values, boxes, board) {
+	    if (route.tap) {
+	        const branch = {...route, tap: undefined, b: route.tap, directions: route.directions.slice(0, -1)};
+	        const hub = route.b.offset.map((offset, axis) => offset + values[axis][route.b.variable]);
+	        return [...explicitRoutePoints(branch, values, boxes, board), hub];
+	    }
 	    const preferred = routePoints(route, values);
 	    // With at most one turn the endpoints determine the whole route. Branch
 	    // placement can still move an endpoint before final clearance is checked.
@@ -14061,7 +14200,7 @@
 	        routes.add(step);
 	        const next = step.a.variable === previous ? step.b.variable : step.a.variable;
 	        if (step.a.free) return {components, routes};
-	        if (step.b.hub || next === junction || components.has(next)) return null;
+	        if (step.a.hub || step.b.hub || next === junction || components.has(next)) return null;
 	        components.add(next);
 	        const terminals = entries[next].preview.ports.length;
 	        if (terminals === 1) return {components, routes};
@@ -14100,11 +14239,11 @@
 	function compactSeriesBranches(state, entries, geometry, placements, paths) {
 	    const connections = entries.map(() => []);
 	    for (const route of state.routes) {
-	        connections[route.a.variable].push(route);
+	        connections[route.a.variable]?.push(route);
 	        if (!route.a.free && !route.b.hub) connections[route.b.variable].push(route);
 	    }
 	    for (const entry of state.routes) {
-	        if (entry.a.free || entry.b.hub || entry.directions.length !== 2) continue;
+	        if (entry.a.free || entry.a.hub || entry.b.hub || entry.directions.length !== 2) continue;
 	        const [a, b] = [entry.a.variable, entry.b.variable];
 	        const reversed = entries[b].preview.ports.length > 2;
 	        const [junction, first] = reversed ? [b, a] : [a, b];
@@ -14139,7 +14278,7 @@
 	            (!value && preview.ports[0].at[axis] !== preview.ports[1].at[axis])))) return [];
 	    const connections = entries.map(() => []);
 	    const free = state.routes.filter(route => route.a.free);
-	    if (free.length !== 2 || state.routes.some(route => route.b.hub)) return [];
+	    if (free.length !== 2 || state.routes.some(route => route.a.hub || route.b.hub)) return [];
 	    for (const route of state.routes) {
 	        connections[route.b.variable].push(route);
 	        if (!route.a.free) connections[route.a.variable].push(route);
@@ -14265,7 +14404,9 @@
 	    for (const route of state.routes) {
 	        const original = reference.paths.get(route);
 	        const start = route.a.free ? endpoint(expanded.count++, [0, 0]) : route.a;
-	        const points = [start, ...route.directions.slice(1).map(() => endpoint(expanded.count++, [0, 0])), route.b];
+	        const corners = route.directions.slice(1).map((_, index) =>
+	            (index === route.directions.length - 2 ? route.tap : undefined) ?? endpoint(expanded.count++, [0, 0]));
+	        const points = [start, ...corners, route.b];
 	        endpoints.set(route, points);
 	        for (const [index, direction] of route.directions.entries()) {
 	            const a = points[index], b = points[index + 1];
@@ -14338,7 +14479,7 @@
 	}
 
 	function placePreviewGroups(parsed, state, entries, geometry, board, wireClearance) {
-	    const links = entries.map(() => []);
+	    const links = Array.from({length: state.count}, () => []);
 	    const connect = ({a, b}) => { links[a].push(b); links[b].push(a); };
 	    for (const {a, b} of state.routes) connect({a: a.variable, b: b.variable});
 	    state.equalities.flat().forEach(connect);
@@ -14351,6 +14492,8 @@
 	        for (const member of group) for (const next of links[member]) {
 	            if (!visited.has(next)) { visited.add(next); group.push(next); }
 	        }
+	        const componentIndices = group.filter(member => member < entries.length);
+	        group.splice(0, group.length, ...componentIndices, ...group.filter(member => member >= entries.length));
 	        const local = new Map(group.map((member, i) => [member, i]));
 	        const localRules = lists => lists.map(rules => rules.filter(({a, b}) => local.has(a) && local.has(b))
 	            .map(rule => ({...rule, a: local.get(rule.a), b: local.get(rule.b)})));
@@ -14359,7 +14502,7 @@
 	            a: {...route.a, variable: local.get(route.a.variable)}, b: {...route.b, variable: local.get(route.b.variable)}}));
 	        const layout = placeExplicitPaths(parsed, {count: group.length, routes, boxClearance: state.boxClearance,
 	            equalities: localRules(state.equalities), minima: localRules(state.minima)},
-	        group.map(member => entries[member]), geometry, board, wireClearance);
+	        componentIndices.map(member => entries[member]), geometry, board, wireClearance);
 	        const envelopes = layout.placements.map(geometry.bounds).concat(
 	            [...layout.paths.values()].flatMap(points => routeBounds(points)));
 	        const left = Math.min(...envelopes.map(box => box[0]));
@@ -14586,20 +14729,23 @@
 	    const board = {grid: GRID$1, cornerSize: 10, routingMargin: 200};
 	    const layout = placeDrawing(parsed, geometry, board, spacing);
 	    const {placements, paths, state, missing, provisional} = layout;
-	    const result = {grid: GRID$1, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctions: [], regions: []};
+	    const result = {grid: GRID$1, placements, wires: [], externalPorts: [], nodePoints: new Map(), junctionBoxes: [], regions: []};
+	    const boxed = new Set();
 	    const recovered = routeProvisionalWires(result, layout, geometry, board);
 	    const backups = new Map(recovered.map(route => [route.node, route]));
 	    for (const [index, route] of state.routes.entries()) {
 	        if (backups.has(route.node)) continue;
 	        const points = paths.get(route);
 	        graphWireBoxes(result, route.node, points, board, `input:${route.node}:${index}`);
+	        for (const [point, at] of [[route.a, points[0]], [route.b, points.at(-1)]]) {
+	            if (point.junctionBox && !boxed.has(point.variable)) {
+	                boxed.add(point.variable);
+	                result.junctionBoxes.push({node: route.node, at});
+	            }
+	        }
 	        result.nodePoints.set(route.node, points[0].map((value, axis) =>
 	            Math.round((value + points[1][axis]) / (2 * GRID$1)) * GRID$1));
-	        if (route.b.hub) {
-	            const at = points.at(-1);
-	            result.nodePoints.set(route.node, at);
-	            if (!result.junctions.some(junction => junction.node === route.node)) result.junctions.push({node: route.node, at});
-	        }
+	        if (route.b.hub) result.nodePoints.set(route.node, points.at(-1));
 	    }
 	    for (const {node, shortened} of recovered) {
 	        if (shortened) provisional.add(node);
@@ -14608,7 +14754,9 @@
 	        if (provisional.has(wire.node)) wire.provisional = true;
 	    }
 	    for (const annotation of parsed.annotations.filter(item => item.type === 'port')) {
-	        const free = state.routes.find(route => route.node === annotation.node && route.a.free);
+	        if (parsed.junctionPlans?.get(annotation.node)?.missing.includes(`port ${annotation.number}`)) continue;
+	        const free = state.routes.find(route => route.node === annotation.node && route.a.free &&
+	            (route.port === undefined || route.port === annotation.number));
 	        const backup = backups.get(annotation.node);
 	        const at = backup?.freeSide ? backup.points.at(-1) :
 	            free ? paths.get(free)[0] : result.nodePoints.get(annotation.node);
@@ -14622,7 +14770,9 @@
 	        result.wireRoutes = Array.from(paths, ([{node}, points]) => ({node, points}))
 	            .filter(({node}) => !backups.has(node)).concat(recovered);
 	    }
-	    if (missing?.size) result.missing = missing;
+	    const pending = new Map(missing);
+	    for (const [node, plan] of parsed.junctionPlans ?? []) if (plan.missing.length) pending.set(node, plan.missing);
+	    if (pending.size) result.missing = pending;
 	    return result;
 	}
 
@@ -14826,7 +14976,104 @@
 	    return result;
 	}
 
-	// Modified: 2026-11-27
+	// Modified: 2026-12-10
+
+	// Board bindings need an address for each branch of a junction. Split its
+	// shared node into temporary endpoints, with a degree-three or degree-four
+	// anchor supplying the orthogonal terminal geometry.
+	function bindSharedBoardNodes(root) {
+	    const incidence = new Map();
+	    root.components.forEach((entry, index) => entry.nodes.forEach((node, port) => {
+	        if (!incidence.has(node)) incidence.set(node, []);
+	        incidence.get(node).push({index, port});
+	    }));
+	    const external = new Set(root.externalNodes);
+	    const components = root.components.slice(), originalNodes = new Map();
+	    let nextNode = -1;
+	    for (const [node, terminals] of incidence) {
+	        const degree = terminals.length + Number(external.has(node));
+	        if (degree !== 3 && degree !== 4) continue;
+	        const nodes = external.has(node) ? [node] : [];
+	        for (const {index, port} of terminals) {
+	            while (incidence.has(nextNode)) nextNode--;
+	            const temporary = nextNode--;
+	            originalNodes.set(temporary, node);
+	            if (components[index] === root.components[index]) {
+	                components[index] = {...components[index], nodes: components[index].nodes.slice()};
+	            }
+	            components[index].nodes[port] = temporary;
+	            nodes.push(temporary);
+	        }
+	        components.push({part: {kind: 'component', symbol: degree === 3 ? 'tee' : 'tee4',
+	            junctionNode: node}, nodes});
+	    }
+	    return {root: originalNodes.size ? {...root, components} : root, originalNodes};
+	}
+
+	// Named boards can show two taps along one electrical node. Try the
+	// unordered two-and-two partitions of a four-way junction as connected taps.
+	function* boardJunctionBindings(root, splitTaps) {
+	    const bound = bindSharedBoardNodes(root);
+	    yield bound;
+	    if (!splitTaps) return;
+	    const entries = bound.root.components;
+	    for (let index = root.components.length; index < entries.length; index++) {
+	        const entry = entries[index];
+	        if (entry.nodes.length !== 4) continue;
+	        let link = -1;
+	        while (bound.originalNodes.has(link) || entries.some(part => part.nodes.includes(link))) link--;
+	        const originalNodes = new Map([...bound.originalNodes, [link, entry.part.junctionNode]]);
+	        for (let partner = 1; partner < entry.nodes.length; partner++) {
+	            const first = [entry.nodes[0], entry.nodes[partner], link];
+	            const second = [...entry.nodes.filter((_, port) => port && port !== partner), link];
+	            const part = {...entry.part, symbol: 'tee'};
+	            const components = entries.slice();
+	            components[index] = {part, nodes: first};
+	            components.push({part, nodes: second});
+	            yield {root: {...bound.root, components}, originalNodes};
+	        }
+	    }
+	}
+
+	function restoreSharedBoardNodes(result, originalNodes, board) {
+	    if (!result || !originalNodes.size) return result;
+	    const original = node => originalNodes.get(node) ?? node;
+	    const nodePoints = new Map([...result.nodePoints].map(([node, at]) => [original(node), at]));
+	    const wires = result.wires.map(wire => ({...wire, node: original(wire.node)}));
+	    const placements = [];
+	    for (const placement of result.placements) {
+	        const node = placement.part.junctionNode;
+	        if (node === undefined) {
+	            placements.push({...placement, ports: placement.ports.map(port => ({...port, node: original(port.node)}))});
+	            continue;
+	        }
+	        const points = placement.ports.map(port => port.at);
+	        const at = points[0].map((_, axis) => {
+	            const values = points.map(point => point[axis]).sort((a, b) => a - b);
+	            return (values[1] + values.at(-2)) / 2;
+	        });
+	        nodePoints.set(node, at);
+	        for (const {node: branch, at: point} of placement.ports) {
+	            const axis = point[0] === at[0] ? 1 : 0;
+	            const index = result.wires.findIndex((wire, index) => wire.node === branch &&
+	                wire.boardTile.kind === 'wire' && wires[index].points.every(end => end[1 - axis] === at[1 - axis]) &&
+	                wires[index].points.some(end => end[axis] === point[axis]));
+	            if (index < 0) {
+	                graphWireBoxes({wires}, node, [point, at], board, `junction:${wires.length}`);
+	                continue;
+	            }
+	            const wire = wires[index];
+	            const points = wire.points.map(end => end[axis] === point[axis] ? at : end);
+	            const length = Math.abs(points[1][axis] - points[0][axis]);
+	            wires[index] = {...wire, points, boardTile: {...wire.boardTile, length}};
+	        }
+	    }
+	    return {...result, placements, wires, nodePoints,
+	        byIndex: new Map(placements.map((placement, index) => [index, placement])),
+	        externalPorts: result.externalPorts.map(port => ({...port, node: original(port.node)}))};
+	}
+
+	// Modified: 2026-12-10
 
 	// Shared board operations. This module never selects a layout by shape name.
 	const DIRECTIONS = {right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1]};
@@ -14842,6 +15089,8 @@
 	}
 
 	function boardPortPairs(entry, geometry, predicate = {}) {
+	    if (entry.part.junctionNode !== undefined) return entry.nodes.flatMap((_, input) =>
+	        entry.nodes.flatMap((_, output) => input === output ? [] : [[input + 1, output + 1]]));
 	    if (predicate.portPairs) {
 	        if (!Array.isArray(predicate.portPairs) || predicate.portPairs.some(pair =>
 	            !Array.isArray(pair) || pair.length !== 2 || pair[0] === pair[1] ||
@@ -14866,16 +15115,16 @@
 	    }));
 	}
 
-	function traceBoardPath(root, rule, adjacency, geometry, excluded = new Set()) {
+	function* traceBoardPaths(root, rule, adjacency, geometry, excluded = new Set()) {
 	    const start = rule.from.node ?? root.externalNodes[rule.from.externalPort - 1];
 	    const finish = rule.to?.externalPort ? root.externalNodes[rule.to.externalPort - 1] : undefined;
-	    if (start === undefined || start === finish) return null;
+	    if (start === undefined || start === finish) return;
 	    // Iterative search avoids overflowing the JS stack on long repeated sections.
 	    const pending = [{node: start, path: [], used: new Set(excluded), visited: new Set()}];
 	    while (pending.length) {
 	        const state = pending.pop();
 	        if (state.node === finish) {
-	            if (state.path.length >= (rule.minimum ?? 1)) return state.path;
+	            if (state.path.length >= (rule.minimum ?? 1)) yield state.path;
 	            continue;
 	        }
 	        if (state.visited.has(state.node)) continue;
@@ -14886,7 +15135,8 @@
 	            if (state.used.has(index)) continue;
 	            if (rule.until && acceptsEntry(entry, rule.until) &&
 	                state.path.length >= (rule.minimum ?? 1)) {
-	                return state.path.concat({index, inputPort, outputPort: null});
+	                yield state.path.concat({index, inputPort, outputPort: null});
+	                continue;
 	            }
 	            if (!acceptsEntry(entry, rule.through)) continue;
 	            for (const [input, outputPort] of boardPortPairs(entry, geometry, rule.through)) {
@@ -14897,7 +15147,6 @@
 	            }
 	        }
 	    }
-	    return null;
 	}
 
 	function unusedBoardPorts(root, path) {
@@ -14948,17 +15197,20 @@
 	    return occupied;
 	}
 
-	function bindBoardPaths(root, match, adjacency, geometry) {
-	    const bindings = {}, used = new Set();
-	    for (const rule of match.paths) {
+	function bindBoardPaths(root, match, adjacency, geometry, index = 0, bindings = {}, used = new Set()) {
+	    if (index < match.paths.length) {
+	        const rule = match.paths[index];
 	        if (!rule.bind || !rule.from?.externalPort || (!rule.to?.externalPort && !rule.until) || !rule.through) {
 	            boardError('a path needs a binding, a start, an end or termination, and a through predicate.');
 	        }
-	        const path = traceBoardPath(root, rule, adjacency, geometry, used);
-	        if (!path) return null;
-	        bindings[rule.bind] = path;
-	        path.forEach(part => used.add(part.index));
-	        if (rule.coverAllComponents && used.size !== root.components.length) return null;
+	        for (const path of traceBoardPaths(root, rule, adjacency, geometry, used)) {
+	            const next = new Set([...used, ...path.map(part => part.index)]);
+	            if (rule.coverAllComponents && next.size !== root.components.length) continue;
+	            const bound = bindBoardPaths(root, match, adjacency, geometry, index + 1,
+	                {...bindings, [rule.bind]: path}, next);
+	            if (bound) return bound;
+	        }
+	        return null;
 	    }
 	    const occupied = bindBoardLinks(root, match, bindings, adjacency, used);
 	    if (!occupied) return null;
@@ -14972,8 +15224,8 @@
 	            for (let port = 1; port <= entry.nodes.length; port++) {
 	                if (port === part.inputPort || port === part.outputPort) continue;
 	                if (occupied.has(`${part.index}:${port}`)) continue;
-	                const path = traceBoardPath(root, {...rule,
-	                    from: {node: entry.nodes[port - 1]}}, adjacency, geometry, used);
+	                const path = traceBoardPaths(root, {...rule,
+	                    from: {node: entry.nodes[port - 1]}}, adjacency, geometry, used).next().value;
 	                if (!path) return null;
 	                path.forEach(step => used.add(step.index));
 	                branches.push({anchor: {index: part.index, port},
@@ -14985,6 +15237,44 @@
 	    }
 	    if (match.coverAllComponents && used.size !== root.components.length) return null;
 	    return bindings;
+	}
+
+	function orientSharedPathJunctions(root, board, bindings) {
+	    const remap = new Map(), components = root.components.slice();
+	    const branchDirections = new Map();
+	    for (const attachment of board.attachments || []) {
+	        for (const {anchor} of bindings[attachment.source]) {
+	            branchDirections.set(`${anchor.index}:${anchor.port}`, attachment.direction);
+	        }
+	    }
+	    for (const connection of board.connections || []) {
+	        for (const {anchor, end} of bindings[connection.source]) {
+	            branchDirections.set(`${anchor.index}:${anchor.port}`, connection.direction);
+	            branchDirections.set(`${end.index}:${end.port}`, connection.direction);
+	        }
+	    }
+	    for (const path of Object.values(bindings)) for (const {index, inputPort, outputPort} of path) {
+	        if (!outputPort || root.components[index].part.junctionNode === undefined) continue;
+	        const {nodes} = root.components[index];
+	        const unused = nodes.map((_, port) => port + 1).filter(port => port !== inputPort && port !== outputPort);
+	        const down = unused.find(port => branchDirections.get(`${index}:${port}`) === 'down') ?? unused[0];
+	        const order = unused.length === 1 ? [down, inputPort, outputPort] :
+	            [down, inputPort, unused.find(port => port !== down), outputPort];
+	        remap.set(index, order);
+	        components[index] = {...root.components[index], nodes: order.map(port => nodes[port - 1])};
+	    }
+	    if (!remap.size) return root;
+	    const mapped = (index, port) => remap.has(index) && port ? remap.get(index).indexOf(port) + 1 : port;
+	    for (const list of Object.values(bindings)) for (const step of list) {
+	        if (step.inputPort) {
+	            step.inputPort = mapped(step.index, step.inputPort);
+	            step.outputPort = mapped(step.index, step.outputPort);
+	        }
+	        for (const endpoint of [step.anchor, step.end]) {
+	            if (endpoint) endpoint.port = mapped(endpoint.index, endpoint.port);
+	        }
+	    }
+	    return {...root, components};
 	}
 
 	function expandBoardTiles(template, bindings) {
@@ -15688,10 +15978,17 @@
 	        if (bindings.has(slot.name)) continue;
 	        const candidates = root.components.flatMap((entry, index) => {
 	            if (used.has(index) || !acceptsEntry(entry, slot)) return [];
-	            return slotPortBindings(slot.ports, entry.nodes.length).flatMap(ports => {
-	                const tile = board.components.find(component => component.slot === slot.name);
-	                if (!tile || !boardSlotOrientation(entry, ports, tile.directions, geometry)) return [];
-	                const candidate = {index, ports};
+	            const tile = board.components.find(component => component.slot === slot.name);
+	            if (!tile) return [];
+	            const virtual = entry.part.junctionNode !== undefined;
+	            const geometricPorts = virtual && slotPortBindings(slot.ports, entry.nodes.length)
+	                .find(ports => boardSlotOrientation(entry, ports, tile.directions, geometry));
+	            if (virtual && !geometricPorts) return [];
+	            const roles = !virtual ? slot.ports :
+	                Object.fromEntries(Object.keys(slot.ports).map(role => [role, entry.nodes.map((_, port) => port + 1)]));
+	            return slotPortBindings(roles, entry.nodes.length).flatMap(ports => {
+	                if (!virtual && !boardSlotOrientation(entry, ports, tile.directions, geometry)) return [];
+	                const candidate = {index, ports, geometricPorts};
 	                const tentative = new Map([...bindings, [slot.name, candidate]]);
 	                return board.wires.every(wire => {
 	                    const a = slotEndpoint(root, wire.from, tentative), b = slotEndpoint(root, wire.to, tentative);
@@ -15844,6 +16141,18 @@
 	    if (board.layout !== 'relations' && !onGrid(board.origin, board.grid)) boardError('invalid board origin or grid.');
 	    const bindings = bindBoardSlots(root, match.slots, board, geometry);
 	    if (!bindings) return null;
+	    if ([...bindings.values()].some(binding => binding.geometricPorts)) {
+	        const components = root.components.slice();
+	        for (const binding of bindings.values()) {
+	            if (!binding.geometricPorts) continue;
+	            const {index, ports, geometricPorts} = binding, entry = root.components[index];
+	            const nodes = [];
+	            for (const [role, port] of Object.entries(geometricPorts)) nodes[port - 1] = entry.nodes[ports[role] - 1];
+	            components[index] = {...entry, nodes};
+	            binding.ports = geometricPorts;
+	        }
+	        root = {...root, components};
+	    }
 	    if (board.layout === 'relations') {
 	        const entries = new Array(root.components.length);
 	        for (const tile of board.components) {
@@ -15949,8 +16258,6 @@
 	    result.externalPorts = result.externalPorts.map(port => ({...port,
 	        at: reflectBoardPoint(port.at, mirrorX, mirrorY),
 	        ...(port.direction ? {direction: reflectBoardPoint(port.direction, mirrorX, mirrorY)} : {})}));
-	    if (result.junctions) result.junctions = result.junctions.map(junction => ({...junction,
-	        at: reflectBoardPoint(junction.at, mirrorX, mirrorY)}));
 	    if (result.crossings) result.crossings = result.crossings.map(point => reflectBoardPoint(point, mirrorX, mirrorY));
 	    return {...result, definition: {...selected, name: definition.name,
 	        layout: definition.layout || definition.name, board}};
@@ -16103,6 +16410,13 @@
 	        return [primary, ...alternatives].some(choice => matchSchematicBoard(root, choice, geometry, visited));
 	    }
 	    if (definition.board?.automatic || definition.sections || !definition.match) return false;
+	    for (const {root: candidate} of boardJunctionBindings(root, !!definition.match.slots)) {
+	        if (matchesBoundBoard(candidate, definition, geometry)) return true;
+	    }
+	    return false;
+	}
+
+	function matchesBoundBoard(root, definition, geometry) {
 	    const adjacency = boardAdjacency(root, definition, geometry);
 	    if (!adjacency) return false;
 	    if (definition.match.fan) return !!bindBoardFan(root, definition.match.fan, adjacency, geometry);
@@ -16177,14 +16491,28 @@
 	        }
 	        return layoutAutomaticBoard(root, definition, geometry);
 	    }
-	    // A wire box joins two terminals. Junctions belong to component symbols.
+	    for (const {root: candidate, originalNodes} of boardJunctionBindings(root, !!match.slots)) {
+	        try {
+	            const result = placeBoundBoard(candidate, definition, geometry);
+	            if (result) return restoreSharedBoardNodes(result, originalNodes, definition.board);
+	        } catch (error) {
+	            if (!originalNodes.size || !(error instanceof RangeError || error instanceof TypeError &&
+	                error.message.startsWith('Schematic input:'))) throw error;
+	        }
+	    }
+	    return null;
+	}
+
+	function placeBoundBoard(root, definition, geometry) {
+	    const {match} = definition;
 	    const adjacency = boardAdjacency(root, definition, geometry);
 	    if (!adjacency) return null;
 	    if (match.fan) return placeBoardFan(root, definition, adjacency, geometry);
 	    if (match.slots) return placeNamedBoardSlots(root, definition, geometry);
 	    if (definition.board.rows || definition.board.anchors) return placeBoardConnections(root, definition, adjacency, geometry);
 	    const bindings = bindBoardPaths(root, match, adjacency, geometry);
-	    return bindings ? placeBoardPaths(root, definition, bindings, geometry) : null;
+	    return bindings ? placeBoardPaths(orientSharedPathJunctions(root, definition.board, bindings),
+	        definition, bindings, geometry) : null;
 	}
 
 	// Modified: 2026-11-25
@@ -16267,7 +16595,7 @@
 	            const to = ports.to.map(port => externalNodes[port - 1]);
 	            if (region.boundaries.includes(root.externalNodes[0]) && !from.includes(root.externalNodes[0]) ||
 	                root.externalNodes.slice(1).some(node => region.boundaries.includes(node) && !to.includes(node))) continue;
-	            if (!matchSchematicBoard({components, externalNodes}, definition, {...geometry, boards})) continue;
+	            if (!matchSchematicBoard({kind: 'nodal', components, externalNodes}, definition, {...geometry, boards})) continue;
 	            const meanFrom = from.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (from.length || 1);
 	            const meanTo = to.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (to.length || 1);
 	            candidates.push({section: {name, from: nodesValue(from), to: nodesValue(to)},
@@ -16376,12 +16704,69 @@
 	    return null;
 	}
 
-	// Modified: 2026-12-02
+	// Modified: 2026-12-10
 	// Final node-marker selection uses complete routes, after composition/reflection.
 	// Wire points retain layout traversal direction; this is not current direction.
 
 	function pointKey(point) {
 	    return point.join(',');
+	}
+
+	function wireJunctions(wires, terminals) {
+	    const byNode = new Map();
+	    for (const {node, points} of wires) {
+	        if (!byNode.has(node)) byNode.set(node, {segments: [[], []], candidates: new Map(), contacts: new Map()});
+	        const {segments, candidates} = byNode.get(node);
+	        for (let index = 1; index < points.length; index++) {
+	            const a = points[index - 1], b = points[index];
+	            const axis = a[0] === b[0] ? 1 : 0;
+	            if (a[axis] === b[axis]) continue;
+	            segments[axis].push({fixed: a[1 - axis], lo: Math.min(a[axis], b[axis]), hi: Math.max(a[axis], b[axis])});
+	            for (const point of [a, b]) candidates.set(pointKey(point), point);
+	        }
+	    }
+	    for (const {node, at, inward} of terminals) {
+	        const contacts = byNode.get(node)?.contacts;
+	        if (!contacts) continue;
+	        const key = pointKey(at);
+	        if (!contacts.has(key)) contacts.set(key, []);
+	        contacts.get(key).push(inward);
+	    }
+	    const junctions = [];
+	    for (const [node, {segments, candidates, contacts}] of byNode) {
+	        const [horizontal, vertical] = segments;
+	        if ((!horizontal.length || !vertical.length) && !contacts.size) continue;
+	        for (const h of horizontal) for (const v of vertical) {
+	            if (h.lo <= v.fixed && v.fixed <= h.hi && v.lo <= h.fixed && h.fixed <= v.hi) {
+	                const at = [v.fixed, h.fixed];
+	                candidates.set(pointKey(at), at);
+	            }
+	        }
+	        for (const at of candidates.values()) {
+	            // Count directions along the same conductor. Overlapping pieces
+	            // contribute one lead each. A tap can meet a symbol lead directly.
+	            const leads = contacts.get(pointKey(at)) ?? [];
+	            let count = 0;
+	            for (const axis of [0, 1]) {
+	                const along = at[axis], across = at[1 - axis];
+	                const active = segments[axis].filter(({fixed, lo, hi}) => fixed === across && lo <= along && along <= hi);
+	                if (active.some(({lo}) => lo < along) || leads.some(direction => direction[axis] < 0)) count++;
+	                if (active.some(({hi}) => along < hi) || leads.some(direction => direction[axis] > 0)) count++;
+	            }
+	            if (count > 2) junctions.push({node, at});
+	        }
+	    }
+	    return junctions;
+	}
+
+	function anchorJunctionNodeMarkers(nodePoints, junctions) {
+	    const closest = new Map();
+	    for (const {node, at} of junctions) {
+	        const preferred = nodePoints.get(node) ?? at;
+	        const distance = Math.hypot(at[0] - preferred[0], at[1] - preferred[1]);
+	        if (!closest.has(node) || distance < closest.get(node).distance) closest.set(node, {at, distance});
+	    }
+	    for (const [node, {at}] of closest) nodePoints.set(node, at);
 	}
 
 	function wireOrder(a, b) {
@@ -16591,7 +16976,7 @@
 	    return [point[0] + offset[0] + Math.sign(offset[0]) * extra, point[1] + offset[1]];
 	}
 
-	// Modified: 2026-12-03
+	// Modified: 2026-12-10
 
 	const NODE_LABEL_STEP = 20;
 
@@ -16713,7 +17098,7 @@
 	    return horizontal ? 1 : 0;
 	}
 
-	function nodeCandidates(at, axis, id) {
+	function nodeCandidates(at, axis, id, junction) {
 	    const choices = [];
 	    for (let distance = 40; distance <= 1200; distance += NODE_LABEL_STEP) {
 	        const offsets = axis === 1 ? [[0, -distance], [0, distance], [distance, 0], [-distance, 0]] :
@@ -16728,6 +17113,13 @@
 	                    cost: reach + Math.abs(shift) / 2 + rank * NODE_LABEL_STEP / 4});
 	            }
 	        }
+	    }
+	    if (junction) for (const x of [-1, 1]) for (const y of [-1, 1]) {
+	        const offset = [x * 2 * NODE_LABEL_STEP, y * 2 * NODE_LABEL_STEP];
+	        const [labelX, labelY] = nodeLabelPosition(id, at, offset);
+	        const distance = Math.hypot(...offset);
+	        choices.push({x: labelX, y: labelY, distance, cost: distance,
+	            bounds: nodeLabelBounds(id, labelX, labelY)});
 	    }
 	    return choices.sort((a, b) => a.cost - b.cost);
 	}
@@ -16788,10 +17180,11 @@
 	    const captions = graph.labels.slice(0, graph.components.length);
 	    const occupied = graph.components.map(geometry.bounds)
 	        .concat(graph.wires.map(wire => geometry.wireBounds(wire.points)), rectangleEdges(rectangles));
+	    const junctionNodes = new Set(graph.junctions.map(junction => junction.node));
 	    const nodeTasks = graph.nodes.map(node => {
 	        const axis = wireAxis(graph, node);
 	        return {role: 'node', family: '', axis, anchor: node.at, node,
-	            candidates: nodeCandidates(node.at, axis, node.id)};
+	            candidates: nodeCandidates(node.at, axis, node.id, junctionNodes.has(node.id))};
 	    }).sort((a, b) => compareDrawingPosition(a.anchor, b.anchor));
 	    const numbers = chooseAligned(nodeTasks, occupied, geometry);
 	    const numberBounds = nodeTasks.map(task => {
@@ -16871,7 +17264,7 @@
 	    }).join('');
 	}
 
-	// Modified: 2026-12-08
+	// Modified: 2026-12-10
 
 	const GRID = 10;
 	// Keep annotation search coverage tied to text size, independently of placement resolution.
@@ -16942,14 +17335,14 @@
 	}
 
 	function schematicDots(value) {
-	    const defaults = {ports: true, nodes: true, terminals: false};
+	    const defaults = {ports: true, nodes: true, terminals: false, junctions: true};
 	    if (value === undefined) return defaults;
 	    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-	        throw new TypeError('schematic() dots must be an object with boolean ports, nodes and terminals options.');
+	        throw new TypeError('schematic() dots must be an object with boolean ports, nodes, terminals and junctions options.');
 	    }
 	    for (const [key, enabled] of Object.entries(value)) {
 	        if (!Object.prototype.hasOwnProperty.call(defaults, key) || typeof enabled !== 'boolean') {
-	            throw new TypeError('schematic() dots accepts only boolean ports, nodes and terminals options.');
+	            throw new TypeError('schematic() dots accepts only boolean ports, nodes, terminals and junctions options.');
 	        }
 	    }
 	    return {...defaults, ...value};
@@ -17792,6 +18185,13 @@
 	    const nodePoints = placeBoardNodeMarkers(authoredLayout ?
 	        {...result, externalPorts: externalPorts.filter(port => !port.onWire)} : result, crossingGeometry.crossovers);
 	    externalPorts.forEach(port => { if (port.onWire) port.at = nodePoints.get(port.node).slice(); });
+	    const terminals = placements.flatMap(placement => {
+	        const symbol = symbolForSchematicEntry({part: placement.part, nodes: placement.ports});
+	        const outward = componentLeadDirections(placement, symbol);
+	        return placement.ports.map(({node, at, port}) => ({node, at, inward: outward[port - 1].map(value => -value)}));
+	    });
+	    const junctions = wireJunctions(wires, terminals);
+	    anchorJunctionNodeMarkers(nodePoints, junctions);
 	    const {board} = shapeDefinition;
 	    const labelTasks = placements.map(placement => {
 	        const label = componentLabel(placement.part, placement.id, digits);
@@ -17827,8 +18227,9 @@
 	    const annotationChoices = choices.slice(0, labelTasks.length).concat(choices.slice(labelTasks.length + nodeIds.length));
 	    const annotations = labelTasks.concat(portTasks).map((task, index) => ({text: task.text, ...(task.lines && {lines: task.lines}),
 	        at: [annotationChoices[index].x, annotationChoices[index].y]}));
-	    const boxes = boardBoxes(placements, wires, externalPorts, board);
-	    if (!boxes) return null;
+	    const wireAndSymbolBoxes = boardBoxes(placements, wires, externalPorts, board);
+	    if (!wireAndSymbolBoxes) return null;
+	    const boxes = addJunctionBoxes(wireAndSymbolBoxes, result.junctionBoxes ?? junctions);
 	    const allPoints = placements.flatMap(placement => placement.ports.map(port => port.at))
 	        .concat(wires.flatMap(wire => wire.points), nodes.flatMap(node => [node.at, node.numberAt]),
 	            choices.slice(labelTasks.length, labelTasks.length + nodeIds.length).flatMap(label =>
@@ -17844,7 +18245,7 @@
 	        ...(shapeDefinition.variant ? {pattern: shapeDefinition.variant} : {}),
 	        ...(result.sections ? {shapes: result.sections.map(({name, from, to}) => ({name, from, to}))} : {}),
 	        cells: result.cells ?? placements.length, viewBox: [minX, minY, maxX - minX, maxY - minY],
-	        components: placements, nodes, wires, ...(result.junctions ? {junctions: result.junctions} : {}),
+	        components: placements, nodes, wires, junctions,
 	        ...crossingGeometry, labels: annotations, externalPorts,
 	        board: {grid: GRID, interpreter: shapeDefinition.interpreter || 'ORI', version: shapeDefinition.version,
 	            ...(result.sections ? {sections: result.sections} : {}),
@@ -17886,7 +18287,7 @@
 	        if (!measured.has(part)) measured.set(part, measureCascadeStage(part, digits));
 	        return measured.get(part);
 	    }), digits);
-	    const result = {grid: GRID, placements: [], wires: [], junctions: [], crossovers: [], crossings: [],
+	    const result = {grid: GRID, placements: [], wires: [], junctionBoxes: [], crossovers: [], crossings: [],
 	        nodePoints: new Map(layout.nodes.map((at, index) => [index + 1, at])),
 	        externalPorts: layout.externalPorts};
 	    const stageNames = new Set(layout.placements.flatMap(({section}) => section?.components.map(part => part.id) ?? []));
@@ -17938,8 +18339,8 @@
 	            importedWires.push(placedWire);
 	            if (!section.leads.some(lead => lead.wire === wire)) result.wires.push(placedWire);
 	        }
-	        result.junctions.push(...(section.junctions ?? []).map(junction =>
-	            ({...junction, node: localNodes.get(junction.node), at: point(junction.at)})));
+	        result.junctionBoxes.push(...section.board.boxes.filter(box => box.kind === 'junction').map(box =>
+	            ({node: localNodes.get(box.node), at: point(box.at)})));
 	        result.crossings.push(...section.crossings.map(point));
 	        result.crossovers.push(...(section.crossovers ?? []).map(crossing => ({...crossing, at: point(crossing.at),
 	            vertical: angle % 180 ? !crossing.vertical : crossing.vertical,
@@ -17983,6 +18384,25 @@
 	    if (minY === maxY) return [minX, minY - halfWidth, maxX, maxY + halfWidth];
 	    if (minX === maxX) return [minX - halfWidth, minY, maxX + halfWidth, maxY];
 	    return [minX - halfWidth, minY - halfWidth, maxX + halfWidth, maxY + halfWidth];
+	}
+
+	function addJunctionBoxes(boxes, junctions = []) {
+	    if (!junctions.length) return boxes;
+	    const byNode = new Map();
+	    for (const {node, at} of junctions) {
+	        if (!byNode.has(node)) byNode.set(node, new Set());
+	        byNode.get(node).add(at.join(','));
+	    }
+	    const fitted = boxes.map(box => {
+	        const taps = byNode.get(box.node);
+	        if (box.kind !== 'wire' || !taps || box.points.length !== 2) return box;
+	        const points = box.points.map((at, index) => taps.has(at.join(',')) ?
+	            at.map((value, axis) => value + Math.sign(box.points[1 - index][axis] - value) * GRID) : at);
+	        const length = Math.abs(points[1][0] - points[0][0]) + Math.abs(points[1][1] - points[0][1]);
+	        return {...box, points, tile: {...box.tile, length}, bounds: boardWireBounds(points)};
+	    });
+	    return fitted.concat(junctions.map(({node, at: [x, y]}) => ({kind: 'junction', node, at: [x, y],
+	        bounds: [x - GRID, y - GRID, x + GRID, y + GRID]})));
 	}
 
 	function boardBoxes(placements, wires, externalPorts, board, boundsFor = treeLayoutBounds) {
@@ -18279,10 +18699,12 @@
 	        `<path d="M${x} ${y - 10} L${x} ${y + 10}"/>` :
 	        `<rect x="${x - 8}" y="${y - 7}" width="16" height="14" fill="#ffffff" stroke="none"/>` +
 	        `<path d="M${x - 10} ${y} L${x + 10} ${y}"/>`).join('');
-	    // Junctions come from wire connectivity, never from a route's number of bends.
-	    const junctions = (graph.junctions || []).map(junction =>
-	        schematicDot(junction.at, 'junction')).join('');
-	    const ports = dots.ports ? graph.externalPorts.map(port => schematicDot(port.at, 'port')).join('') : '';
+	    const junctionNodes = new Set(graph.junctions.map(({node}) => node));
+	    const visibleJunctions = dots.junctions ? graph.junctions : [];
+	    const junctionPositions = new Set(visibleJunctions.map(({at}) => at.join(',')));
+	    const junctions = visibleJunctions.map(({at}) => schematicDot(at, 'junction')).join('');
+	    const ports = dots.ports ? graph.externalPorts.filter(({at}) => !junctionPositions.has(at.join(',')))
+	        .map(port => schematicDot(port.at, 'port')).join('') : '';
 	    const symbols = graph.components.map(placement => {
 	        const symbol = placement.symbol === 'nodal' ? nodalBlockSymbol(placement.portCount) :
 	            schematicSymbols[placement.symbol];
@@ -18291,7 +18713,10 @@
 	        const scaleY = placement.mirrorY ? -1 : 1;
 	        const transform = `translate(${placement.at[0]} ${placement.at[1]}) rotate(${placement.rotation}) ` +
 	            `scale(${scaleX} ${scaleY}) translate(${-source[0]} ${-source[1]})`;
-	        const terminals = dots.terminals ? symbol.ports.map(point => schematicDot(point, 'terminal')).join('') : '';
+	        const terminals = dots.terminals ? placement.ports.filter(({node, at}) =>
+	            !junctionPositions.has(at.join(',')) && graph.wires.some(wire => wire.node === node &&
+	                wire.points.some(point => point[0] === at[0] && point[1] === at[1])))
+	            .map(({port}) => schematicDot(symbol.ports[port - 1], 'terminal')).join('') : '';
 	        const identity = graph.kind === 'schematic-input' ? ` id="component-${escapeXml(placement.id)}" data-component="${escapeXml(placement.id)}"` : '';
 	        return `<g${identity} transform="${transform}" fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${symbol.geometry}${terminals}</g>`;
 	    }).join('');
@@ -18300,7 +18725,7 @@
 	        graph.externalPorts.forEach(port => dotExclusions.add(port.at.join(',')));
 	    }
 	    const nodes = graph.nodes.map(node => {
-	        const dot = dots.nodes && graph.showNodeDots !== false && !dotExclusions.has(node.at.join(',')) ?
+	        const dot = dots.nodes && !junctionNodes.has(node.id) && graph.showNodeDots !== false && !dotExclusions.has(node.at.join(',')) ?
 	            schematicDot(node.at, 'node') : '';
 	        return dot + (showNodeNumbers ? nodeLabelSvg(node) : '');
 	    }).join('');
@@ -18440,6 +18865,7 @@
 	    if (!mount) throw new TypeError('schematic() mount was not found.');
 	    const container = document.createElement('div');
 	    if (options.containerId) container.id = options.containerId;
+	    container.style.display = 'block';
 	    container.style.position = 'relative';
 	    const toolbar = document.createElement('div');
 	    toolbar.style.display = 'flex';
@@ -18454,6 +18880,8 @@
 	    svg.style.display = 'block';
 	    svg.style.maxWidth = 'none';
 	    sizeSchematicSvg(svg, 1);
+	    toolbar.style.width = '100%';
+	    toolbar.style.maxWidth = svg.style.width;
 	    const button = document.createElement('button');
 	    button.setAttribute('aria-label', 'Copy PNG');
 	    styleSchematicButton(button);
@@ -18471,7 +18899,7 @@
 	    saveButton.textContent = 'Save SVG';
 	    saveButton.setAttribute('aria-label', 'Save SVG');
 	    styleSchematicButton(saveButton);
-	    saveButton.addEventListener('click', saveSchematicSvg.bind(null, markup));
+	    saveButton.addEventListener('click', saveSvg.bind(null, markup, 'schematic.svg'));
 	    toolbar.appendChild(saveButton);
 	    container.appendChild(toolbar);
 	    if (model.graph.unresolvedRoutes?.length) {
@@ -18480,7 +18908,7 @@
 	        const [{node, terminals}, ...remaining] = model.graph.unresolvedRoutes;
 	        const next = terminals.length === 1 ? `from ${terminals[0]} to its open end` :
 	            terminals.length === 2 ? `${terminals[0]} to ${terminals[1]}` : `junction at ${terminals.join(', ')}`;
-	        const instruction = terminals.length > 2 ? ' Add a Tee to route this junction.' : '';
+	        const instruction = terminals.length > 2 ? ' Add a straight rail and junction routes, or draw a Tee.' : '';
 	        status.textContent = `Partial schematic. Next wire: ${next} (node ${node}).${instruction}` +
 	            (remaining.length ? ` Other unresolved wires: ${remaining.length}.` : '');
 	        container.appendChild(status);
@@ -18492,15 +18920,6 @@
 	            .observe(viewport);
 	    }
 	    return {svg, svgText: markup, graph: model.graph, topology: model.topology, detected: model.detected, error: null};
-	}
-
-	function saveSchematicSvg(markup) {
-	    const url = URL.createObjectURL(new Blob([markup], {type: 'image/svg+xml;charset=utf-8'}));
-	    const link = document.createElement('a');
-	    link.href = url;
-	    link.download = 'schematic.svg';
-	    link.click();
-	    setTimeout(URL.revokeObjectURL.bind(URL, url), 0);
 	}
 
 	function schematicErrorMount(options) {
@@ -18517,6 +18936,7 @@
 	            const mount = schematicErrorMount(options);
 	            const message = document.createElement('div');
 	            message.setAttribute('role', 'alert');
+	            message.style.display = 'block';
 	            message.style.fontFamily = 'Arial, Helvetica, sans-serif';
 	            message.style.padding = '12px';
 	            message.style.border = '1px solid currentColor';
@@ -18529,7 +18949,14 @@
 	    return {svg: null, svgText: null, graph: null, topology: null, detected, error: failure};
 	}
 
-	function schematic(circuit, options = {}) {
+	function schematic(circuit = {
+	    paths: [
+	        'R1, R(75 Ω) 1 2',
+	        'L1, L(5 nH) 2 3',
+	        'C1, C(1 pF) 3 4',
+	        ['out', 1, 4]
+	    ]
+	}, options = {}) {
 	    let detected = null;
 	    try {
 	        detected = detectedShapes(circuit);
@@ -18539,7 +18966,7 @@
 	    }
 	}
 
-	// Modified: 2026-11-26
+	// Modified: 2026-12-09
 
 	function smithChart(options = {}) {
 		// ======== Options & defaults ========
@@ -18669,7 +19096,8 @@
 		const container = select(mount)
 			.append('div')
 			.style('position', 'relative')
-			.style('display', 'inline-block')
+			.style('display', 'block')
+			.style('width', `${width + 10}px`)
 			.style('max-width', '100%')
 			.style('box-sizing', 'border-box')
 			.style('padding', '5px')
@@ -18679,6 +19107,7 @@
 			.attr('id', containerId || null)
 			.attr('class', 'smith-chart-container');
 
+		const toolbar = appendChartToolbar(container);
 		const svg = container.append('svg')
 			.attr('width', width)
 			.attr('height', height)
@@ -18701,27 +19130,7 @@
 			.attr('fill', effectiveBackgroundColor === 'transparent' ? 'none' : effectiveBackgroundColor)
 			.attr('class', 'smith-chart-background');
 
-		container.style('position', 'relative');
-
-		const button = container.append('button')
-			.attr('aria-label', 'Copy PNG')
-			.style('position', 'absolute')
-			.style('top', '5px')
-			.style('right', '5px')
-			.style('background', 'none')
-			.style('border', 'none')
-			.style('padding', '4px 8px')
-			.style('cursor', 'pointer')
-			.style('display', 'inline-flex')
-			.style('align-items', 'center')
-			.style('gap', '4px')
-			.style('border-radius', '6px')
-			.style('font-family', fontFamily)
-			.style('font-size', `${effectiveFontSize}px`)
-			.on('mouseover', function () { select(this).style('background', '#ccf2ff'); })
-			.on('mouseout', function () { select(this).style('background', 'none'); })
-			.on('mousedown', function () { select(this).style('background', '#00ace6'); })
-			.on('mouseup', function () { select(this).style('background', '#ccf2ff'); });
+		const button = appendChartButton(toolbar, 'Copy PNG');
 
 		button.html(`
             <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
@@ -18739,6 +19148,7 @@
 
 		// New button function fire
 		button.on('click', copyPNG);
+		appendSaveSvgButton(toolbar, svg.node(), 'smith-chart.svg');
 
 		function copyPNG() {
 			if (!navigator.clipboard || !window.ClipboardItem) {
@@ -18747,7 +19157,7 @@
 			}
 
 			const pngBlob = new Promise((resolve, reject) => {
-				const svgElement = container.node().querySelector('svg');
+				const svgElement = svg.node();
 				const svgString = new XMLSerializer().serializeToString(svgElement);
 				const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
 				const url = URL.createObjectURL(svgBlob);
@@ -19009,7 +19419,7 @@
 	// Modified: 2026-11-09
 	const version = '0.49.0';
 
-	// Modified: 2026-11-21
+	// Modified: 2026-12-09
 
 	function isComplex(value) {
 		return value !== null && typeof value === 'object' &&
@@ -19066,9 +19476,8 @@
 		return table;
 	}
 
-	function log(input, options = {}) {
+	function log(input = 'Hello, nPort!', options = {}) {
 		var pre = document.createElement('pre');
-		pre.className = 'outputSection remove';
 
 		if (typeof input === 'string' || typeof input === 'number' || typeof input === 'boolean') {
 			pre.textContent = typeof input === 'number' ? input.toPrecision(4) : String(input);
@@ -19111,14 +19520,18 @@
 				throw new TypeError('nP.log(): mount must be a CSS selector or DOM element.');
 			}
 		} else {
-			destination = document.getElementsByClassName('outputBox')[0] || document.body;
+			destination = document.body;
 		}
 
-		destination.appendChild(pre);
+		var container = document.createElement('div');
+		container.className = 'outputSection remove';
+		container.style.display = 'block';
+		container.appendChild(pre);
+		destination.appendChild(container);
 		return pre;
 	}
 
-	// Modified: 2026-11-26
+	// Modified: 2026-12-09
 
 	function lineTable(options = {}) {
 			// ======== Options & defaults ========
@@ -19173,7 +19586,7 @@
 				showWHAlert = false, // true => alert width/height
 				columnWidth = 100,
 				rowHeight = 20,
-				margin = { top: 72, right: 20, bottom: 20, left: 20 }
+				margin = { top: 28, right: 20, bottom: 20, left: 20 }
 			} = options;
 
 			const tables = normalizeInputTables(inputTable, 'lineTable', 'table');
@@ -19233,11 +19646,9 @@
 			const tableWidth = totalCols * (columnWidth + 3) + 1;
 			const tableHeight = totalRows * (rowHeight + 1) + (tablesCount - 1) + 1;
 			const titleWidth = effectiveTitle ? effectiveTitle.length * effectiveFontSize * 0.65 : 0;
-			const controlsWidth = isNarrowViewport ? 40 : 130;
-			const minOuterWidth = Math.ceil(titleWidth + controlsWidth + 10);
+			const minOuterWidth = Math.ceil(titleWidth + 10);
 			const outerWidth = Math.max(margin.left + tableWidth + margin.right, minOuterWidth);
-			const scrollTable = measuredMountWidth > 0 && outerWidth > measuredMountWidth;
-			const layoutTop = Math.max(margin.top, 72);
+			const layoutTop = Math.max(margin.top, effectiveTitle ? effectiveFontSize + 8 : 0);
 			const outerHeight = layoutTop + tableHeight + margin.bottom;
 
 			if (showWHAlert) {
@@ -19262,11 +19673,11 @@
 					.append('div')
 					.attr('id', containerId || null)
 					.attr('class', 'line-table-container')
-					.style('display', scrollTable ? 'block' : 'inline-block')
-					.style('position', 'relative')        // anchor for absolute button
-					.style('width', scrollTable ? '100%' : null)
+					.style('display', 'block')
+					.style('position', 'relative')
+					.style('width', `${outerWidth}px`)
 					.style('max-width', '100%')
-					.style('overflow-x', scrollTable ? 'auto' : null)
+					.style('overflow-x', 'auto')
 					.style('box-sizing', 'border-box')
 					.style('font-family', fontFamily)
 					.style('font-size', `${effectiveFontSize}px`)
@@ -19370,27 +19781,10 @@
 				}
 			}
 
-			// ======== Button (direct child of container) ========
-			const button = container.append('button')
-				//.attr('id', 'copyImage')
-				.attr('aria-label', 'Copy PNG')
-				.style('position', 'absolute')
-				.style('top', '5px')
-				.style('right', '5px')
-				.style('background', 'none')
-				.style('border', 'none')
-				.style('padding', '4px 8px')
-				.style('cursor', 'pointer')
-				.style('display', 'inline-flex')
-				.style('align-items', 'center')
-				.style('gap', '4px')
-				.style('border-radius', '6px')
-				.style('font-family', fontFamily)
-				.style('font-size', `${effectiveFontSize}px`)
-				.on('mouseover', function () { select(this).style('background', '#ccf2ff'); })  //#ccf2ff
-				.on('mouseout', function () { select(this).style('background', 'none'); })
-				.on('mousedown', function () { select(this).style('background', '#00ace6'); })  //#00ace6
-				.on('mouseup', function () { select(this).style('background', '#ccf2ff'); })
+			const toolbar = appendChartToolbar(container)
+				.style('position', 'sticky')
+				.style('left', '0');
+			const button = appendChartButton(toolbar, 'Copy PNG')
 				.on('click', copyPNG);
 
 			button.html(`
@@ -19407,25 +19801,7 @@
 				.style('white-space', 'nowrap')
 				.style('padding', '4px 8px');
 
-			const csvBtn = container.append('button')
-				.attr('aria-label', 'Copy CSV')
-				.style('position', 'absolute')
-				.style('top', '37px')
-				.style('right', '5px')
-				.style('background', 'none')
-				.style('border', 'none')
-				.style('padding', '4px 8px')
-				.style('cursor', 'pointer')
-				.style('display', 'inline-flex')
-				.style('align-items', 'center')
-				.style('font-family', fontFamily)
-				.style('font-size', `${effectiveFontSize}px`)
-				.style('gap', '4px')
-				.style('border-radius', '6px')
-				.on('mouseover', function () { select(this).style('background', '#ccf2ff'); })
-				.on('mouseout', function () { select(this).style('background', 'none'); })
-				.on('mousedown', function () { select(this).style('background', '#00ace6'); })
-				.on('mouseup', function () { select(this).style('background', '#ccf2ff'); })
+			const csvBtn = appendChartButton(toolbar, 'Copy CSV')
 				.on('click', copyCSV);
 
 			csvBtn.html([
@@ -19453,12 +19829,13 @@
 					.attr('viewBox', `0 0 ${outerWidth} ${outerHeight}`)
 					.attr('preserveAspectRatio', 'xMinYMin meet')
 					.style('display', 'block')
-					.style('width', scrollTable ? `${outerWidth}px` : '100%')
-					.style('max-width', scrollTable ? 'none' : `${outerWidth}px`)
+					.style('width', `${outerWidth}px`)
+					.style('max-width', 'none')
 					.style('height', 'auto')
 					.style('font-family', fontFamily)
 					.style('font-size', `${effectiveFontSize}px`)
 					.style('background-color', effectiveBackgroundColor === 'transparent' ? 'transparent' : effectiveBackgroundColor);
+			appendSaveSvgButton(toolbar, svg.node(), 'line-table.svg');
 
 				const tableBackground = svg.insert('rect', ':first-child')
 					.attr('x', 0)
@@ -19480,7 +19857,7 @@
 			// Title
 			const txtTableTitle = svg.append('text')
 					.attr('x', 2)
-					.attr('y', 18)
+					.attr('y', effectiveFontSize + 4)
 					.style('visibility', titleVisible)
 					.style('font', `${effectiveFontSize}px ${fontFamily}`)
 					.style('user-select', 'none')
@@ -25879,7 +26256,7 @@
 		return junction;
 	}
 
-	// Modified: 2026-12-04
+	// Modified: 2026-12-10
 	// Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 
 	function drawingSuffix(fields, name, portCount) {
@@ -25923,6 +26300,7 @@
 
 	function validateConnectionLabels(connections) {
 	    const labels = new Map();
+	    const junctions = new Map();
 	    connections.forEach((row, rowIndex) => {
 	        for (const node of row.slice(1)) {
 	            validateDcNode(node);
@@ -25934,14 +26312,15 @@
 	    });
 	    for (const [node, entry] of labels) {
 	        const label = JSON.stringify(node);
-	        if (entry.count !== 2) {
-	            throw new RangeError('nodal() label ' + label + ' appears ' + entry.count +
-	                ' times; each label must appear exactly twice. Use an explicit Tee(), Tee4() or Tee5() for branches.');
-	        }
 	        if (entry.outputs > 1) {
-	            throw new RangeError('nodal() output label ' + label + ' must connect one component terminal to one output port.');
+	            throw new RangeError('nodal() output label ' + label + ' must be unique.');
 	        }
+	        if (entry.count < 2) {
+	            throw new RangeError('nodal() label ' + label + ' appears once; each label needs at least two connections.');
+	        }
+	        if (entry.count > 2) junctions.set(node, entry.count);
 	    }
+	    return junctions;
 	}
 
 	function nodalConnections(input) {
@@ -25978,8 +26357,8 @@
 	    }
 	    if (!connections.length) throw new TypeError('nodal() requires at least one component row.');
 	    connections.push(output.slice());
-	    validateConnectionLabels(connections);
-	    return {connections, groups, placements, alignments, crossovers, signalOptions};
+	    const junctions = validateConnectionLabels(connections);
+	    return {connections, junctions, groups, placements, alignments, crossovers, signalOptions};
 	}
 
 	// Modified: 2026-12-04
@@ -26074,7 +26453,7 @@
 	    return network;
 	}
 
-	// Modified: 2026-12-04
+	// Modified: 2026-12-10
 	var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
@@ -26109,7 +26488,38 @@
 		return nodalNetwork({...normalized, connections, signalOptions: undefined});
 	}
 
-	function nodalRf(componentConnections) {
+	function idealJunction(size, reference) {
+		const transmission = complex(2 / size, 0);
+		const reflection = complex(2 / size - 1, 0);
+		const entries = Array.from({length: size * size}, (_, index) =>
+			index % (size + 1) === 0 ? reflection : transmission);
+		const junction = new nPort();
+		junction.setspars(reference.spars.map(([frequency]) => [frequency, ...entries]));
+		junction.setglobal(reference.global);
+		return junction;
+	}
+
+	function pairRfConnections(connections, junctions) {
+		if (!junctions.size) return connections;
+		// Gupta's matrix needs pairwise legs. Keep synthetic ports after the real
+		// components so their DC and nonlinear placement indices still agree.
+		const legs = new Map(Array.from(junctions.keys(), node => [node, []]));
+		const paired = connections.map(([part, ...nodes]) => [part, ...nodes.map(node => {
+			const branches = legs.get(node);
+			if (!branches) return node;
+			const leg = Symbol();
+			branches.push(leg);
+			return leg;
+		})]);
+		const output = paired.pop();
+		const reference = connections[0][0];
+		for (const [node, size] of junctions) paired.push([idealJunction(size, reference), ...legs.get(node)]);
+		paired.push(output);
+		return paired;
+	}
+
+	function nodalRf(connections, junctions) {
+		var componentConnections = pairRfConnections(connections, junctions);
 		var i = 0, j, k, row = 0, col = 0, offset = 0, base = 0;
 		var networkSpars = componentConnections[0][0].spars.map(function (row) {
 			return [row[0]];
@@ -26245,7 +26655,7 @@
 		var first = componentConnections[0][0];
 		// A closed circuit has no RF waves to solve. Keep its frequency rows and
 		// electrical topology even when the enclosed RF system would be singular.
-		var network = externalNodes.length ? nodalRf(componentConnections) : new nPort();
+		var network = externalNodes.length ? nodalRf(componentConnections, normalized.junctions) : new nPort();
 		if (!externalNodes.length) {
 			network.setspars(first.spars.map(row => [row[0]]));
 			network.setglobal(first.global);
@@ -26266,7 +26676,7 @@
 			return {part: entry[0], nodes: entry.slice(1)};
 		}), externalNodes, normalized.groups, network.global);
 		var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
-			groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
+			junctions: normalized.junctions, groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
 			crossovers: normalized.crossovers};
 		network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 			rebuildNodal.bind(null, recipe));

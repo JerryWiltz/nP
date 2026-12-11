@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -14,7 +14,7 @@
     <div id="singleSchematic"></div>
     <h2>Detector and reference with shared bias</h2>
     <p>The DC measurement is detector minus reference. Both junctions share the 1 V supply and 10 kΩ bias resistor.</p>
-    <p>Both drawings use automatically detected detector shapes. <strong>Fit drawing</strong> shows the complete view.</p>
+    <p><strong>Fit drawing</strong> shows the complete view.</p>
     <div id="differentialSchematic"></div>
     <h2>Detected output</h2>
     <script>
@@ -24,8 +24,6 @@
         nP.global.Temp = 300.15;
 
         var d1 = nP.D({model: 'SMS7630', temperature: 300.15});
-        var t1 = nP.Tee();
-        var t2 = nP.Tee();
         var l1 = nP.L(1e-6);
         var c1 = nP.C(1e-9);
         var c2 = nP.C(100e-12);
@@ -33,16 +31,14 @@
         var ground = nP.Short();
         var inputPowers = {start: -90, stop: -60, points: 7};
         var detector = nP.nodal(
-            ['C1', c1, 'rf', 'input', 'C1.1 left port 1'],
-            ['TEE1', t1, 'choke', 'input', 'anode', 'TEE1.2 left C1.2'],
-            ['L1', l1, 'choke', 'return', 'L1.1 up TEE1.1'],
+            ['C1', c1, 'rf', 'input', 'C1.1 left port 1', 'C1.2 right D1.1'],
+            ['L1', l1, 'input', 'return', 'junction input down L1.1'],
             ['SHORT1', ground, 'return', 'SHORT1.1 up L1.2'],
-            ['D1', d1, 'anode', 'cathode', 'D1.1 left TEE1.3'],
-            ['TEE2', t2, 'cathode', 'load', 'bypass', 'TEE2.1 up corner left D1.2', 'TEE2.2 mirror'],
-            ['R1', r1, 'load', 'ground', 'R1.1 up corner right TEE2.2'],
+            ['D1', d1, 'input', 'load', 'D1.2 right C2.1'],
+            ['R1', r1, 'load', 'ground', 'junction load down R1.1'],
             ['SHORT2', ground, 'ground', 'SHORT2.1 up R1.2'],
-            ['C2', c2, 'bypass', 'capGround', 'C2.1 up corner left TEE2.3'],
-            ['SHORT3', ground, 'capGround', 'SHORT3.1 up C2.2'],
+            ['C2', c2, 'load', 'capGround', 'C2.2 right corner down SHORT3.1'],
+            ['SHORT3', ground, 'capGround'],
             ['out', 'rf'],
             {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
                 outputNodes: ['load', 'ground']}}}
@@ -65,36 +61,26 @@
         var c3 = nP.C(1e-9);
         var c4 = nP.C(100e-12);
         var c5 = nP.C(100e-12);
-        var t3 = nP.Tee();
-        var t4 = nP.Tee();
-        var t5 = nP.Tee();
-        var t6 = nP.Tee();
-        var t7 = nP.Tee();
         var c6 = nP.C(10e-9);
         var differentialDetector = nP.nodal(
-            [v1, 'supplyTap', 'supplyGround'],
-            [ground, 'supplyGround'],
-            [t7, 'supplyTap', 'supply', 'decouple'],
-            [c6, 'decouple', 'decoupleGround'],
-            [ground, 'decoupleGround'],
-            [r2, 'supply', 'rail'],
-            [t3, 'rail', 'feed1', 'feed2'],
-            [l2, 'feed1', 'bias1'],
-            [l3, 'feed2', 'anode2'],
-            [c3, 'rf', 'input'],
-            [t4, 'bias1', 'input', 'anode1'],
-            [d2, 'anode1', 'cathode1'],
-            [t5, 'cathode1', 'detector', 'bypass1'],
-            [r3, 'detector', 'ground1'],
-            [ground, 'ground1'],
-            [c4, 'bypass1', 'capGround1'],
-            [ground, 'capGround1'],
-            [d3, 'anode2', 'cathode2'],
-            [t6, 'cathode2', 'reference', 'bypass2'],
-            [r4, 'reference', 'ground2'],
-            [ground, 'ground2'],
-            [c5, 'bypass2', 'capGround2'],
-            [ground, 'capGround2'],
+            ['V1', v1, 'supplyTap', 'supplyGround', 'V1.1 right R2.1', 'V1.2 left corner down S1.1'],
+            ['S1', ground, 'supplyGround'],
+            ['C6', c6, 'supplyTap', 'decoupleGround', 'junction supplyTap up C6.1', 'C6.2 up S2.1'],
+            ['S2', ground, 'decoupleGround'],
+            ['R2', r2, 'supplyTap', 'rail', 'R2.2 right L3.1'],
+            ['L2', l2, 'rail', 'bias1', 'junction rail down L2.1', 'L2.2 down junction bias1'],
+            ['L3', l3, 'rail', 'anode2', 'L3.2 right D3.1'],
+            ['C3', c3, 'rf', 'bias1', 'C3.2 right D2.1'],
+            ['D2', d2, 'bias1', 'detector', 'D2.2 right C4.1'],
+            ['R3', r3, 'detector', 'ground1', 'junction detector down R3.1', 'R3.2 down S3.1'],
+            ['S3', ground, 'ground1'],
+            ['C4', c4, 'detector', 'capGround1', 'C4.2 right corner down S4.1'],
+            ['S4', ground, 'capGround1'],
+            ['D3', d3, 'anode2', 'reference', 'D3.2 right C5.1'],
+            ['R4', r4, 'reference', 'ground2', 'junction reference up R4.1', 'R4.2 up S5.1'],
+            ['S5', ground, 'ground2'],
+            ['C5', c5, 'reference', 'capGround2', 'C5.2 right corner up S6.1'],
+            ['S6', ground, 'capGround2'],
             ['out', 'rf'],
             {analysis: {detection: {frequencyHz: 1e9, inputPowerDbm: inputPowers,
                 outputNodes: ['detector', 'reference']}}}

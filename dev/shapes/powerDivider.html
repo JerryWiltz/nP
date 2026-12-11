@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -40,8 +40,7 @@
   <section>
     <h2>Divider followed by a combiner and ladder — one nodal network</h2>
     <p>Nodes 40 and 41 connect the two paths; node 50 joins the combiner to the LC
-      ladder. All seventeen component occurrences belong to one nodal call, guided
-      by three shapes. The ladder values illustrate layout rather than a tuned filter.</p>
+      ladder. All twelve components belong to one nodal call. Route sentences place the junctions. The ladder values illustrate layout rather than a tuned filter.</p>
     <div id="divider-combiner"></div>
     <p>Independent detection:</p>
     <div id="divider-combiner-detected"></div>
@@ -66,21 +65,19 @@
     g.Ro = 50;
 
     var inputTee = nP.Tee();
-    var upperTee = nP.Tee();
-    var lowerTee = nP.Tee();
     // One quarter wavelength in free space at 2 GHz, in meters.
     var quarterWaveLength = 0.03747405725;
     var upperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var lowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r1 = nP.R(100);
     var idealDivider = nP.nodal(
-      [inputTee, 1, 10, 11],
-      [upperLine, 10, 20],
-      [lowerLine, 11, 21],
-      [upperTee, 30, 20, 2],
-      [lowerTee, 31, 21, 3],
-      [r1, 30, 31],
-      ['out', 1, 2, 3]
+      ['T1', inputTee, 1, 10, 11,
+        'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+      ['TL1', upperLine, 10, 2, 'TL1.2 right port 2'],
+      ['TL2', lowerLine, 11, 3, 'TL2.2 right port 3'],
+      ['R1', r1, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R1', 'alignY']
     );
     var idealDividerDrawing = nP.schematic(idealDivider, {
       mount: '#ideal-divider'
@@ -112,8 +109,6 @@
 
     // Multiple series components with unequal arm lengths
     var extendedInputTee = nP.Tee();
-    var extendedUpperTee = nP.Tee();
-    var extendedLowerTee = nP.Tee();
     var upperLine1 = nP.Tlin(70.7, 0.01);
     var upperLine2 = nP.Tlin(70.7, 0.02);
     var lowerLine1 = nP.Tlin(70.7, 0.03);
@@ -121,16 +116,15 @@
     var c1 = nP.C(2e-12);
     var r4 = nP.R(100);
     var extendedDivider = nP.nodal(
-      [extendedInputTee, 1, 10, 11],
-      [upperLine1, 10, 12],
-      [r3, 12, 13],
-      [upperLine2, 13, 20],
-      [lowerLine1, 11, 14],
-      [c1, 14, 21],
-      [extendedUpperTee, 30, 20, 2],
-      [extendedLowerTee, 31, 21, 3],
-      [r4, 30, 31],
-      ['out', 1, 2, 3]
+      ['T1', extendedInputTee, 1, 10, 11, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL3.1'],
+      ['TL1', upperLine1, 10, 12, 'TL1.2 right R1.1'],
+      ['R1', r3, 12, 13, 'R1.2 right TL2.1'],
+      ['TL2', upperLine2, 13, 2, 'TL2.2 right port 2'],
+      ['TL3', lowerLine1, 11, 14, 'TL3.2 right C1.1'],
+      ['C1', c1, 14, 3, 'C1.2 right port 3'],
+      ['R2', r4, 2, 3, 'junction 2 down R2.1', 'junction 3 up R2.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R2', 'alignY']
     );
     var extendedDividerDrawing = nP.schematic(extendedDivider, {
       mount: '#extended-divider'
@@ -140,50 +134,38 @@
 
     // Wilkinson divider, combiner and LC ladder in one nodal network
     var combinerCommonTee = nP.Tee();
-    var combinerUpperTee = nP.Tee();
-    var combinerLowerTee = nP.Tee();
     var combinerUpperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var combinerLowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r5 = nP.R(100);
     var l1 = nP.L(5e-9);
     var l2 = nP.L(5e-9);
-    var ladderTee = nP.Tee();
     var c2 = nP.C(1e-12);
     var ladderShort = nP.Short();
     // Reuse individual parts from the first example, not the idealDivider network.
     // Nodes 40 and 41 join the divider outputs to the combiner inputs.
     // Node 50 joins the combiner output to the ladder input.
     var dividerCombinerLadder = nP.nodal(
-      [inputTee, 1, 10, 11],
-      [upperLine, 10, 20],
-      [lowerLine, 11, 21],
-      [upperTee, 30, 20, 40],
-      [lowerTee, 31, 21, 41],
-      [r1, 30, 31],
-      [combinerCommonTee, 50, 110, 111],
-      [combinerUpperLine, 110, 120],
-      [combinerLowerLine, 111, 121],
-      [combinerUpperTee, 130, 120, 40],
-      [combinerLowerTee, 131, 121, 41],
-      [r5, 130, 131],
-      [l1, 50, 60],
-      [ladderTee, 62, 60, 61],
-      [c2, 62, 63],
-      [ladderShort, 63],
-      [l2, 61, 2],
-      ['out', 1, 2]
+      ['T1', inputTee, 1, 10, 11, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+      ['TL1', upperLine, 10, 40, 'TL1.2 right TL3.2'],
+      ['TL2', lowerLine, 11, 41, 'TL2.2 right TL4.2'],
+      ['R1', r1, 40, 41, 'junction 40 down R1.1', 'junction 41 up R1.2'],
+      ['R2', r5, 40, 41, 'junction 40 down R2.1', 'junction 41 up R2.2'],
+      ['T4', combinerCommonTee, 50, 111, 110, 'T4.3 up corner left TL3.1', 'T4.2 down corner left TL4.1'],
+      ['TL3', combinerUpperLine, 110, 40],
+      ['TL4', combinerLowerLine, 111, 41],
+      ['L1', l1, 50, 60, 'L1.1 left T4.1', 'L1.2 right L2.1'],
+      ['C1', c2, 60, 63, 'junction 60 down C1.1'],
+      ['S1', ladderShort, 63, 'S1.1 up C1.2'],
+      ['L2', l2, 60, 2],
+      ['out', 1, 2],
+      ['T1', 'T4', 'R1', 'R2', 'alignY']
     );
     var dividerCombinerDrawing = nP.schematic(dividerCombinerLadder, {
-      shapes: [
-        {name: 'powerDivider', from: 1, to: [40, 41]},
-        {name: 'powerCombiner', from: [40, 41], to: 50},
-        {name: 'ladder', from: 50, to: 2}
-      ],
       mount: '#divider-combiner'
     });
     var dividerCombinerDrawingDetected = dividerCombinerDrawing.detected;
     var dividerCombinerDetectionReport = dividerCombinerDrawingDetected ||
-      'No whole-network shape detected. This example uses explicit sections.';
+      'Route sentences lay out the divider, combiner, and ladder.';
     nP.log(dividerCombinerDetectionReport, {mount: '#divider-combiner-detected'});
 
     // Tee-only two-way network: automatic detection uses junction metadata.

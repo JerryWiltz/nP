@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-13 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -64,20 +64,17 @@
 
     var t1 = nP.trf(Math.sqrt(2));
     var t2 = nP.trfAuto();
-    var upperTee = nP.Tee();
-    var lowerTee = nP.Tee();
     var r1 = nP.R(100);
     // Port 1 remains the common port. The shape changes drawing direction only.
     var transformerCombiner = nP.nodal(
-      [t1, 1, 10],
-      [t2, 10, 20, 21],
-      [upperTee, 30, 20, 2],
-      [lowerTee, 31, 21, 3],
-      [r1, 30, 31],
-      ['out', 1, 2, 3]
+      ['TR1', t1, 1, 10, 'TR1.2 left TR2.1'],
+      ['TR2', t2, 10, 2, 3, 'TR2.2 up corner left junction 2', 'TR2.3 down corner left junction 3'],
+      ['R1', r1, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2',
+        'junction 2 left port 2', 'junction 3 left port 3'],
+      ['out', 1, 2, 3],
+      ['TR2', 'R1', 'alignY']
     );
     var transformerCombinerDrawing = nP.schematic(transformerCombiner, {
-      shapes: ['powerCombiner'],
       mount: '#transformer-combiner'
     });
     var transformerCombinerDrawingDetected = transformerCombinerDrawing.detected;
@@ -85,24 +82,21 @@
 
     // Ideal Wilkinson power combiner
     var commonTee = nP.Tee();
-    var upperOutputTee = nP.Tee();
-    var lowerOutputTee = nP.Tee();
     // One quarter wavelength in free space at 2 GHz, in meters.
     var quarterWaveLength = 0.03747405725;
     var upperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var lowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r2 = nP.R(100);
     var wilkinsonCombiner = nP.nodal(
-      [commonTee, 1, 10, 11],
-      [upperLine, 10, 20],
-      [lowerLine, 11, 21],
-      [upperOutputTee, 30, 20, 2],
-      [lowerOutputTee, 31, 21, 3],
-      [r2, 30, 31],
-      ['out', 1, 2, 3]
+      ['T1', commonTee, 1, 11, 10,
+        'T1.3 up corner left TL1.1', 'T1.2 down corner left TL2.1'],
+      ['TL1', upperLine, 10, 2, 'TL1.2 left port 2'],
+      ['TL2', lowerLine, 11, 3, 'TL2.2 left port 3'],
+      ['R1', r2, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R1', 'alignY']
     );
     var wilkinsonCombinerDrawing = nP.schematic(wilkinsonCombiner, {
-      shapes: ['powerCombiner'],
       mount: '#wilkinson-combiner'
     });
     var wilkinsonCombinerDrawingDetected = wilkinsonCombinerDrawing.detected;
@@ -133,8 +127,6 @@
 
     // Multiple series components with unequal arm lengths
     var extendedCommonTee = nP.Tee();
-    var extendedUpperTee = nP.Tee();
-    var extendedLowerTee = nP.Tee();
     var upperLine1 = nP.Tlin(70.7, 0.01);
     var upperLine2 = nP.Tlin(70.7, 0.02);
     var lowerLine1 = nP.Tlin(70.7, 0.03);
@@ -142,19 +134,17 @@
     var c1 = nP.C(2e-12);
     var r5 = nP.R(100);
     var extendedCombiner = nP.nodal(
-      [extendedCommonTee, 1, 10, 11],
-      [upperLine1, 10, 12],
-      [r4, 12, 13],
-      [upperLine2, 13, 20],
-      [lowerLine1, 11, 14],
-      [c1, 14, 21],
-      [extendedUpperTee, 30, 20, 2],
-      [extendedLowerTee, 31, 21, 3],
-      [r5, 30, 31],
-      ['out', 1, 2, 3]
+      ['T1', extendedCommonTee, 1, 11, 10, 'T1.3 up corner left TL1.1', 'T1.2 down corner left TL3.1'],
+      ['TL1', upperLine1, 10, 12, 'TL1.2 left R1.1'],
+      ['R1', r4, 12, 13, 'R1.2 left TL2.1'],
+      ['TL2', upperLine2, 13, 2, 'TL2.2 left port 2'],
+      ['TL3', lowerLine1, 11, 14, 'TL3.2 left C1.1'],
+      ['C1', c1, 14, 3, 'C1.2 left port 3'],
+      ['R2', r5, 2, 3, 'junction 2 down R2.1', 'junction 3 up R2.2'],
+      ['out', 1, 2, 3],
+      ['T1', 'R2', 'alignY']
     );
     var variableArmsCombinerDrawing = nP.schematic(extendedCombiner, {
-      shapes: ['powerCombiner'],
       mount: '#variable-arms-combiner'
     });
     var variableArmsCombinerDrawingDetected = variableArmsCombinerDrawing.detected;

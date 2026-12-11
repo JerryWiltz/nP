@@ -1,4 +1,4 @@
-// Modified: 2026-12-04
+// Modified: 2026-12-10
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
 import {parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields} from '../../../schematicDirections';
@@ -44,6 +44,7 @@ function popDrawingRows(args, parse) {
 
 function validateConnectionLabels(connections) {
     const labels = new Map();
+    const junctions = new Map();
     connections.forEach((row, rowIndex) => {
         for (const node of row.slice(1)) {
             validateDcNode(node);
@@ -55,14 +56,15 @@ function validateConnectionLabels(connections) {
     });
     for (const [node, entry] of labels) {
         const label = JSON.stringify(node);
-        if (entry.count !== 2) {
-            throw new RangeError('nodal() label ' + label + ' appears ' + entry.count +
-                ' times; each label must appear exactly twice. Use an explicit Tee(), Tee4() or Tee5() for branches.');
-        }
         if (entry.outputs > 1) {
-            throw new RangeError('nodal() output label ' + label + ' must connect one component terminal to one output port.');
+            throw new RangeError('nodal() output label ' + label + ' must be unique.');
         }
+        if (entry.count < 2) {
+            throw new RangeError('nodal() label ' + label + ' appears once; each label needs at least two connections.');
+        }
+        if (entry.count > 2) junctions.set(node, entry.count);
     }
+    return junctions;
 }
 
 export function nodalConnections(input) {
@@ -99,6 +101,6 @@ export function nodalConnections(input) {
     }
     if (!connections.length) throw new TypeError('nodal() requires at least one component row.');
     connections.push(output.slice());
-    validateConnectionLabels(connections);
-    return {connections, groups, placements, alignments, crossovers, signalOptions};
+    const junctions = validateConnectionLabels(connections);
+    return {connections, junctions, groups, placements, alignments, crossovers, signalOptions};
 }

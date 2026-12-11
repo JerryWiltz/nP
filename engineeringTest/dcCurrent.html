@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -13,15 +13,13 @@
         var source = nP.V(75);
         var r1 = nP.R(75 / 2);
         var r2 = nP.R(75 / 2);
-        var inputTee = nP.Tee();
         var sourceGround = nP.Short();
         var loadShort = nP.Short();
 
         var network = nP.nodal(
-            ['T1', inputTee, 1, 3, 2, 'T1.2 left port 1'],
-            ['V1', source, 1, 4, 'V1.1 up T1.1'],
+            ['V1', source, 3, 4, 'junction 3 down V1.1'],
             ['S1', sourceGround, 4, 'S1.1 up V1.2'],
-            ['R1', r1, 2, 5, 'R1.1 left T1.3'],
+            ['R1', r1, 3, 5, 'R1.1 left port 1'],
             ['R2', r2, 5, 6, 'R2.1 left R1.2'],
             ['S2', loadShort, 6, 'S2.1 left R2.2'],
             ['out', 3],

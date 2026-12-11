@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Modified: 2026-12-09 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Schematic Tutorial</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <script>
+        var myNetwork = {
+            paths: [
+                'R1, R(75 ohm) 1 2',
+                ['out', 1, 2]
+            ]
+        };
+
+        var mySchematic = nP.schematic(myNetwork);
+    </script>
+</body>
+
+</html>

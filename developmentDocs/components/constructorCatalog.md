@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-10 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -1709,7 +1709,7 @@ var chain = amp.cas(
 );
 ```
 
-`cas()` returns a **new** two-port. It combines the S matrices, noise covariance, deterministic signal waves when present, and known internal intermodulation sources without changing either input object. Both inputs must have matching frequency rows and the same positive, finite captured `Ro`. `nP.cascade(amp, attenuator)` performs the same two-port operation and checks all stages before any partial composition; `nP.nodal()` handles arbitrary multiport connections. All three reject incompatible contexts before automatic DC bias solving or RF analysis, without interpolation or renormalization. `nodal()` additionally rejects labels that do not occur exactly twice and duplicate output labels; each output must pair with one component terminal. Use explicit junctions for branches.
+`cas()` returns a **new** two-port. It combines the S matrices, noise covariance, deterministic signal waves when present, and known internal intermodulation sources without changing either input object. Both inputs must have matching frequency rows and the same positive, finite captured `Ro`. `nP.cascade(amp, attenuator)` performs the same two-port operation and checks all stages before any partial composition; `nP.nodal()` handles arbitrary multiport connections. All three reject incompatible contexts before automatic DC bias solving or RF analysis, without interpolation or renormalization. `nodal()` rejects dangling labels and duplicate output labels. A label that occurs on three or more terminals or external ports forms an ideal junction internally for electrical analysis. Explicit junction constructors remain available for schematic placement.
 
 Here, `stage` is the single attenuator used in the earlier data examples. `chain` is the amplifier followed by the attenuator. The `.out()` calls below measure `chain`; the noise options example changes its measurement conditions.
 

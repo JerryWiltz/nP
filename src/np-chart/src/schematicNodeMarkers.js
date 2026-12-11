@@ -1,9 +1,66 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-10
 // Final node-marker selection uses complete routes, after composition/reflection.
 // Wire points retain layout traversal direction; this is not current direction.
 
 function pointKey(point) {
     return point.join(',');
+}
+
+export function wireJunctions(wires, terminals) {
+    const byNode = new Map();
+    for (const {node, points} of wires) {
+        if (!byNode.has(node)) byNode.set(node, {segments: [[], []], candidates: new Map(), contacts: new Map()});
+        const {segments, candidates} = byNode.get(node);
+        for (let index = 1; index < points.length; index++) {
+            const a = points[index - 1], b = points[index];
+            const axis = a[0] === b[0] ? 1 : 0;
+            if (a[axis] === b[axis]) continue;
+            segments[axis].push({fixed: a[1 - axis], lo: Math.min(a[axis], b[axis]), hi: Math.max(a[axis], b[axis])});
+            for (const point of [a, b]) candidates.set(pointKey(point), point);
+        }
+    }
+    for (const {node, at, inward} of terminals) {
+        const contacts = byNode.get(node)?.contacts;
+        if (!contacts) continue;
+        const key = pointKey(at);
+        if (!contacts.has(key)) contacts.set(key, []);
+        contacts.get(key).push(inward);
+    }
+    const junctions = [];
+    for (const [node, {segments, candidates, contacts}] of byNode) {
+        const [horizontal, vertical] = segments;
+        if ((!horizontal.length || !vertical.length) && !contacts.size) continue;
+        for (const h of horizontal) for (const v of vertical) {
+            if (h.lo <= v.fixed && v.fixed <= h.hi && v.lo <= h.fixed && h.fixed <= v.hi) {
+                const at = [v.fixed, h.fixed];
+                candidates.set(pointKey(at), at);
+            }
+        }
+        for (const at of candidates.values()) {
+            // Count directions along the same conductor. Overlapping pieces
+            // contribute one lead each. A tap can meet a symbol lead directly.
+            const leads = contacts.get(pointKey(at)) ?? [];
+            let count = 0;
+            for (const axis of [0, 1]) {
+                const along = at[axis], across = at[1 - axis];
+                const active = segments[axis].filter(({fixed, lo, hi}) => fixed === across && lo <= along && along <= hi);
+                if (active.some(({lo}) => lo < along) || leads.some(direction => direction[axis] < 0)) count++;
+                if (active.some(({hi}) => along < hi) || leads.some(direction => direction[axis] > 0)) count++;
+            }
+            if (count > 2) junctions.push({node, at});
+        }
+    }
+    return junctions;
+}
+
+export function anchorJunctionNodeMarkers(nodePoints, junctions) {
+    const closest = new Map();
+    for (const {node, at} of junctions) {
+        const preferred = nodePoints.get(node) ?? at;
+        const distance = Math.hypot(at[0] - preferred[0], at[1] - preferred[1]);
+        if (!closest.has(node) || distance < closest.get(node).distance) closest.set(node, {at, distance});
+    }
+    for (const [node, {at}] of closest) nodePoints.set(node, at);
 }
 
 function wireOrder(a, b) {

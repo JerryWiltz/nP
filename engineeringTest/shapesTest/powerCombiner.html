@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -61,16 +61,13 @@
 
     var t1 = nP.trf(Math.sqrt(2));
     var t2 = nP.trfAuto();
-    var upperTee = nP.Tee();
-    var lowerTee = nP.Tee();
     var r1 = nP.R(100);
     // Port 1 remains the common port when the directions are reversed.
     var transformerCombiner = nP.nodal(
       ['TR1', t1, 1, 10, 'TR1.2 left TR2.1'],
-      ['TR2', t2, 10, 20, 21, 'TR2.2 up corner left T1.3'],
-      ['T1', upperTee, 30, 2, 20, 'T1.1 down R1.1'],
-      ['T2', lowerTee, 31, 21, 3, 'T2.2 right corner up TR2.3'],
-      ['R1', r1, 30, 31, 'R1.2 down T2.1'],
+      ['TR2', t2, 10, 2, 3, 'TR2.2 up corner left junction 2', 'TR2.3 down corner left junction 3'],
+      ['R1', r1, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2',
+        'junction 2 left port 2', 'junction 3 left port 3'],
       ['out', 1, 2, 3],
       ['TR2', 'R1', 'alignY']
     );
@@ -82,20 +79,17 @@
 
     // Ideal Wilkinson power combiner
     var commonTee = nP.Tee();
-    var upperOutputTee = nP.Tee();
-    var lowerOutputTee = nP.Tee();
     // One quarter wavelength in free space at 2 GHz, in meters.
     var quarterWaveLength = 0.03747405725;
     var upperLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var lowerLine = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r2 = nP.R(100);
     var wilkinsonCombiner = nP.nodal(
-      ['T1', commonTee, 1, 11, 10, 'T1.3 up corner left TL1.1'],
-      ['TL1', upperLine, 10, 20, 'TL1.2 left T2.3'],
-      ['TL2', lowerLine, 11, 21, 'TL2.1 right corner up T1.2'],
-      ['T2', upperOutputTee, 30, 2, 20, 'T2.1 down R1.1'],
-      ['T3', lowerOutputTee, 31, 21, 3, 'T3.2 right TL2.2'],
-      ['R1', r2, 30, 31, 'R1.2 down T3.1'],
+      ['T1', commonTee, 1, 11, 10,
+        'T1.3 up corner left TL1.1', 'T1.2 down corner left TL2.1'],
+      ['TL1', upperLine, 10, 2, 'TL1.2 left port 2'],
+      ['TL2', lowerLine, 11, 3, 'TL2.2 left port 3'],
+      ['R1', r2, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2'],
       ['out', 1, 2, 3],
       ['T1', 'R1', 'alignY']
     );
@@ -130,8 +124,6 @@
 
     // Multiple series components with unequal arm lengths
     var extendedCommonTee = nP.Tee();
-    var extendedUpperTee = nP.Tee();
-    var extendedLowerTee = nP.Tee();
     var upperLine1 = nP.Tlin(70.7, 0.01);
     var upperLine2 = nP.Tlin(70.7, 0.02);
     var lowerLine1 = nP.Tlin(70.7, 0.03);
@@ -139,17 +131,14 @@
     var c1 = nP.C(2e-12);
     var r5 = nP.R(100);
     var extendedCombiner = nP.nodal(
-      ['T1', extendedCommonTee, 1, 11, 10, 'T1.3 up corner left TL1.1'],
+      ['T1', extendedCommonTee, 1, 11, 10, 'T1.3 up corner left TL1.1', 'T1.2 down corner left TL3.1'],
       ['TL1', upperLine1, 10, 12, 'TL1.2 left R1.1'],
       ['R1', r4, 12, 13, 'R1.2 left TL2.1'],
-      ['TL2', upperLine2, 13, 20, 'TL2.2 left T2.3'],
-      ['TL3', lowerLine1, 11, 14, 'TL3.1 right corner up T1.2'],
-      ['C1', c1, 14, 21, 'C1.1 right TL3.2'],
-      ['T2', extendedUpperTee, 30, 2, 20, 'T2.1 down R2.1'],
-      ['T3', extendedLowerTee, 31, 21, 3, 'T3.2 right C1.2'],
-      ['R2', r5, 30, 31, 'R2.2 down T3.1'],
+      ['TL2', upperLine2, 13, 2, 'TL2.2 left port 2'],
+      ['TL3', lowerLine1, 11, 14, 'TL3.2 left C1.1'],
+      ['C1', c1, 14, 3, 'C1.2 left port 3'],
+      ['R2', r5, 2, 3, 'junction 2 down R2.1', 'junction 3 up R2.2'],
       ['out', 1, 2, 3],
-      ['TL1.1', 'TL3.1', 'alignX'],
       ['T1', 'R2', 'alignY']
     );
     var variableArmsCombinerDrawing = nP.schematic(extendedCombiner, {

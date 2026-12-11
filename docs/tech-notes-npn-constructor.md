@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-10 -->
 # NPN constructor
 
 `nP.NPN()` turns a nonlinear bipolar transistor model into an nPort at a selected DC operating point. It returns the three-port S-parameters, the transistor's noise covariance and the model needed for weak nonlinear analysis. The DC state connects these calculations: changing the bias changes the RF model.
@@ -225,24 +225,18 @@ var r3 = nP.R(2.2e3);
 var rc1 = nP.sePaRC(1e3, 10e-9);
 var c1 = nP.C(10e-9);
 var c2 = nP.C(10e-9);
-var t1 = nP.Tee4();
-var t2 = nP.Tee();
-var t3 = nP.Tee();
 var short1 = nP.Short();
 
 var amplifier = nP.nodal(
-    [c1, 6, 10],
-    [t1, 11, 10, 12, 13],
-    [r1, 14, 11],
-    [r2, 12, 15],
+    [c1, 6, 11],
+    [r1, 24, 11],
+    [r2, 11, 15],
     [short1, 15],
-    [q1, 13, 20, 30],
-    [t2, 21, 20, 22],
-    [r3, 23, 21],
-    [c2, 22, 7],
+    [q1, 11, 21, 30],
+    [r3, 24, 21],
+    [c2, 21, 7],
     [rc1, 30, 31],
     [short1, 31],
-    [t3, 24, 14, 23],
     [v1, 24, 25],
     [short1, 25],
     ['out', 6, 7]

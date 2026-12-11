@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -47,21 +47,19 @@
     var r1 = nP.R(75);
     var r2 = nP.R(50);
     var c1 = nP.C(1e-12);
-    var tee1 = nP.Tee();
     var short1 = nP.Short();
     var network = nP.nodal(
       {series: [
-        [r1, 1, 2],
-        [r2, 2, 3]
+        ['R1', r1, 1, 2, 'R1.1 left port 1'],
+        ['R2', r2, 2, 3, 'R2.1 left R1.2', 'R2.2 right R3.1']
       ]},
       {ladder: [
-        [tee1, 4, 3, 5],
-        [c1, 4, 6],
-        [short1, 6],
-        [r2, 5, 7]
+        ['C1', c1, 3, 6, 'junction 3 down C1.1'],
+        ['S1', short1, 6, 'S1.1 up C1.2'],
+        ['R3', r2, 3, 7]
       ]},
       {series: [
-        [r1, 7, 8]
+        ['R4', r1, 7, 8, 'R4.1 left R3.2']
       ]},
       ['out', 1, 8]
     );
@@ -87,40 +85,31 @@
 
     // Wilkinson power divider and combiner with independently shaped paths
     var dividerInputTee = nP.Tee();
-    var dividerUpperTee = nP.Tee();
-    var dividerLowerTee = nP.Tee();
     var combinerOutputTee = nP.Tee();
-    var combinerUpperTee = nP.Tee();
-    var combinerLowerTee = nP.Tee();
     // Quarter wavelength in free space at 2 GHz, in meters.
     var quarterWaveLength = 0.03747405725;
     var line1 = nP.Tlin(50 * Math.sqrt(2), quarterWaveLength);
     var r3 = nP.R(100);
     var parallel = nP.nodal(
       {powerDivider: [
-        [dividerInputTee, 1, 100, 101],
-        [line1, 100, 110],
-        [line1, 101, 111],
-        [dividerUpperTee, 120, 110, 10],
-        [dividerLowerTee, 121, 111, 20],
-        [r3, 120, 121]
+        ['T1', dividerInputTee, 1, 100, 101, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+        ['TL1', line1, 100, 10, 'TL1.2 right R2.1'],
+        ['TL2', line1, 101, 20, 'TL2.2 right R3.1'],
+        ['R1', r3, 10, 20, 'junction 10 down R1.1', 'junction 20 up R1.2']
       ]},
       {series: [
-        [r1, 10, 30]
+        ['R2', r1, 10, 30, 'R2.2 right TL3.2']
       ]},
       {ladder: [
-        [tee1, 21, 20, 22],
-        [c1, 21, 23],
-        [short1, 23],
-        [r2, 22, 40]
+        ['C1', c1, 20, 23, 'junction 20 down C1.1'],
+        ['S1', short1, 23, 'S1.1 up C1.2'],
+        ['R3', r2, 20, 40, 'R3.2 right TL4.2']
       ]},
       {powerCombiner: [
-        [combinerOutputTee, 2, 200, 201],
-        [line1, 200, 210],
-        [line1, 201, 211],
-        [combinerUpperTee, 220, 210, 30],
-        [combinerLowerTee, 221, 211, 40],
-        [r3, 220, 221]
+        ['T5', combinerOutputTee, 2, 201, 200, 'T5.3 up corner left TL3.1', 'T5.2 down corner left TL4.1'],
+        ['TL3', line1, 200, 30],
+        ['TL4', line1, 201, 40],
+        ['R4', r3, 30, 40, 'junction 30 down R4.1', 'junction 40 up R4.2']
       ]},
       ['out', 1, 2]
     );

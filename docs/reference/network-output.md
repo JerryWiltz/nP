@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-10 -->
 # Network output
 
 **Signature**
@@ -181,7 +181,6 @@ Save as `detector-sweep.html` alongside `nP.js`. Expect input powers of **−80,
     <script>
         nP.global.fList = [1e9];
 
-        var tee = nP.Tee();
         var choke = nP.L(1e-6);
         var diode = nP.D({model: 'SMS7630', qPoint: {vd: 0}});
         var load = nP.R(1e4);
@@ -197,10 +196,9 @@ Save as `detector-sweep.html` alongside `nP.js`. Expect input powers of **−80,
             }
         };
         var network = nP.nodal(
-            [tee, 'choke', 'rf', 'anode'],
-            [choke, 'choke', 'return'],
+            [choke, 'rf', 'return'],
             [ground, 'return'],
-            [diode, 'anode', 'load'],
+            [diode, 'rf', 'load'],
             [load, 'load', 'ground'],
             [ground, 'ground'],
             ['out', 'rf'],

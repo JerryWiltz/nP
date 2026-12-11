@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-10
 // Add an example with a unique id, title, category, and code. Array order sets
 // sidebar order within a category; stable ids preserve links and browser drafts.
 // Sidebar categories and their section order are listed in config.js.
@@ -98,16 +98,14 @@ nP.schematic(r1);` },
 var g = nP.global;
 g.fList = g.fGen(1e6, 1e9, 51);
 
-var tee = nP.Tee();
 var short = nP.Short();
 var r1 = nP.R(50);
 var c1 = nP.C(3.17e-12);
 
 var lowPass = nP.nodal(
-  [r1, 1, 2],
-  [tee, 4, 2, 3],
-  [c1, 4, 5],
-  [short, 5],
+  ['R1', r1, 1, 3, 'R1.2 right port 2'],
+  ['C1', c1, 3, 5, 'junction 3 down C1.1', 'C1.2 down S1.1'],
+  ['S1', short, 5],
   ['out', 1, 3]
 );
 
@@ -224,18 +222,16 @@ var terminalDrawing = nP.schematic(network, {
 var g = nP.global;
 g.fList = g.fGen(10e6, 2e9, 51);
 
-var tee = nP.Tee();
 var short = nP.Short();
 var l1 = nP.L(9.57e-9);
 var c1 = nP.C(3.17e-12);
 var l2 = nP.L(9.57e-9);
 
 var ladder = nP.nodal(
-  [l1, 1, 2],
-  [tee, 4, 2, 3],
-  [c1, 4, 5],
-  [short, 5],
-  [l2, 3, 6],
+  ['L1', l1, 1, 4, 'L1.2 right L2.1'],
+  ['C1', c1, 4, 5, 'junction 4 down C1.1', 'C1.2 down S1.1'],
+  ['S1', short, 5],
+  ['L2', l2, 4, 6],
   ['out', 1, 6]
 );
 
@@ -623,17 +619,13 @@ nP.global.fList = [2e9];
 var inputShunt = nP.R(292.4);
 var seriesR = nP.R(17.6);
 var outputShunt = nP.R(292.4);
-var inputTee = nP.Tee();
-var outputTee = nP.Tee();
 var ground = nP.Short();
 
 var attenuator = nP.nodal(
-    [inputTee, 2, 1, 3],
-    [inputShunt, 2, 4],
+    [inputShunt, 1, 4],
     [ground, 4],
-    [seriesR, 3, 5],
-    [outputTee, 6, 5, 7],
-    [outputShunt, 6, 8],
+    [seriesR, 1, 7],
+    [outputShunt, 7, 8],
     [ground, 8],
     ['out', 1, 7]
 );
@@ -1079,20 +1071,17 @@ nP.log(gk);
 nP.log('Terminations, capacitors, and inductor (SI units):');
 nP.log(values);
 
-var tee = nP.Tee();
 var short = nP.Short();
 var c1 = nP.C(values[1]);
 var l1 = nP.L(values[2]);
 var c2 = nP.C(values[3]);
 
 var filter = nP.nodal(
-  [tee, 1, 2, 3],
-  [c1, 1, 4],
-  [short, 4],
-  [l1, 3, 5],
-  [tee, 6, 5, 7],
-  [c2, 6, 8],
-  [short, 8],
+  ['C1', c1, 2, 4, 'junction 2 down C1.1', 'C1.2 down S1.1'],
+  ['S1', short, 4],
+  ['L1', l1, 2, 7, 'L1.1 left port 1', 'L1.2 right port 2'],
+  ['C2', c2, 7, 8, 'junction 7 down C2.1', 'C2.2 down S2.1'],
+  ['S2', short, 8],
   ['out', 2, 7]
 );
 

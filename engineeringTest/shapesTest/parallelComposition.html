@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -25,11 +25,11 @@
   <h1>Parallel and nested shape composition</h1>
   <p>The drawing directions and alignments come from the nodal rows.</p>
   <section>
-    <h2>Two resistor paths between ideal tees</h2>
+    <h2>Two resistor paths on shared nodes</h2>
     <div id="parallel"></div>
   </section>
   <section>
-    <h2>Series and ladder paths between ideal tees</h2>
+    <h2>Series and ladder paths on shared nodes</h2>
     <div id="different-paths"></div>
   </section>
   <section>
@@ -55,7 +55,7 @@
     <div id="wilkinson-drawing"></div>
   </section>
   <script>
-    // Two resistor paths between ideal tees
+    // Two resistor paths on shared nodes
     var g = nP.global;
     g.fList = [2e9];
     var inputTee = nP.Tee();
@@ -63,10 +63,8 @@
     var r1 = nP.R(50);
     var r2 = nP.R(75);
     var parallel = nP.nodal(
-      ['T1', inputTee, 1, 10, 20, 'T1.3 down corner right R2.1'],
-      ['R1', r1, 10, 30, 'R1.1 left corner down T1.2'],
-      ['R2', r2, 20, 40, 'R2.2 right corner up T2.2'],
-      ['T2', outputTee, 2, 40, 30, 'T2.3 up corner left R1.2'],
+      ['R1', r1, 1, 2, 'R1.1 left port 1', 'R1.2 right port 2'],
+      ['R2', r2, 1, 2, 'junction 1 down corner right R2.1', 'R2.2 right corner up junction 2'],
       ['out', 1, 2]
     );
     nP.schematic(parallel, {
@@ -74,17 +72,13 @@
     });
 
     // Series and ladder on separate tracks
-    var shuntTee = nP.Tee();
     var c1 = nP.C(1e-12);
     var short1 = nP.Short();
     var differentPaths = nP.nodal(
-      ['T1', inputTee, 1, 10, 20, 'T1.3 down corner right T2.2'],
-      ['R1', r1, 10, 30, 'R1.1 left corner down T1.2'],
-      ['T2', shuntTee, 21, 20, 22, 'T2.3 right R2.1'],
-      ['C1', c1, 21, 23, 'C1.1 up T2.1'],
+      ['R1', r1, 1, 2, 'R1.1 left port 1', 'R1.2 right port 2'],
+      ['R2', r2, 1, 2, 'junction 1 down corner right R2.1', 'R2.2 right corner up junction 2'],
+      ['C1', c1, 1, 23, 'junction 1 down corner left corner down C1.1'],
       ['S1', short1, 23, 'S1.1 up C1.2'],
-      ['R2', r2, 22, 40, 'R2.2 right corner up T3.2'],
-      ['T3', outputTee, 2, 40, 30, 'T3.3 up corner left R1.2'],
       ['out', 1, 2]
     );
     nP.schematic(differentPaths, {
@@ -97,14 +91,13 @@
     var amp1 = nP.Amp(10);
     var amp2 = nP.Amp(15);
     var nested = nP.nodal(
-      ['T1', inputTee, 1, 10, 20, 'T1.2 up corner right T2.1'],
+      ['T1', inputTee, 1, 10, 20, 'T1.2 up corner right T2.1', 'T1.3 down C1.1'],
       ['T2', nestedTee, 10, 11, 12, 'T2.3 down corner right A2.1'],
       ['A1', amp1, 11, 30, 'A1.1 left corner down T2.2'],
       ['A2', amp2, 12, 40, 'A2.2 right X1.3'],
-      ['T3', shuntTee, 21, 20, 22, 'T3.2 left corner up T1.3'],
-      ['C1', c1, 21, 23, 'C1.1 up T3.1'],
+      ['C1', c1, 20, 23],
       ['S1', short1, 23, 'S1.1 up C1.2'],
-      ['R1', r2, 22, 50, 'R1.2 right corner up X1.2', 'R1.1 left T3.3'],
+      ['R1', r2, 20, 50, 'junction 20 right R1.1', 'R1.2 right corner up X1.2'],
       ['X1', outputTee4, 2, 50, 40, 30, 'X1.4 up corner left A1.2'],
       ['out', 1, 2]
     );
@@ -134,42 +127,36 @@
     var via = nP.mvia();
     var wilkinson = nP.nodal(
       ['X1', tee4, 1, 10, 11, 12, 'X1.2 up corner right TL1.1'],
-      ['TL1', arm, 10, 20, 'TL1.2 right X2.2'],
-      ['TL2', arm, 11, 21, 'TL2.1 left X1.3', 'TL2.2 right X3.2'],
-      ['TL3', arm, 12, 22, 'TL3.1 left corner up X1.4', 'TL3.2 right X4.2'],
-      ['X2', tee4, 32, 20, 2, 30, 'X2.3 up corner right port 2'],
-      ['X3', tee4, 34, 21, 31, 3, 'X3.3 up R1.2'],
-      ['X4', tee4, 4, 22, 33, 35, 'X4.4 right corner up R2.1', 'X4.1 down corner right port 4'],
-      ['R1', isolation, 30, 31, 'R1.1 up corner left X2.4'],
-      ['R2', isolation, 35, 34, 'R2.2 up X3.1'],
-      ['VIA1', via, 32, 36, 'VIA1.1 up X2.1'],
+      ['TL1', arm, 10, 2, 'TL1.2 right junction 2', 'junction 2 up corner right port 2'],
+      ['TL2', arm, 11, 21, 'TL2.1 left X1.3', 'TL2.2 right junction 21', 'junction 21 right port 3'],
+      ['TL3', arm, 12, 4, 'TL3.1 left corner up X1.4', 'TL3.2 right junction 4', 'junction 4 down corner right port 4'],
+      ['R1', isolation, 2, 21, 'junction 2 right corner down R1.1', 'junction 21 up R1.2'],
+      ['R2', isolation, 4, 21, 'junction 4 right corner up R2.1', 'R2.2 up junction 21'],
+      ['VIA1', via, 2, 36, 'junction 2 down VIA1.1'],
       ['R3', isolation, 36, 37, 'R3.1 up VIA1.2'],
-      ['VIA2', via, 37, 33, 'VIA2.1 up R3.2', 'VIA2.2 down X4.3'],
-      ['out', 1, 2, 3, 4],
+      ['VIA2', via, 37, 4, 'VIA2.1 up R3.2', 'VIA2.2 down junction 4'],
+      ['out', 1, 2, 21, 4],
       [36, 21, 'cross'],
       ['TL1.1', 'TL2.1', 'TL3.1', 'alignX'],
       ['R1.1', 'VIA1.1', 'alignY'],
-      ['R3.1', 'X3.1', 'alignY']
+      ['R3.1', 'R2.2', 'alignY']
     );
     var wilkinsonLayers = {
       paths: [
         'X1, Tee4 1 10 11 12, X1.2 up corner right TL1.1',
-        'TL1, mlin 10 20, TL1.2 right X2.2',
-        'TL2, mlin 11 21, TL2.1 left X1.3, TL2.2 right X3.2',
-        'TL3, mlin 12 22, TL3.1 left corner up X1.4, TL3.2 right X4.2',
-        'X2, Tee4 32 20 2 30, X2.3 up corner right port 2',
-        'X3, Tee4 34 21 31 3, X3.3 up R1.2',
-        'X4, Tee4 4 22 33 35, X4.4 right corner up R2.1, X4.1 down corner right port 4',
-        'R1, R(150 Ω) 30 31, R1.1 up corner left X2.4',
-        'R2, R(150 Ω) 35 34, R2.2 up X3.1',
-        'VIA1, mvia 32 36, VIA1.1 up X2.1',
+        'TL1, mlin 10 2, TL1.2 right junction 2, junction 2 up corner right port 2',
+        'TL2, mlin 11 21, TL2.1 left X1.3, TL2.2 right junction 21, junction 21 right port 3',
+        'TL3, mlin 12 4, TL3.1 left corner up X1.4, TL3.2 right junction 4, junction 4 down corner right port 4',
+        'R1, R(150 Ω) 2 21, junction 2 right corner down R1.1, junction 21 up R1.2',
+        'R2, R(150 Ω) 4 21, junction 4 right corner up R2.1, R2.2 up junction 21',
+        'VIA1, mvia 2 36, junction 2 down VIA1.1',
         'R3, R(150 Ω) 36 37, R3.1 up VIA1.2',
-        'VIA2, mvia 37 33, VIA2.1 up R3.2, VIA2.2 down X4.3',
-        ['out', 1, 2, 3, 4],
+        'VIA2, mvia 37 4, VIA2.1 up R3.2, VIA2.2 down junction 4',
+        ['out', 1, 2, 21, 4],
         [36, 21, 'cross'],
         ['TL1.1', 'TL2.1', 'TL3.1', 'alignX'],
         ['R1.1', 'VIA1.1', 'alignY'],
-        ['R3.1', 'X3.1', 'alignY']
+        ['R3.1', 'R2.2', 'alignY']
       ]
     };
     var wilkinsonNodalDrawing = nP.schematic(wilkinson, {

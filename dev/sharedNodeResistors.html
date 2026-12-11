@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Four resistors on a shared node</title>
+    <script src="../dist/nP.js"></script>
+</head>
+<body>
+    <div id="rfResults"></div>
+
+    <script>
+        nP.global.fList = [1e9];
+        nP.global.Ro = 50;
+
+        var r1 = nP.R(75);
+        var r2 = nP.R(75);
+        var r3 = nP.R(75);
+        var r4 = nP.R(75);
+        var short = nP.Short();
+
+        var network = nP.nodal(
+            ['R1', r1, 1, 2, 'R1.2 right R4.1'],
+            ['R2', r2, 2, 4, 'junction 2 down R2.1', 'R2.2 down S1.1'],
+            ['R3', r3, 2, 4, 'junction 2 down R3.1', 'R3.2 down corner left junction 4'],
+            ['R4', r4, 2, 3],
+            ['S1', short, 4],
+            ['out', 1, 3]
+        );
+
+        nP.schematic(network, { showBox: true });
+
+        var response = network.out('s11mag', 's21mag', { units: { frequency: 'GHz' } });
+        nP.lineTable({
+            inputTable: [response],
+            title: 'Four 75 ohm resistors on a shared node',
+            metricPrefix: 'none',
+            mount: '#rfResults'
+        });
+    </script>
+</body>
+</html>

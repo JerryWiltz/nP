@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-10 -->
 # Networks and analyses
 
 Use `nodal()` to connect terminals by node label, `cascade()` to connect stages in order, or `.cas()` for a pair of two-ports. Each returns an nPort. Set `nP.global.fList` before constructing parts. All connected parts must have the same frequency rows in the same order and the same positive, finite reference impedance `Ro`. The connection functions reject a mismatch rather than interpolating or renormalizing it.
@@ -12,10 +12,10 @@ Use `nodal()` to connect terminals by node label, `cascade()` to connect stages 
 | `nP.nodal(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`rows,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options`<br>`)` | Supply a single array containing the rows, including the output row. Omit `options` when unused. |
 
 - Use `[part, node1, node2]` for a two-port. Supply one label per terminal in the constructor's terminal order. Use `['R1', part, node1, node2]` to give that placement a designator. Designators must start with a letter or underscore and can contain letters, digits, underscores, or hyphens. They must be unique in the network.
-- Labels may be strings or finite numbers. `2` and `'2'` identify different nodes. Each label must occur exactly twice across the component and output rows. For a branch, use the distinct terminal nodes of an explicit `Tee()`, `Tee4()`, or `Tee5()`.
-- `['out', node1, node2]` exposes ports 1 and 2 in that order. Each output label pairs with one component terminal. Use `['out', node1]` for a one-port or `['out']` for a closed circuit. A closed circuit has no S-parameters to select. Its internal connections can still be used for DC.
+- Labels may be strings or finite numbers. `2` and `'2'` identify different nodes. Use the same label on every terminal at an ideal junction. Each label must occur at least twice across the component and output rows.
+- `['out', node1, node2]` exposes ports 1 and 2 in that order. An output label must be unique in that row and occur on at least one component terminal. It counts as another branch at a shared node. Use `['out', node1]` for a one-port or `['out']` for a closed circuit. A closed circuit has no S-parameters to select. Its internal connections can still be used for DC.
 - A component row can also refer to an assembled nPort. Match the row's terminal order to the original network's output order.
-- For drawings, named component rows can end in [route sentences](./schematics.md#route-sentences), and a shape group such as `{series: [row1, row2]}` can appear where component rows are accepted. Put crossover rows and then alignment rows after `out`, before any final network options. The node list supplies the electrical connections.
+- For drawings, named component rows can end in [route sentences](./schematics.md#route-sentences), and a shape group such as `{series: [row1, row2]}` can appear where component rows are accepted. Put crossover rows and then alignment rows after `out`, before any final network options. The node list supplies the electrical connections. Draw branches with [junction routes on a straight rail](./schematics.md#junctions-on-a-straight-rail) or an explicit `Tee()`, `Tee4()`, or `Tee5()` symbol.
 
 ## `nP.cascade()` and `.cas()`
 

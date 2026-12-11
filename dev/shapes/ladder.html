@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -31,9 +31,6 @@
     var g = nP.global;
     g.fList = [2e9];
 
-    var tee1 = nP.Tee();
-    var tee2 = nP.Tee();
-    var tee3 = nP.Tee();
     var shuntR = nP.R(100);
     var seriesR1 = nP.R(50);
     var shuntRL = nP.sePaRL(100, 5e-9);
@@ -42,16 +39,13 @@
     var short = nP.Short();
     var open = nP.Open();
     var circuit = nP.nodal(
-      [tee1, 4, 1, 2],
-      [shuntR, 4, 5],
+      [shuntR, 1, 5],
       [short, 5],
-      [seriesR1, 2, 3],
-      [tee2, 6, 3, 7],
+      [seriesR1, 1, 6],
       [shuntRL, 6, 8],
       [short, 8],
-      [seriesR2, 7, 9],
-      [tee3, 10, 9, 11],
-      [shuntLine, 10, 12],
+      [seriesR2, 6, 11],
+      [shuntLine, 11, 12],
       [open, 12],
       ['out', 1, 11]
     );

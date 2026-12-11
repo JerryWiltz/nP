@@ -1,8 +1,9 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-09
 import * as d3 from 'd3';
 import {normalizeInputTables} from './inputTables';
 import {CHART_FONT_FAMILY, CHART_FONT_SIZE} from './chartTypography';
 import {appendTooltipRows, formatTooltipFrequency, formatTooltipNumber} from './chartTooltip';
+import {appendChartToolbar, appendChartButton, appendSaveSvgButton} from './chartControls';
 import {explicitAxis} from '../../np-global/src/outputUnits';
 
 export function smithChart(options = {}) {
@@ -133,7 +134,8 @@ export function smithChart(options = {}) {
 	const container = d3.select(mount)
 		.append('div')
 		.style('position', 'relative')
-		.style('display', 'inline-block')
+		.style('display', 'block')
+		.style('width', `${width + 10}px`)
 		.style('max-width', '100%')
 		.style('box-sizing', 'border-box')
 		.style('padding', '5px')
@@ -143,6 +145,7 @@ export function smithChart(options = {}) {
 		.attr('id', containerId || null)
 		.attr('class', 'smith-chart-container');
 
+	const toolbar = appendChartToolbar(container);
 	const svg = container.append('svg')
 		.attr('width', width)
 		.attr('height', height)
@@ -165,27 +168,7 @@ export function smithChart(options = {}) {
 		.attr('fill', effectiveBackgroundColor === 'transparent' ? 'none' : effectiveBackgroundColor)
 		.attr('class', 'smith-chart-background');
 
-	container.style('position', 'relative');
-
-	const button = container.append('button')
-		.attr('aria-label', 'Copy PNG')
-		.style('position', 'absolute')
-		.style('top', '5px')
-		.style('right', '5px')
-		.style('background', 'none')
-		.style('border', 'none')
-		.style('padding', '4px 8px')
-		.style('cursor', 'pointer')
-		.style('display', 'inline-flex')
-		.style('align-items', 'center')
-		.style('gap', '4px')
-		.style('border-radius', '6px')
-		.style('font-family', fontFamily)
-		.style('font-size', `${effectiveFontSize}px`)
-		.on('mouseover', function () { d3.select(this).style('background', '#ccf2ff'); })
-		.on('mouseout', function () { d3.select(this).style('background', 'none'); })
-		.on('mousedown', function () { d3.select(this).style('background', '#00ace6'); })
-		.on('mouseup', function () { d3.select(this).style('background', '#ccf2ff'); });
+	const button = appendChartButton(toolbar, 'Copy PNG');
 
 	button.html(`
             <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
@@ -203,6 +186,7 @@ export function smithChart(options = {}) {
 
 	// New button function fire
 	button.on('click', copyPNG);
+	appendSaveSvgButton(toolbar, svg.node(), 'smith-chart.svg');
 
 	function copyPNG() {
 		if (!navigator.clipboard || !window.ClipboardItem) {
@@ -211,7 +195,7 @@ export function smithChart(options = {}) {
 		}
 
 		const pngBlob = new Promise((resolve, reject) => {
-			const svgElement = container.node().querySelector('svg');
+			const svgElement = svg.node();
 			const svgString = new XMLSerializer().serializeToString(svgElement);
 			const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
 			const url = URL.createObjectURL(svgBlob);

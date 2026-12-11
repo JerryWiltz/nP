@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -54,21 +54,15 @@
     g.fList = [2e9];
     g.Ro = 50;
 
-    var tee1 = nP.Tee();
-    var tee2 = nP.Tee();
-    var tee3 = nP.Tee();
     var r1 = nP.R(50);
     var r2 = nP.R(50);
     var r3 = nP.R(100);
     var r4 = nP.R(50);
     var short = nP.Short();
     var resistiveBridge = nP.nodal(
-      [tee1, 10, 1, 2],
-      [r1, 2, 3],
-      [tee2, 11, 3, 4],
-      [r2, 4, 5],
-      [tee3, 12, 5, 6],
-      [r3, 10, 12],
+      [r1, 1, 11],
+      [r2, 11, 6],
+      [r3, 1, 6],
       [r4, 11, 13],
       [short, 13],
       ['out', 1, 6]
@@ -85,16 +79,13 @@
     var c1 = nP.C(1e-12);
     var c2 = nP.C(2e-12);
     var extendedBridge = nP.nodal(
-      [tee1, 10, 1, 2],
-      [r1, 2, 3],
-      [tee2, 11, 3, 4],
-      [r2, 4, 5],
-      [tee3, 12, 5, 6],
-      [r3, 10, 20],
+      [r1, 1, 11],
+      [r2, 11, 6],
+      [r3, 1, 20],
       [l1, 20, 21],
       [c1, 21, 22],
       [r3, 22, 23],
-      [l2, 23, 12],
+      [l2, 23, 6],
       [r4, 11, 30],
       [c2, 30, 31],
       [short, 31],
@@ -107,16 +98,12 @@
     nP.log(multiPartBridgeDrawingDetected, {mount: '#multi-part-bridge-detected'});
 
     // Tee4 junctions carry bridge and shunt connections at the same main-path position
-    var junction1 = nP.Tee4();
-    var junction2 = nP.Tee4();
     var fourPortBridge = nP.nodal(
-      [junction1, 11, 1, 10, 2],
-      [r1, 2, 3],
-      [junction2, 21, 3, 20, 6],
-      [r3, 10, 20],
-      [c1, 11, 12],
+      [r1, 1, 6],
+      [r3, 1, 6],
+      [c1, 1, 12],
       [short, 12],
-      [c2, 21, 22],
+      [c2, 6, 22],
       [short, 22],
       ['out', 1, 6]
     );
@@ -129,21 +116,15 @@
     // Repeated bridged sections in one nodal network
     var r5 = nP.R(10);
     var repeatedBridge = nP.nodal(
-      [tee1, 10, 1, 2],
-      [r1, 2, 3],
-      [tee2, 11, 3, 4],
-      [r2, 4, 5],
-      [tee3, 12, 5, 6],
-      [r3, 10, 12],
+      [r1, 1, 11],
+      [r2, 11, 12],
+      [r3, 1, 12],
       [r4, 11, 13],
       [short, 13],
-      [r5, 6, 201],
-      [tee1, 110, 201, 202],
-      [r1, 202, 203],
-      [tee2, 111, 203, 204],
-      [r2, 204, 205],
-      [tee3, 112, 205, 206],
-      [r3, 110, 112],
+      [r5, 12, 110],
+      [r1, 110, 111],
+      [r2, 111, 206],
+      [r3, 110, 206],
       [r4, 111, 113],
       [short, 113],
       ['out', 1, 206]

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -16,13 +16,13 @@
     <p>Port 1: node 6. Port 2: node 7. Reference impedance: 50 ohms.</p>
 
     <section>
-        <h2>1. With the first tee and DC supply</h2>
+        <h2>1. With the DC supply</h2>
         <div id="dcCurrent"></div>
         <div id="withSupplyChart"></div>
     </section>
 
     <section>
-        <h2>2. Without the first tee and DC supply</h2>
+        <h2>2. Without the DC supply</h2>
         <div id="withoutSupplyChart"></div>
     </section>
 
@@ -37,23 +37,19 @@
         var r1 = nP.R(50);
         var r2 = nP.R(75);
         var r3 = nP.R(50);
-        var t1 = nP.Tee();
-        var t2 = nP.Tee();
         var v1 = nP.V(1);
         var short = nP.Short();
 
-        // Case 1: first tee, voltage source and its ground are present.
+        // Case 1: The voltage source and its ground are present.
         var withSupply = nP.nodal(
-            [c1, 6, 1],
-            [t1, 8, 1, 2],
+            [c1, 6, 8],
             [v1, 8, 9],
             [short, 9],
-            [r1, 2, 3],
-            [r2, 3, 4],
-            [t2, 10, 4, 5],
+            [r1, 8, 3],
+            [r2, 3, 10],
             [r3, 10, 11],
             [short, 11],
-            [c2, 5, 7],
+            [c2, 10, 7],
             ['out', 6, 7],
             {analysis: {dc: true}}
         );
@@ -70,15 +66,14 @@
             backgroundColor: 'white'
         });
 
-        // Case 2: remove t1, v1 and the source ground; connect c1 directly to r1.
+        // Case 2: omit the voltage source and its ground.
         var withoutSupply = nP.nodal(
             [c1, 6, 2],
             [r1, 2, 3],
-            [r2, 3, 4],
-            [t2, 10, 4, 5],
+            [r2, 3, 10],
             [r3, 10, 11],
             [short, 11],
-            [c2, 5, 7],
+            [c2, 10, 7],
             ['out', 6, 7]
         );
         var withoutSupplyOut = withoutSupply.out('s11dB', 's21dB', 's12dB', 's22dB', {label: 'Without supply'});

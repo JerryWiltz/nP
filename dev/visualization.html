@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-10 -->
 <html>
 
 <head>
@@ -47,9 +47,8 @@
         var tee = nP.Tee();
         var short = nP.Short();
         var highPass = nP.nodal(
-            [nP.C(3.05e-12), 1, 2],
-            [tee, 5, 2, 3],
-            [nP.C(23.55e-12), 3, 4],
+            [nP.C(3.05e-12), 1, 5],
+            [nP.C(23.55e-12), 5, 4],
             [nP.R(0.6), 5, 6],
             [nP.L(56.4e-9), 6, 7],
             [short, 7],
@@ -57,9 +56,8 @@
         );
         var lowPass = nP.nodal(
             [nP.R(0.3), 1, 2],
-            [nP.L(32.4e-9), 2, 3],
-            [tee, 7, 3, 4],
-            [nP.R(0.1), 4, 5],
+            [nP.L(32.4e-9), 2, 7],
+            [nP.R(0.1), 7, 5],
             [nP.L(33.5e-9), 5, 6],
             [nP.C(7.15e-12), 7, 8],
             [short, 8],

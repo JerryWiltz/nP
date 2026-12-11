@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -16,22 +16,18 @@
         var c2 = nP.C(10e-9);
         var r1 = nP.R(1000);
         var r2 = nP.R(1000);
-        var t1 = nP.Tee();
-        var t2 = nP.Tee();
         var v1 = nP.V(-8);
         var short = nP.Short();
 
         var network = nP.nodal(
             ['C1', c1, 100, 1, 'C1.1 left port 1'],
-            ['TEE1', t1, 3, 1, 2, 'TEE1.2 left C1.2'],
-            ['R1', r1, 4, 3, 'R1.2 up TEE1.1'],
+            ['R1', r1, 4, 1, 'junction 1 down R1.2'],
             ['V1', v1, 4, 5, 'V1.1 up R1.1'],
             ['SHORT1', short, 5, 'SHORT1.1 up V1.2'],
-            ['D1', d1, 2, 6, 'D1.1 left TEE1.3'],
-            ['TEE2', t2, 8, 6, 7, 'TEE2.2 left D1.2'],
-            ['R2', r2, 8, 9, 'R2.1 up TEE2.1'],
+            ['D1', d1, 1, 6, 'D1.1 left C1.2', 'D1.2 right C2.1'],
+            ['R2', r2, 6, 9, 'junction 6 down R2.1'],
             ['SHORT2', short, 9, 'SHORT2.1 up R2.2'],
-            ['C2', c2, 7, 101, 'C2.1 left TEE2.3'],
+            ['C2', c2, 6, 101],
             ['out', 100, 101]
         );
         var bias = network.out('vd', 'idmA', {component: d1, label: 'D1'});

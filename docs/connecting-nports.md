@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-10 -->
 # Connecting nPorts
 
 Constructors such as `nP.R()`, `nP.L()`, and `nP.Tee()` return [nPort objects](./nport-object.md). Connect those objects to make a larger circuit, then call `.out()` on the result. Set the [analysis frequencies](./global-settings.md#frequency-list) before creating the components.
@@ -76,35 +76,33 @@ nP.lineChart({inputTable: [response], title: 'Series R-L response'});
 
 Here, label `2` joins port 2 of `r1` to port 1 of `l1`. Labels `1` and `3` become the circuit's external ports 1 and 2. The labels are identifiers, not voltages; their numeric size has no electrical meaning.
 
-**Use each label exactly twice** across the component entries and the `out` entry. An internal label joins two component ports. An external label joins one component port to one `out` port. To join three or more branches, add an explicit junction such as `nP.Tee()` rather than putting the same label on three component ports.
+**Use the same label wherever terminals share a node.** Two occurrences make a direct connection. With three or more, `nodal()` creates the ideal junction internally. An `out` entry on the node counts as a branch. When updating a circuit that uses a `Tee()` solely to join wires, remove its row and give every connection that met at the tee the same node label. Keep explicit tee components where the circuit calls for a splitter, combiner, or modeled junction. For control over where the dots appear in the schematic, use [junction route sentences](./schematic-sentences.md#junction-routes).
 
-`nodal()` checks this rule before automatic DC bias solving or RF analysis. Unpaired or multiply used labels raise an error identifying the label and its count. Each output label must connect to one component terminal; duplicate output labels are rejected.
+`nodal()` checks the labels before automatic DC bias solving or RF analysis. Each label needs at least two occurrences, and each output label can appear only once in the `out` row.
 
 ## Add a shunt branch
 
-`nP.Tee()` is an ideal three-port junction. Its port 1 is the common or shunt branch; put that label first in the Tee entry. A shunt component normally leads to `nP.Short()`.
+Use the same node label on the main path and on the shunt component. Connect the far end of the shunt component to `nP.Short()`.
 
 ```js
 nP.global.fList = nP.global.fGen(100e6, 2e9, 51);
 
-var tee = nP.Tee();
 var short = nP.Short();
 var r1 = nP.R(25);
 var c1 = nP.C(3.17e-12);
 
 var lowPass = nP.nodal(
     [r1, 1, 2],
-    [tee, 4, 2, 3],
-    [c1, 4, 5],
+    [c1, 2, 5],
     [short, 5],
-    ['out', 1, 3]
+    ['out', 1, 2]
 );
 
 var response = lowPass.out('s11dB', 's21dB');
 nP.lineChart({inputTable: [response], title: 'RC low-pass'});
 ```
 
-The Tee's port 1 connects to `c1` at label `4`. The capacitor's other port connects to the short at label `5`. Labels `1` and `3` are the external input and output.
+Node `2` joins the resistor, capacitor and output port. Node `5` connects the capacitor to ground.
 
 ## Set the resulting port order
 

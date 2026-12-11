@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -12,8 +12,6 @@
 
         var c1 = nP.C(10e-9);
         var c2 = nP.C(10e-9);
-        var t1 = nP.Tee();
-        var t2 = nP.Tee();
         var r1 = nP.R(1000);
         var r2 = nP.R(100);
         var v1 = nP.V(1);
@@ -22,16 +20,14 @@
         var short2 = nP.Short();
 
         var network = nP.nodal(
-            [c1, 100, 1],
-            [t1, 3, 1, 2],
+            [c1, 100, 3],
             [r1, 4, 3],
             [v1, 4, 5],
             [short1, 5],
-            [d1, 2, 6],
-            [t2, 8, 6, 7],
+            [d1, 3, 8],
             [r2, 8, 9],
             [short2, 9],
-            [c2, 7, 101],
+            [c2, 8, 101],
             ['out', 100, 101]
         );
 

@@ -1,4 +1,4 @@
-// Modified: 2026-10-26
+// Modified: 2026-12-09
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,6 +12,7 @@ class Element {
 		this.children = [];
 		this.textContent = '';
 		this.attributes = {};
+		this.style = {};
 	}
 
 	appendChild(child) {
@@ -33,13 +34,12 @@ function render(input) {
 	var body = new Element('body');
 	globalThis.document = {
 		body,
-		createElement: tagName => new Element(tagName),
-		getElementsByClassName: () => []
+		createElement: tagName => new Element(tagName)
 	};
 
 	try {
 		var output = log(input);
-		assert.equal(output, body.children[0]);
+		assert.equal(output, body.children[0].children[0]);
 		return output;
 	} finally {
 		globalThis.document = previousDocument;
@@ -62,7 +62,7 @@ test('log renders markup as literal text in strings and table cells', () => {
 });
 
 test('log handles unsupported and malformed inputs without throwing', () => {
-	var invalid = [null, undefined, {}, [null], [[1, 2], [3]], matrix([])];
+	var invalid = [null, {}, [null], [[1, 2], [3]], matrix([])];
 	for (var input of invalid) {
 		assert.equal(render(input).textContent, "nP.log can't read this input");
 	}
@@ -88,11 +88,12 @@ test('log displays nonempty plain objects as readable JSON text', () => {
 	assert.equal(render(circular).textContent, "nP.log can't read this input");
 });
 
-test('log uses its default output box or an explicit mount and returns the output element', () => {
+test('log mounts a block to the body or an explicit mount and returns the pre element', () => {
 	var previousDocument = globalThis.document;
 	var body = new Element('body');
 	var outputBox = new Element('div');
 	var mount = new Element('div');
+	body.appendChild(outputBox);
 	globalThis.document = {
 		body,
 		createElement: tagName => new Element(tagName),
@@ -101,16 +102,20 @@ test('log uses its default output box or an explicit mount and returns the outpu
 	};
 
 	try {
-		var defaultOutput = log('Hello, nPort!');
-		assert.equal(defaultOutput, outputBox.children[0]);
+		var defaultOutput = log();
+		assert.equal(outputBox.children.length, 0);
+		assert.equal(body.children[1].tagName, 'DIV');
+		assert.equal(body.children[1].style.display, 'block');
+		assert.equal(defaultOutput, body.children[1].children[0]);
+		assert.equal(defaultOutput.tagName, 'PRE');
 		assert.equal(defaultOutput.textContent, 'Hello, nPort!');
 
 		var selectedOutput = log('Selected', {mount: '#results'});
-		assert.equal(selectedOutput, mount.children[0]);
+		assert.equal(selectedOutput, mount.children[0].children[0]);
 		assert.equal(selectedOutput.textContent, 'Selected');
 
 		var elementOutput = log('Element', {mount: body});
-		assert.equal(elementOutput, body.children[0]);
+		assert.equal(elementOutput, body.children[2].children[0]);
 		assert.throws(() => log('Missing', {mount: '#missing'}), /mount must be/);
 	} finally {
 		globalThis.document = previousDocument;

@@ -1,8 +1,9 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-09
 import * as d3 from 'd3';
 import {outputUnitInfo} from '../../np-global/src/outputUnits';
 import {normalizeInputTables} from './inputTables';
 import {CHART_FONT_FAMILY, CHART_FONT_SIZE} from './chartTypography';
+import {appendChartToolbar, appendChartButton, appendSaveSvgButton} from './chartControls';
 
 export function lineTable(options = {}) {
 		// ======== Options & defaults ========
@@ -57,7 +58,7 @@ export function lineTable(options = {}) {
 			showWHAlert = false, // true => alert width/height
 			columnWidth = 100,
 			rowHeight = 20,
-			margin = { top: 72, right: 20, bottom: 20, left: 20 }
+			margin = { top: 28, right: 20, bottom: 20, left: 20 }
 		} = options;
 
 		const tables = normalizeInputTables(inputTable, 'lineTable', 'table');
@@ -117,11 +118,9 @@ export function lineTable(options = {}) {
 		const tableWidth = totalCols * (columnWidth + 3) + 1;
 		const tableHeight = totalRows * (rowHeight + 1) + (tablesCount - 1) + 1;
 		const titleWidth = effectiveTitle ? effectiveTitle.length * effectiveFontSize * 0.65 : 0;
-		const controlsWidth = isNarrowViewport ? 40 : 130;
-		const minOuterWidth = Math.ceil(titleWidth + controlsWidth + 10);
+		const minOuterWidth = Math.ceil(titleWidth + 10);
 		const outerWidth = Math.max(margin.left + tableWidth + margin.right, minOuterWidth);
-		const scrollTable = measuredMountWidth > 0 && outerWidth > measuredMountWidth;
-		const layoutTop = Math.max(margin.top, 72);
+		const layoutTop = Math.max(margin.top, effectiveTitle ? effectiveFontSize + 8 : 0);
 		const outerHeight = layoutTop + tableHeight + margin.bottom;
 
 		if (showWHAlert) {
@@ -146,11 +145,11 @@ export function lineTable(options = {}) {
 				.append('div')
 				.attr('id', containerId || null)
 				.attr('class', 'line-table-container')
-				.style('display', scrollTable ? 'block' : 'inline-block')
-				.style('position', 'relative')        // anchor for absolute button
-				.style('width', scrollTable ? '100%' : null)
+				.style('display', 'block')
+				.style('position', 'relative')
+				.style('width', `${outerWidth}px`)
 				.style('max-width', '100%')
-				.style('overflow-x', scrollTable ? 'auto' : null)
+				.style('overflow-x', 'auto')
 				.style('box-sizing', 'border-box')
 				.style('font-family', fontFamily)
 				.style('font-size', `${effectiveFontSize}px`)
@@ -254,27 +253,10 @@ export function lineTable(options = {}) {
 			}
 		}
 
-		// ======== Button (direct child of container) ========
-		const button = container.append('button')
-			//.attr('id', 'copyImage')
-			.attr('aria-label', 'Copy PNG')
-			.style('position', 'absolute')
-			.style('top', '5px')
-			.style('right', '5px')
-			.style('background', 'none')
-			.style('border', 'none')
-			.style('padding', '4px 8px')
-			.style('cursor', 'pointer')
-			.style('display', 'inline-flex')
-			.style('align-items', 'center')
-			.style('gap', '4px')
-			.style('border-radius', '6px')
-			.style('font-family', fontFamily)
-			.style('font-size', `${effectiveFontSize}px`)
-			.on('mouseover', function () { d3.select(this).style('background', '#ccf2ff'); })  //#ccf2ff
-			.on('mouseout', function () { d3.select(this).style('background', 'none'); })
-			.on('mousedown', function () { d3.select(this).style('background', '#00ace6'); })  //#00ace6
-			.on('mouseup', function () { d3.select(this).style('background', '#ccf2ff'); })
+		const toolbar = appendChartToolbar(container)
+			.style('position', 'sticky')
+			.style('left', '0');
+		const button = appendChartButton(toolbar, 'Copy PNG')
 			.on('click', copyPNG);
 
 		button.html(`
@@ -291,25 +273,7 @@ export function lineTable(options = {}) {
 			.style('white-space', 'nowrap')
 			.style('padding', '4px 8px');
 
-		const csvBtn = container.append('button')
-			.attr('aria-label', 'Copy CSV')
-			.style('position', 'absolute')
-			.style('top', '37px')
-			.style('right', '5px')
-			.style('background', 'none')
-			.style('border', 'none')
-			.style('padding', '4px 8px')
-			.style('cursor', 'pointer')
-			.style('display', 'inline-flex')
-			.style('align-items', 'center')
-			.style('font-family', fontFamily)
-			.style('font-size', `${effectiveFontSize}px`)
-			.style('gap', '4px')
-			.style('border-radius', '6px')
-			.on('mouseover', function () { d3.select(this).style('background', '#ccf2ff'); })
-			.on('mouseout', function () { d3.select(this).style('background', 'none'); })
-			.on('mousedown', function () { d3.select(this).style('background', '#00ace6'); })
-			.on('mouseup', function () { d3.select(this).style('background', '#ccf2ff'); })
+		const csvBtn = appendChartButton(toolbar, 'Copy CSV')
 			.on('click', copyCSV);
 
 		csvBtn.html([
@@ -337,12 +301,13 @@ export function lineTable(options = {}) {
 				.attr('viewBox', `0 0 ${outerWidth} ${outerHeight}`)
 				.attr('preserveAspectRatio', 'xMinYMin meet')
 				.style('display', 'block')
-				.style('width', scrollTable ? `${outerWidth}px` : '100%')
-				.style('max-width', scrollTable ? 'none' : `${outerWidth}px`)
+				.style('width', `${outerWidth}px`)
+				.style('max-width', 'none')
 				.style('height', 'auto')
 				.style('font-family', fontFamily)
 				.style('font-size', `${effectiveFontSize}px`)
 				.style('background-color', effectiveBackgroundColor === 'transparent' ? 'transparent' : effectiveBackgroundColor);
+		appendSaveSvgButton(toolbar, svg.node(), 'line-table.svg');
 
 			const tableBackground = svg.insert('rect', ':first-child')
 				.attr('x', 0)
@@ -364,7 +329,7 @@ export function lineTable(options = {}) {
 		// Title
 		const txtTableTitle = svg.append('text')
 				.attr('x', 2)
-				.attr('y', 18)
+				.attr('y', effectiveFontSize + 4)
 				.style('visibility', titleVisible)
 				.style('font', `${effectiveFontSize}px ${fontFamily}`)
 				.style('user-select', 'none')

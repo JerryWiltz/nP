@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -127,11 +127,35 @@ test('cascade detail expands a nodal stage while both networks retain their dete
 
 function harnessNetworks(name) {
     const cases = [];
-    const api = {...nP, schematic(circuit, options) { cases.push({circuit, options}); return {detected: null}; }, log() {}};
+    const api = {...nP, schematic(circuit, options = {}) { cases.push({circuit, options}); return {detected: null}; },
+        log() {}, lineTable() {}, lineChart() {}};
     const html = readFileSync(new URL(`../dev/shapes/${name}.html`, import.meta.url), 'utf8');
     vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {nP: api});
     return cases;
 }
+
+test('shared-node transistor boards keep their matched shape and real terminals after row and node changes', () => {
+    for (const name of ['commonEmitter', 'commonSource', 'mosfetCommonSource']) {
+        const {circuit} = harnessNetworks(name)[0], root = circuit._schematic;
+        const shape = name === 'commonEmitter' ? name : 'commonSource';
+        const rename = node => `node-${node}`;
+        const alternate = {...circuit, _schematic: {...root,
+            components: root.components.slice().reverse().map(entry => ({...entry, nodes: entry.nodes.map(rename)})),
+            externalNodes: root.externalNodes.map(rename)}};
+        withDocument(() => {
+            for (const input of [circuit, alternate]) {
+                const drawing = nP.schematic(input);
+                assert.equal(drawing.error, null, name);
+                assert.deepEqual(drawing.detected, {shapes: [shape]});
+                assert.equal(drawing.graph.layout, shape);
+                assert.deepEqual(drawing.graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
+                    input._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
+                assert.ok(drawing.graph.components.every(part => !['tee', 'tee4'].includes(part.symbol)));
+                assert.ok(drawing.graph.board.boxes.some(box => box.kind === 'junction'));
+            }
+        });
+    }
+});
 
 for (const name of ['ladder', 'bridgedT', 'branchline', 'edgeCoupledFilter', 'powerDivider', 'powerCombiner']) {
     test(`blind detection and automatic rendering of every supported ${name} harness network`, () => {

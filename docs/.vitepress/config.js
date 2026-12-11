@@ -1,4 +1,4 @@
-// Modified: 2026-12-06
+// Modified: 2026-12-10
 import { examples } from './theme/replExamples.js'
 import { publishSchematicGallery, schematicGallery } from './schematicGallery.js'
 
@@ -27,7 +27,7 @@ const config = {
         logo: { src: '/nPortLogo.svg', alt: 'nP home' },
         siteTitle: false,
         nav: [
-            { text: "What's new", link: '/whats-new-0-49-0' },
+            { text: "What's new", link: '/whats-new-0-50-0' },
             { text: 'Guide', link: '/agentic-nport' },
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference(?:/|$)' },
             { text: 'Schematic gallery', link: '/schematic-gallery' },
@@ -148,7 +148,8 @@ const config = {
                     { text: 'Connecting nPorts', link: '/connecting-nports' },
                     { text: 'Charts, tables, and logs', link: '/charts-tables-and-logs' },
                     { text: 'Output units', link: '/output-units' },
-                    { text: 'Schematics', link: '/schematics' }
+                    { text: 'Schematics', link: '/schematics' },
+                    { text: 'Schematic sentences', link: '/schematic-sentences' }
                 ]
             },
             {
@@ -181,6 +182,7 @@ const config = {
                 text: 'Reference and updates',
                 items: [
                     { text: 'Math', link: '/math' },
+                    { text: "What's new in 0.50.0", link: '/whats-new-0-50-0' },
                     { text: "What's new in 0.49.0", link: '/whats-new-0-49-0' }
                 ]
             }

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 # Bridged-T schematic guidance
 
 Open `bridgedT.html` for five networks using the same shape request:
@@ -14,7 +14,7 @@ The examples show a resistive bridged-T, a five-component bridge with a multi-co
 
 The main path runs left to right. One or more two-port objects connect an unused main-path junction port to an unused port farther along the main path; these form upper bridges. Other unused ports feed downward paths of one or more two-port objects ending in a one-port termination. At least one bridge and one terminated shunt must be present. Several main-path components may lie between junctions. Two-port upstream networks can occupy component boxes without expanding their internals.
 
-`Tee()` and `mtee()` retain their declared through ports 2 and 3. Their common port 1 rotates upward for a bridge or downward for a shunt. Where a bridge and shunt meet the same main-path position, `Tee4()` supplies the four terminals: the examples use ports 2 and 4 horizontally, port 3 upward and port 1 downward. ORI derives straight opposite port pairs from canonical geometry when no through pair is declared; it preserves each numbered port's actual node assignment.
+The ideal examples use shared nodes for their bridges and shunts, including four-way junctions where a bridge and shunt meet the same part of the main path. The physical microstrip example retains `mtee()` and its numbered through ports 2 and 3. Its common port 1 turns upward for a bridge or downward for a shunt.
 
 ## Board data and shared operations
 
@@ -26,7 +26,7 @@ The shared path-spacing operation measures bridge symbol spans and wire boxes. I
 
 The shared connection operation reserves upper tracks from actual component bounds and the declared clearance. Disjoint intervals can share a track. Shorter intervals take inner tracks first, leaving enclosing bridges farther out. It places bridge components with ORI's existing tile operation and joins each end using the existing corner-wire operation. Every corner has no dot and is separated from symbols by straight wire boxes. Grid alignment, labels, node numbers, SVG rendering and PNG copying use the common code.
 
-The same operations can draw connections below and shunts above by changing the data directions; a test exercises that arrangement under another board name. `interface: {from: [1], to: [2]}` also makes the board available to the shared node-bounded composition operation. Named shape selection remains explicit: an unhinted call continues to use the generic board.
+The same operations can draw connections below and shunts above by changing the data directions; a test exercises that arrangement under another board name. `interface: {from: [1], to: [2]}` also makes the board available to the shared node-bounded composition operation. The same board can be selected explicitly or detected from an unhinted complete network.
 
 
 ## Blind detection

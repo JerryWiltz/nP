@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -17,7 +17,6 @@
     <script>
         nP.global.fList = [2e9];
 
-        var tee = nP.Tee();
         var c1 = nP.C(2e-12);
         var short = nP.Short();
         var l1 = nP.L(4e-9);
@@ -26,10 +25,9 @@
         var c2 = nP.C(1e-12);
 
         var firstStage = nP.nodal(
-            ['T1', tee, 3, 1, 2, 'T1.3 right L1.1'],
-            ['C1', c1, 3, 4, 'C1.1 up T1.1'],
+            ['C1', c1, 1, 4, 'junction 1 down C1.1'],
             ['S1', short, 4, 'S1.1 up C1.2'],
-            ['L1', l1, 2, 5, 'L1.2 right port 2'],
+            ['L1', l1, 1, 5, 'L1.1 left port 1', 'L1.2 right port 2'],
             ['out', 1, 5]
         );
 

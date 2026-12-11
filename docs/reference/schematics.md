@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 
 <script setup>
 import { onMounted, ref } from 'vue'
@@ -106,12 +106,27 @@ Read `R1.2 right corner down R2.1` in order. Leave terminal 2 of R1 to the right
 | Endpoint or row | Meaning |
 | --- | --- |
 | `R1.2` | Terminal 2 of component R1. |
+| `junction 2` | A tap on a rail on node 2. It can start or end a branch sentence. |
 | `port 2` | The external port numbered 2, for example `R5.2 up corner right port 2`. The named terminal must be on that port's node. |
 | `open` | A free wire end in a drawing object, for example `R5.2 down open`. Use an `Open()` part when your analysis needs a physical one-port termination. |
 | `['out', 1, 6]` | Expose port 1 at node 1 and port 2 at node 6. Port numbers come from the row order. Straight leads are inferred. Write a route sentence to turn a port lead. |
 | `['out']` | Close the external interface of an analyzed `nodal()` network. In a drawing object with no ports, omit the `out` row. |
 
-Use one `out` row with distinct node labels. In a drawing object, use port annotations instead of that row when you need to set port numbers, label sides, or reference conductors. A node with three or more branches in a from-to drawing should use an explicit junction symbol. Node `0` is a node label in the drawing.
+Use one `out` row with distinct node labels. In a drawing object, use port annotations instead of that row when you need to set port numbers, label sides, or reference conductors. Node `0` is a node label in the drawing.
+
+### Junctions on a straight rail
+
+Write a straight from-to sentence from a component terminal to another terminal or an external port on the shared node. Then put each tap sentence on the row of the component at the other end of its branch. `junction 2 down R2.1` leaves node 2's rail at a right angle. `R3.2 down corner left junction 4` joins node 4's rail at a right angle. Both endpoints of each branch must share a node label. Use a node label with no spaces in a junction endpoint.
+
+Taps on each rail are placed in component-row and sentence order, following the rail's direction. Each tap gets a junction box, and the straight wire boxes meet its edges. Enable `showBox` to see them. A rail can be drawn before its branch sentences are filled in. Use an explicit Tee when you need to route branches from a named multiport symbol.
+
+A rail can also have two corners. In `TA1.2 up corner right corner down TA2.2`, the taps go on the middle, rightward leg. Each branch leaves that leg at a right angle. An external port can also be the rail's endpoint.
+
+### Branches at one junction
+
+To join three or four wires at one dot, use the same `junction` and a different direction at the dot for each wire. The routes may turn before reaching the dot. For example, `R1.2 right junction 7`, `R2.1 up junction 7`, and `R3.1 right corner down junction 7` meet on node 7. Put each sentence on its component’s row or path line.
+
+A junction can also route directly to an external port. Put `junction 10 left port 1` and `junction 10 right port 2` on a component row that uses node 10. In a drawing object, give both port annotations node 10 to draw two separately numbered ports on the same wire.
 
 ### Alignments and crossovers
 
@@ -169,8 +184,9 @@ Use these objects in the drawing's `annotations` array. They add labels, arrows,
 | `showNodeNumbers` | `true` | Shows the circled node numbers. |
 | `showLabels` | `true` | Shows component designators and values. Port labels and explicit annotations remain visible. |
 | `dots.ports` | `true` | Shows port dots. |
-| `dots.nodes` | `true` | Shows wire-node dots. |
-| `dots.terminals` | `false` | Shows component-terminal dots. |
+| `dots.nodes` | `true` | Shows numbered wire-node dots on nodes without junctions. |
+| `dots.terminals` | `false` | Shows dots where wires meet component terminals. |
+| `dots.junctions` | `true` | Shows dots where three or more leads on the same node meet. |
 | `significantDigits` | `3` | Formats numeric component captions. Use an integer from 1 through 15. |
 | `wireClearance` | `0` | Sets a minimum gap in drawing units between parallel runs of an explicitly routed open series chain. Use a finite nonnegative number. `0` uses ordinary spacing. |
 | `boxClearance` | `0` | Sets a minimum gap in drawing units between symbol bodies in drawing objects and routed nodal drawings. Use a finite nonnegative number. `0` uses ordinary spacing. |
@@ -184,7 +200,7 @@ Use these objects in the drawing's `annotations` array. They add labels, arrows,
 
 Use route sentences and alignments to control drawing objects and explicitly routed `nodal()` networks. The options `shapes`, `junctions`, `axes`, `flipVertical: true`, and `view: 'blocks'` apply to their respective board or cascade inputs.
 
-Node dots, number labels, and component labels have independent switches. Port labels appear even when their dots are hidden. Meaningful junction dots and marks built into canonical symbol artwork remain visible. Labels are placed after the authored wiring. `wireClearance` spaces the wires before label placement, so changing label visibility does not change that spacing.
+Node dots, junction dots, number labels, and component labels have independent switches. One junction anchors the node number for a shared node. Port labels appear even when their dots are hidden. Marks built into canonical symbol artwork remain part of the symbol. Labels are placed after the authored wiring. `wireClearance` spaces the wires before label placement, so changing label visibility does not change that spacing.
 
 ## Shapes and cascade views
 
@@ -254,9 +270,9 @@ To see how a provisional wire looks, change R1's sentence to `R1.2 right corner 
 
 ### Draw and analyze a shunt branch
 
-**Engineering request:** “Draw a series 50 Ω resistor feeding a 1 pF capacitor to ground. Use a tee with the shunt leg below the main line and show S21 at 1 GHz.”
+**Engineering request:** “Draw a series 50 Ω resistor feeding a 1 pF capacitor to ground. Show the shunt leg below the main line and calculate S21 at 1 GHz.”
 
-Save as `shunt-branch.html` alongside `nP.js`. Expect the capacitor below T1 and **S21 ≈ −3.708 dB** at 1 GHz. T1's component row has two route sentences.
+Save as `shunt-branch.html` alongside `nP.js`. Expect the capacitor below the junction on node 2 and **S21 ≈ −3.708 dB** at 1 GHz. C1's row routes both its connection to the tap and its connection to ground.
 
 ```html
 <!doctype html>
@@ -271,15 +287,13 @@ Save as `shunt-branch.html` alongside `nP.js`. Expect the capacitor below T1 and
         nP.global.fList = [1e9];
 
         var r1 = nP.R(50);
-        var tee = nP.Tee();
         var c1 = nP.C(1e-12);
         var ground = nP.Short();
         var network = nP.nodal(
-            ['R1', r1, 1, 2, 'R1.2 right T1.2'],
-            ['T1', tee, 4, 2, 3, 'T1.1 down C1.1', 'T1.3 right port 2'],
-            ['C1', c1, 4, 5],
+            ['R1', r1, 1, 2, 'R1.2 right port 2'],
+            ['C1', c1, 2, 5, 'junction 2 down C1.1', 'C1.2 down S1.1'],
             ['S1', ground, 5],
-            ['out', 1, 3]
+            ['out', 1, 2]
         );
 
         var response = network.out('s21dB');

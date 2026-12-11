@@ -1,5 +1,5 @@
 # nP HTML code-writing agent
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-10 -->
 
 ## Read this complete file first
 
@@ -281,18 +281,18 @@ There is no public `circuit()` constructor and no second DC netlist to write.
 
 Current standalone builds validate connections before automatic DC bias or RF:
 frequency rows and positive finite Ro must match across all components. nodal()
-rejects wire labels that do not appear exactly twice and duplicate output labels;
-each output label must pair with one component terminal. Older or pinned bundles
-may not enforce these errors; always follow the connection rules below.
+rejects dangling labels and duplicate output labels. Each output label must
+also occur on at least one component terminal.
 
 - A nodal component row is `[component, nodeForPort1, nodeForPort2, ...]`.
   Supply exactly one node label per actual port. Labels are finite numbers
   or strings. Numeric and string labels are distinct; use a consistent type.
 - The final `['out', ...nodes]` sets external port order. Node 6 can be external
   port 1 and node 7 port 2. Node labels are not port indices or voltages.
-- Ordinary RF wire labels occur exactly twice across component and output rows.
-  Use an explicit junction for three or more connected wave ports. Do not
-  repeat one label across several component terminals as a substitute for a Tee.
+- For electrical analysis in a bundle with shared-node support, use the same
+  label on every terminal at an ideal junction. An exposed port with that label
+  is another branch. Older bundles that require each label to occur exactly
+  twice need explicit tees for branching.
 - `Tee()` port 1 is the common/shunt branch. A usual through path is ports 2/3.
   A grounded shunt runs from port 1 through its component to `Short()`. Tee4/5
   extend the junction to additional terminals. `seriesTee()` is a different
@@ -379,6 +379,11 @@ briefly and choose an agreed selector/display floor, preserving the raw result.
 - `nP.log(value)` displays text, numbers, complex values, arrays, matrices or
   records in the HTML. Use it instead of custom DOM text or assuming a console
   message is visible on the page. It is not restricted to a hello string.
+- In browser builds with the built-in demos, `nP.log()` displays `Hello, nPort!`
+  and `nP.schematic()` draws a series resistor, inductor and capacitor.
+- Current browser builds append each display to the document body in its own
+  block `<div>`. Pass `mount` to choose another element, including `.outputBox`
+  for pages that used the older implicit log destination.
 - `nP.lineChart({inputTable: [response]})` draws one trace per result column.
   Add `title`, `metricPrefix`, `xAxisTitle` or `yAxisTitle` only as needed.
   Frequency values remain Hz: `giga` displays GHz, `mega` MHz, `kilo` kHz;
@@ -388,6 +393,9 @@ briefly and choose an agreed selector/display floor, preserving the raw result.
 - `nP.smithChart({inputTable: [reflection]})` expects frequency followed by
   real/imaginary reflection pairs; obtain `network.out('s11Re','s11Im')` into
   a variable first. Do not pass a dB-only table to a Smith chart.
+- Current browser builds provide **Save SVG** on line charts, Smith charts and
+  line tables. The download includes the title and the entire table, even when
+  the table scrolls on screen.
 - For requested discrete spectra, lineChart supports `plotType: 'bar'` and
   `barBaseline`; a dBV floor can be the baseline. dB values use a linear y-axis.
 - A display's optional `mount` accepts an existing selector/element; create that
@@ -1134,6 +1142,19 @@ if needed. An electrical endpoint mismatch produces an error.
 Use `out` for straight port leads and a sentence such as
 `X2.3 up corner right port 2` for a cornered lead. For reflection, append a field
 such as `CL2.1 mirror` on CL2's row. Use one routing grammar per drawing.
+In bundles with junction endpoints, write a straight rail from a component
+terminal to a second terminal on the shared node. Bundles with external rail
+endpoints also accept a port on that node, such as `R1.2 right port 2`. Add `junction 2 down R2.1` on R2’s row to tap
+that rail. `R3.2 down corner left junction 4` joins a return rail on node 4.
+Keep tap sentences in order along each rail. In bundles with two-corner
+rails, `TA1.2 up corner right corner down TA2.2` puts the taps on the
+middle leg. Each tap leaves that leg at a right angle. Use `showBox: true` to show the
+junction boxes. In bundles with single-dot junction routing, three or four
+branches can meet at the same junction with distinct directions and without a rail.
+A branch such as `R3.2 down corner left junction 4` may turn before the dot.
+Where the bundle supports junction-to-port routes, a drawing object can put
+two port annotations on node 10 and use `junction 10 left port 1` and
+`junction 10 right port 2` on a path line that uses node 10.
 In a supporting drawing bundle, `R1.1 left open` draws an unlabeled free end.
 In a bundle with crossover-row support, `[36, 21, 'cross']` draws wire 36
 under wire 21 at their single existing intersection. Use this row in `paths`
@@ -1150,6 +1171,10 @@ visible in their original order.
 Current detail view expands two-port nodal stages and keeps their internal
 layout hints. Use block view if a stage's port lies on an internal wire
 or if its ports cannot be joined by clear straight wires.
+In bundles with independent dot controls, use `dots: {junctions: false}`
+to hide wire-junction dots, or `dots: {terminals: true}` to show contacts
+at symbol leads. Both go in the schematic options object. Junction dots
+are shown by default and anchor one number per shared node.
 In a supporting bundle, set `showNodeNumbers: false` to hide circled node
 numbers and `showLabels: false` to hide component captions. Both default to
 `true` and are independent of `dots`. Port labels remain visible.
@@ -1360,7 +1385,7 @@ coupling. Direct Taylor IM2/IM3 omits quadratic remixing, compression and switch
 MOS3/BSIM/EKV and generic model-text import are not implemented.
 
 Updated commonSource boards support three-terminal MOSFET/FET divider bias with
-a Tee4 gate junction, two bias resistors, drain load, V supply, AC-coupled ports,
+a shared gate node, two bias resistors, drain load, V supply, AC-coupled ports,
 optional supply bypass and source R, split R/C or sePaRC. Both rail orders share
 the divider-amplifier layout rules with BJTs; do not add corrective coordinates.
 Self-bias drawings also work, but an enhancement FET returned to zero gate bias
@@ -1466,14 +1491,11 @@ junctions. To request it, use
 connections.
 Current bundles detect commonEmitter automatically or accept
 `var drawing = nP.schematic(network, {shapes: ['commonEmitter']});`.
-It covers one NPN/PNP, Tee4 base junction, two divider resistors, collector
-resistor/Tee, grounded V supply/Tee and two coupling capacitors. The emitter
-is R to Short, sePaRC to Short, or Tee-led separate R/C branches with a Short
-on each. Supply bypass is optional via another Tee/C/Short. Both the original
-source-first rail and an R1-to-collector-Tee-to-bypass-Tee-to-V rail are supported;
-preserve the supplied numbered terminal assignments. The collector
-Tee common branch can carry the output or collector resistor. Other bias
-arrangements are outside this first board. Drawing descriptions still use
+It covers one NPN/PNP, a two-resistor base divider, a collector load,
+a grounded supply and two coupling capacitors. Current renderers recognize
+shared-node base, collector, emitter and supply junctions. Older bundles can
+require explicit Tee and Tee4 rows. A separate or combined emitter R/C network
+and an optional supply bypass are supported. Drawing descriptions still use
 their own directions. Confirm this shape in older supplied bundles before use.
 Nodal groups such as `{series:[[r1,1,2],[l1,2,3]]}` can guide sections in one
 network; repeated groups need separate objects. Complex routing has limits;

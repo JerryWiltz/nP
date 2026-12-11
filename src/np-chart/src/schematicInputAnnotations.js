@@ -1,4 +1,4 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-10
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
 import {CAPTION_LINE_HEIGHT, portCaptionCandidates} from './schematicCaptions';
@@ -123,7 +123,7 @@ function wireAxis(graph, node) {
     return horizontal ? 1 : 0;
 }
 
-function nodeCandidates(at, axis, id) {
+function nodeCandidates(at, axis, id, junction) {
     const choices = [];
     for (let distance = 40; distance <= 1200; distance += NODE_LABEL_STEP) {
         const offsets = axis === 1 ? [[0, -distance], [0, distance], [distance, 0], [-distance, 0]] :
@@ -138,6 +138,13 @@ function nodeCandidates(at, axis, id) {
                     cost: reach + Math.abs(shift) / 2 + rank * NODE_LABEL_STEP / 4});
             }
         }
+    }
+    if (junction) for (const x of [-1, 1]) for (const y of [-1, 1]) {
+        const offset = [x * 2 * NODE_LABEL_STEP, y * 2 * NODE_LABEL_STEP];
+        const [labelX, labelY] = nodeLabelPosition(id, at, offset);
+        const distance = Math.hypot(...offset);
+        choices.push({x: labelX, y: labelY, distance, cost: distance,
+            bounds: nodeLabelBounds(id, labelX, labelY)});
     }
     return choices.sort((a, b) => a.cost - b.cost);
 }
@@ -198,10 +205,11 @@ export function annotateSchematicInput(model, parsed, geometry) {
     const captions = graph.labels.slice(0, graph.components.length);
     const occupied = graph.components.map(geometry.bounds)
         .concat(graph.wires.map(wire => geometry.wireBounds(wire.points)), rectangleEdges(rectangles));
+    const junctionNodes = new Set(graph.junctions.map(junction => junction.node));
     const nodeTasks = graph.nodes.map(node => {
         const axis = wireAxis(graph, node);
         return {role: 'node', family: '', axis, anchor: node.at, node,
-            candidates: nodeCandidates(node.at, axis, node.id)};
+            candidates: nodeCandidates(node.at, axis, node.id, junctionNodes.has(node.id))};
     }).sort((a, b) => compareDrawingPosition(a.anchor, b.anchor));
     const numbers = chooseAligned(nodeTasks, occupied, geometry);
     const numberBounds = nodeTasks.map(task => {

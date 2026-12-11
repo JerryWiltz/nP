@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-10 -->
 <html lang="en">
 
 <head>
@@ -13,38 +13,30 @@
         var description = {
             paths: [
                 // Top edge and upper-right corner
-                'T1, Tee 4 1 2, T1.1 down V1.1',
-                'R1, R(5670 Ω) 2 3, R1.1 left T1.3',
-                'T5, Tee 22 3 25, T5.2 up corner left R1.2',
+                'R1, R(5670 Ω) 4 22, R1.1 left port 1, R1.2 right corner down junction 22',
 
                 // Left edge and lower-left corner
-                'V1, V(59.76 V) 4 5, V1.2 down T2.3',
-                'T2, Tee 9 6 5, T2.1 right R2.1',
-                'V2, V(42.1 V) 6 7, V2.1 up T2.2',
-                'T3, Tee 10 8 7, T3.2 down V3.1, T3.3 up V2.2',
-                'V3, V(38.9 V) 8 14, V3.2 down corner right X2.4',
+                'V1, V(59.76 V) 4 5, junction 4 down V1.1, V1.2 down V2.1',
+                'V2, V(42.1 V) 5 7, V2.2 down V3.1',
+                'V3, V(38.9 V) 7 0, V3.2 down corner right junction 0',
 
                 // Horizontal dividers
-                'R2, R(842 Ω) 9 12, R2.2 right T4.2',
-                'T4, Tee 15 12 20, T4.3 right R4.1',
-                'R4, R(5732 Ω) 20 22, R4.2 right T5.1',
-                'R3, R(1017 Ω) 10 13, R3.1 left T3.1',
-                'X1, Tee4 13 16 17 18, X1.1 left R3.2',
-                'R6, R(837 Ω) 17 23, R6.1 left X1.3',
+                'R2, R(842 Ω) 5 12, junction 5 right R2.1, R2.2 right R4.1',
+                'R4, R(5732 Ω) 12 22, R4.2 right junction 22',
+                'R3, R(1017 Ω) 7 16, junction 7 right R3.1, R3.2 right junction 16',
+                'R6, R(837 Ω) 16 26, R6.1 left junction 16, junction 26 left R6.2',
 
                 // Right edge and lower-right corner
-                'R7, R(986 Ω) 25 26, R7.1 up T5.3, R7.2 down T6.2',
-                'T6, Tee 23 26 27, T6.1 left R6.2',
-                'R8, R(949 Ω) 27 21, R8.1 up T6.3',
+                'R7, R(986 Ω) 22 26, R7.1 up junction 22, R7.2 down R8.1',
+                'R8, R(949 Ω) 26 0, R8.2 down corner left junction 0',
 
                 // Center column and ground
-                'R5, R(4821 Ω) 15 16, R5.1 up T4.1, R5.2 down X1.2',
-                'R9, R(3492 Ω) 18 19, R9.1 up X1.4, R9.2 down X2.1',
-                'X2, Tee4 19 21 0 14, X2.2 right corner up R8.2',
-                'S1, Short 0, S1.1 up X2.3',
+                'R5, R(4821 Ω) 12 16, junction 12 down R5.1, R5.2 down junction 16',
+                'R9, R(3492 Ω) 16 0, R9.1 up junction 16, R9.2 down junction 0',
+                'S1, Short 0, S1.1 up junction 0',
             ],
             annotations: [
-                { type: 'port', number: 1, node: 1, side: 'left' }
+                { type: 'port', number: 1, node: 4, side: 'left' }
             ]
         };
         var drawing = nP.schematic(description);
@@ -64,33 +56,23 @@
         var v2 = nP.V(42.1);
         var v3 = nP.V(38.9);
 
-        var tee = nP.Tee();
-        var tee4 = nP.Tee4();
         var ground = nP.Short();
 
         var network = nP.nodal(
-            [tee, 4, 1, 2],
-            [r1, 2, 3],
+            [r1, 4, 22],
             [v1, 4, 5],
-            [tee, 9, 6, 5],
-            [r2, 9, 12],
-            [v2, 6, 7],
-            [tee, 10, 8, 7],
-            [r3, 10, 13],
-            [v3, 8, 14],
-            [tee, 15, 12, 20],
-            [r4, 20, 22],
-            [tee, 22, 3, 25],
-            [r5, 15, 16],
-            [tee4, 13, 16, 17, 18],
-            [r6, 17, 23],
-            [tee, 23, 26, 27],
-            [r7, 25, 26],
-            [r8, 27, 21],
-            [r9, 18, 19],
-            [tee4, 19, 21, 0, 14],
+            [r2, 5, 12],
+            [v2, 5, 7],
+            [r3, 7, 16],
+            [v3, 7, 0],
+            [r4, 12, 22],
+            [r5, 12, 16],
+            [r6, 16, 26],
+            [r7, 22, 26],
+            [r8, 26, 0],
+            [r9, 16, 0],
             [ground, 0],
-            ['out', 1],
+            ['out', 4],
             { analysis: { dc: true } }
         );
 

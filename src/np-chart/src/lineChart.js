@@ -1,8 +1,9 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-09
 import * as d3 from 'd3';
 import {normalizeInputTables} from './inputTables';
 import {CHART_FONT_FAMILY, CHART_FONT_SIZE} from './chartTypography';
 import {appendTooltipRows, formatTooltipFrequency, formatTooltipNumber} from './chartTooltip';
+import {appendChartToolbar, appendChartButton, appendSaveSvgButton} from './chartControls';
 import {explicitAxis} from '../../np-global/src/outputUnits';
 
 export function lineChart(options = {}) {
@@ -267,6 +268,8 @@ export function lineChart(options = {}) {
 	                .attr('id', containerId || null)
 	                .attr('class', 'containerClass');
 
+            const toolbar = appendChartToolbar(container);
+
             // Add SVG
             const svg = container.append('svg')
 	                .attr('width', width)
@@ -291,29 +294,7 @@ export function lineChart(options = {}) {
                 .attr('fill', effectiveBackgroundColor === 'transparent' ? 'none' : effectiveBackgroundColor)
                 .attr('class', 'svgRectClass');
 
-            // Ensure container is positioned correctly
-            container.style('position', 'relative');
-
-            // Button
-            const button = container.append('button')
-                .attr('aria-label', 'Copy PNG')
-                .style('position', 'absolute')
-                .style('top', '5px')
-                .style('right', '5px')
-                .style('background', 'none')
-                .style('border', 'none')
-                .style('padding', '4px 8px')
-                .style('cursor', 'pointer')
-                .style('display', 'inline-flex')
-                .style('align-items', 'center')
-                .style('gap', '4px')
-                .style('border-radius', '6px')
-                .style('font-family', fontFamily)
-                .style('font-size', `${effectiveFontSize}px`)
-                .on('mouseover', function () { d3.select(this).style('background', '#ccf2ff'); })  //#ccf2ff
-                .on('mouseout', function () { d3.select(this).style('background', 'none'); })
-                .on('mousedown', function () { d3.select(this).style('background', '#00ace6'); }) //#00ace6
-                .on('mouseup', function () { d3.select(this).style('background', '#ccf2ff'); });
+            const button = appendChartButton(toolbar, 'Copy PNG');
 
             // Button icon + text
             button.html(`
@@ -332,6 +313,7 @@ export function lineChart(options = {}) {
 
             // New button function fire
             button.on('click', copyPNG);
+            appendSaveSvgButton(toolbar, svg.node(), 'line-chart.svg');
 
             // --- One function to copy the current SVG as PNG to clipboard ---
             function copyPNG() {
@@ -341,7 +323,7 @@ export function lineChart(options = {}) {
                 }
 
                 const pngBlob = new Promise((resolve, reject) => {
-                    const svgElement = container.node().querySelector('svg');
+                    const svgElement = svg.node();
                     const svgString = new XMLSerializer().serializeToString(svgElement);
                     const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
                     const url = URL.createObjectURL(svgBlob);

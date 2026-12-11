@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-10 -->
 <!-- Regenerate illustrations: node scripts/generate-circuit-example-images.mjs -->
 # Circuit examples
 
@@ -181,7 +181,7 @@ nP.lineChart({
 
 ## Pi attenuator
 
-Two shunt resistors surround a series resistor. Each shunt path goes from `Tee()` port 1 through a resistor to `Short()`; the series resistor joins the two through paths.
+Two shunt resistors surround a series resistor. Node 1 joins the input port, the first shunt resistor, and the series resistor. Node 7 joins the output port, the second shunt resistor, and the series resistor. Each shunt resistor ends in `Short()`.
 
 [Open in REPL](./repl.md#example-pi-attenuator)
 
@@ -193,17 +193,13 @@ nP.global.fList = [2e9];
 var inputShunt = nP.R(292.4);
 var seriesR = nP.R(17.6);
 var outputShunt = nP.R(292.4);
-var inputTee = nP.Tee();
-var outputTee = nP.Tee();
 var ground = nP.Short();
 
 var attenuator = nP.nodal(
-    [inputTee, 2, 1, 3],
-    [inputShunt, 2, 4],
+    [inputShunt, 1, 4],
     [ground, 4],
-    [seriesR, 3, 5],
-    [outputTee, 6, 5, 7],
-    [outputShunt, 6, 8],
+    [seriesR, 1, 7],
+    [outputShunt, 7, 8],
     [ground, 8],
     ['out', 1, 7]
 );

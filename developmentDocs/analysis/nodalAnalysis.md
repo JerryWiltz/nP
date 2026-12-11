@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-10 -->
 # Nodal Analysis
 
 `nP.nodal()` combines arbitrary one-port and multiport S-parameter objects into a new n-port. It is the general composition tool for circuit topologies that are not a simple two-port cascade.
@@ -21,29 +21,23 @@ var result = nP.nodal(
 
 The number of labels after a component must equal that component's number of ports. The order of those labels is the component's public port order.
 
-Connection labels are identifiers, not electrical voltages. Equal labels tell the algorithm which wave ports are directly connected. Labels are strings or finite numbers; numeric and string labels are distinct. Their numeric magnitude and ordering have no electrical meaning.
+Connection labels are identifiers. Equal labels identify terminals at the same electrical node. Labels are strings or finite numbers. Numeric and string labels are distinct.
 
-## Pairwise connection rule
+## Shared nodes and pairwise RF connections
 
-The current connection matrix represents pairwise port connections. In a well-formed call, each connection label appears exactly twice across the component and `'out'` entries.
+A label identifies one electrical node. It must occur at least twice across component terminals and the `out` row. An exposed port counts as one occurrence, and its label must be unique in `out`.
 
-- An internal connection appears on two component ports.
-- An external connection appears once on a component port and once in the final `'out'` array.
-
-To join three or more branches, use an explicit `nP.Tee()`, `nP.Tee4()`, `nP.Tee5()`, or a physical junction model. Do not place the same connection label on three arbitrary component ports.
+The RF connection matrix represents pairwise legs. For a label with three or more occurrences, RF assembly creates an internal ideal junction with one private leg per occurrence. For a junction with N legs, the S matrix uses `2/N - 1` on the diagonal and `2/N` elsewhere, independent of frequency. The DC model and schematic metadata keep the original component rows and labels. A junction route places a geometric tap on the shared node without adding a component to those rows.
 
 ```js
-var Tee = nP.Tee();
-
 var divider = nP.nodal(
-    [Tee, 1, 2, 3],
-    [branch1, 2, 4],
-    [branch2, 3, 5],
+    [branch1, 1, 4],
+    [branch2, 1, 5],
     ['out', 1, 4, 5]
 );
 ```
 
-`nodalConnections()` validates labels after flattening shape groups and before DC descriptors, bias solving or RF matrix assembly. A label appearing once or more than twice raises an error identifying the label and its count. Each output label must pair with a component terminal; two output entries cannot pair with each other. This validation applies to every placement, including reused objects and reordered rows, without changing the caller's arrays.
+`nodalConnections()` validates labels after flattening shape groups and before DC descriptors, bias solving or RF matrix assembly. A label that appears only once is dangling. Repeating a label in the output row is also an error. Validation applies to every placement, including reused objects and reordered rows.
 
 ## Wave interpretation
 
@@ -61,7 +55,7 @@ The important implementation consequence is that arbitrary component types can p
 
 For one frequency, the algorithm proceeds as follows:
 
-1. Count every component port plus every requested output port. This becomes the square matrix dimension.
+1. Count every component port, internal junction port, and requested output port. This becomes the square matrix dimension.
 2. Expand the component port lists and output list into a flat table of wave-port positions and connection labels.
 3. Build a connection matrix with a complex `1 + j0` at the paired position for each label.
 4. Place each component's negative S matrix into its diagonal block. The final `'out'` block has no component S matrix.

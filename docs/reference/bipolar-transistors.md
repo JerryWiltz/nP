@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-10 -->
 # Bipolar transistors
 
 **Signature**
@@ -146,29 +146,23 @@ The 2.2 kΩ collector resistor and 1 kΩ emitter resistor help set the operating
         var c2 = nP.C(10e-9);
         var c3 = nP.C(10e-9);
         var c4 = nP.C(10e-9);
-        var tee = nP.Tee();
-        var tee4 = nP.Tee4();
         var ground = nP.Short();
 
         var amplifier = nP.nodal(
-            ['C1', c1, 1, 10],
-            ['X1', tee4, 11, 10, 12, 13],
-            ['R1', r1, 14, 11],
-            ['R2', r2, 12, 15],
+            ['C1', c1, 1, 11],
+            ['R1', r1, 24, 11],
+            ['R2', r2, 11, 15],
             ['S1', ground, 15],
-            ['Q1', q1, 13, 20, 30],
-            ['T1', tee, 21, 20, 22],
-            ['R3', r3, 23, 21],
-            ['C2', c2, 22, 2],
-            ['T2', tee, 30, 31, 32],
-            ['R4', r4, 31, 33],
+            ['Q1', q1, 11, 21, 30],
+            ['R3', r3, 24, 21],
+            ['C2', c2, 21, 2],
+            ['R4', r4, 30, 33],
             ['S2', ground, 33],
-            ['C3', c3, 32, 34],
+            ['C3', c3, 30, 34],
             ['S3', ground, 34],
-            ['X2', tee4, 24, 14, 23, 26],
             ['V1', v1, 24, 25],
             ['S4', ground, 25],
-            ['C4', c4, 26, 27],
+            ['C4', c4, 24, 27],
             ['S5', ground, 27],
             ['out', 1, 2],
             {analysis: {dc: true}}

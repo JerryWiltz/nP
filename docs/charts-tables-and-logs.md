@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-09 -->
 # Charts, tables, and logs
 
 For input formats and a single example that draws S11 as a line plot, Smith chart, and table, see the [Charts, tables, and logs reference](./reference/charts-and-tables.md).
@@ -326,7 +326,7 @@ nP.lineTable({
     showWHAlert: false,
     columnWidth: 100,
     rowHeight: 20,
-    margin: { top: 72, right: 20, bottom: 20, left: 20 }
+    margin: { top: 28, right: 20, bottom: 20, left: 20 }
 });
 ```
 
@@ -409,9 +409,11 @@ Each style method accepts a CSS declaration string or an object of CSS propertie
 
 `width` and `height` are chart options; `lineTable()` sizes itself from its rows and columns. Legacy option names such as `chartTitle`, `tableTitle`, and `pngBackground` remain supported. The returned-API sections above list the available styling methods.
 
-## Copy PNG and CSV
+## Save SVG and copy PNG or CSV
 
 Each chart and table has a **Copy as png** button. Click it, then paste the image into an application that accepts PNG clipboard data. `lineTable()` also has **Copy as csv** for pasting its displayed values into a spreadsheet or text editor. The CSV uses the selected `metricPrefix` for the first column and formats numeric values to five decimal places.
+
+**Save SVG** downloads the vector graphic, including its title and the full contents of a horizontally scrolling table. The controls sit above the graphic and stay out of the file.
 
 PNG copy needs browser image clipboard support; clipboard access also depends on the browser and page context. The [REPL instructions](./using-the-repl.md) cover using these controls with runnable examples.
 
@@ -472,7 +474,7 @@ nP.log(m1); // two-by-two table
 
 ### Where the output goes
 
-`nP.log(value)` appends a new output block. On the REPL page, it appears in **Output**. On another page, it goes into the first element with class `outputBox` if one exists; otherwise it is appended to the document body. To choose a destination, pass an optional CSS selector or DOM element as `mount`:
+`nP.log(value)` appends a block `<div>` to the document body. On the REPL page, it appears in **Output**. Pass a CSS selector or DOM element as `mount` to choose a destination. For a page that used the older `.outputBox` default, pass `{ mount: '.outputBox' }`.
 
 ```js
 nP.log('Hello, nPort!'); // default destination
@@ -483,12 +485,12 @@ If the specified destination does not exist, `nP.log()` throws a `TypeError`. It
 
 ### What `nP.log()` returns
 
-`nP.log()` returns the `<pre>` element it adds to the page. You can style or remove that entry later:
+`nP.log()` returns the `<pre>` inside its output `<div>`. Style the `<pre>` or remove its wrapper to clear the entire entry.
 
 ```js
 var entry = nP.log('Hello, nPort!');
 entry.style.color = 'navy';
-// entry.remove();
+// entry.parentElement.remove();
 ```
 
 It does not return formatted text or a data table. Keep the original value if you need it later:

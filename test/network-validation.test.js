@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-10
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -68,17 +68,15 @@ test('all cascade arguments and nodal compatibility are checked before DC inspec
     } finally { nP.global(saved); }
 });
 
-test('nodal rejects dangling, multiply used and duplicate output labels', () => {
+test('nodal rejects dangling and duplicate output labels', () => {
     const saved = nP.global();
     try {
         context();
         const r = nP.R(50);
         const cases = [
             [[r, 1, 2], ['out', 1, 9]],
-            [[r, 1, 2], [r, 2, 3], [r, 2, 4], ['out', 1, 3, 4]],
-            [[r, 1, 2], [r, 2, 3], [r, 2, 4], [r, 2, 5], ['out', 1, 3, 4, 5]],
             [[r, 1, 2], ['out', 1, 2, 3, 3]],
-            [{series: [[r, 'a', 'junction'], [r, 'junction', 'b']]}, [r, 'junction', 'c'], ['out', 'a', 'b', 'c']],
+            [[r, 1, 2], [r, 2, 3], ['out', 1, 2, 2, 3]],
             [[r, 1, '1'], ['out', 1, 2]]
         ];
         for (const rows of cases) assert.throws(() => nP.nodal(...rows), /nodal\(\).*label/);
@@ -86,14 +84,83 @@ test('nodal rejects dangling, multiply used and duplicate output labels', () => 
     } finally { nP.global(saved); }
 });
 
-test('invalid node multiplicity is rejected before DC inspection and independent of row order', () => {
+test('a dangling node is rejected before DC inspection and independent of row order', () => {
     const saved = nP.global();
     try {
         context();
         const r = forbidDcAccess(nP.R(50));
-        const rows = [[r, 1, 2], [r, 2, 3], [r, 2, 4]];
+        const rows = [[r, 1, 2], [r, 2, 3]];
         for (const ordered of [rows, rows.slice().reverse()]) {
-            assert.throws(() => nP.nodal(...ordered, ['out', 1, 3, 4]), /label 2 appears 3 times/);
+            assert.throws(() => nP.nodal(...ordered, ['out', 1, 3, 9]), /label 9 appears once/);
+        }
+    } finally { nP.global(saved); }
+});
+
+test('shared nodes match explicit tees across the complex RF and noise matrices', () => {
+    const saved = nP.global();
+    try {
+        context(75, [1e9, 2e9, 3e9]);
+        for (const [index, tee] of [nP.Tee, nP.Tee4, nP.Tee5].entries()) {
+            const parts = Array.from({length: index + 2}, (_, arm) => arm === 0 ? nP.R(20) : nP.Tlin(50, arm * 0.012));
+            const nodes = parts.map((_, arm) => arm + 1);
+            const exposed = ['out', ...nodes, 'junction'];
+            const rows = parts.map((part, arm) => [part, nodes[arm], 'junction']);
+            const implicit = nP.nodal([{branches: rows}, exposed]);
+            const explicit = nP.nodal(...parts.map((part, arm) => [part, nodes[arm], `leg${arm}`]),
+                [tee(), ...parts.map((_, arm) => `leg${arm}`), 'junction'], exposed);
+            const reordered = nP.nodal(...rows.slice().reverse(), exposed);
+            for (const actual of [implicit, reordered]) {
+                for (const [row, entries] of actual.spars.entries()) {
+                    assert.equal(entries[0], explicit.spars[row][0]);
+                    entries.slice(1).forEach((value, column) => assert.ok(value.sub(explicit.spars[row][column + 1]).mag() < 1e-12));
+                    actual.noise[row].C.forEach((entries, i) => entries.forEach((value, j) =>
+                        assert.ok(value.sub(explicit.noise[row].C[i][j]).mag() < 1e-32)));
+                }
+            }
+            assert.equal(implicit._schematic.components.length, parts.length);
+            assert.deepEqual(implicit._schematic.externalNodes, exposed.slice(1));
+            assert.deepEqual(rows.map(row => row[2]), parts.map(() => 'junction'));
+        }
+    } finally { nP.global(saved); }
+});
+
+test('a six-way shared node follows the ideal junction matrix', () => {
+    const saved = nP.global();
+    try {
+        context(50, [1e9, 3e9]);
+        const thru = nP.Thru();
+        const ports = [1, 2, 3, 4, 5, 6];
+        const rows = ports.map(port => [thru, port, 'star']);
+        const network = nP.nodal(...rows, ['out', ...ports]);
+        for (const row of network.spars) {
+            assert.equal(row.length, 37);
+            row.slice(1).forEach((value, index) => {
+                assert.ok(Math.abs(value.getR() - (index % 7 === 0 ? -2 / 3 : 1 / 3)) < 1e-12);
+                assert.ok(Math.abs(value.getI()) < 1e-12);
+            });
+        }
+    } finally { nP.global(saved); }
+});
+
+test('shared DC nodes retain their labels and sum branch currents', () => {
+    const saved = nP.global();
+    try {
+        context();
+        const r1 = nP.R(100), r2 = nP.R(200), ground = nP.Short();
+        const options = {analysis: {dc: {port: 1, voltage: 12}}};
+        const network = nP.nodal([r1, 'input', 'return'], [r2, 'input', 'return'],
+            [ground, 'return'], ['out', 'input'], options);
+        const explicit = nP.nodal([nP.Tee(), 'input', 1, 2], [r1, 1, 3], [r2, 2, 4],
+            [nP.Tee(), 'return', 3, 4], [ground, 'return'], ['out', 'input'], options);
+        assert.deepEqual(network.analysis.dc.ports, explicit.analysis.dc.ports);
+        const [{node, voltage, current}] = network.analysis.dc.ports;
+        assert.equal(node, 'input');
+        assert.equal(voltage, 12);
+        assert.ok(Math.abs(current - 0.18) < 1e-12);
+        for (const [part, expected] of [[r1, 0.12], [r2, 0.06]]) {
+            const [, voltage, current] = network.out('v12', 'i1', {component: part})[1];
+            assert.equal(voltage, 12);
+            assert.ok(Math.abs(current - expected) < 1e-12);
         }
     } finally { nP.global(saved); }
 });

@@ -1,4 +1,4 @@
-// Modified: 2026-12-05
+// Modified: 2026-12-10
 // General graph operations for ORI's automatic board. No RF circuit patterns.
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {separateComponents, compactComponents} from './schematicPlacementConstraints';
@@ -86,11 +86,17 @@ function meshJunctions(root) {
 
 export function hasMeshCore(root, graph, junctions = meshJunctions(root)) {
     if (junctions.length < MIN_MESH_JUNCTIONS) return false;
-    return graphBlocks(graph ?? graphIncidence(root)).some(edges => {
+    graph ??= graphIncidence(root);
+    const external = new Set(root.externalNodes);
+    const sharedNodes = new Set([...graph.byNode].filter(([node, terminals]) =>
+        terminals.length + Number(external.has(node)) > 2).map(([node]) => node));
+    return graphBlocks(graph).some(edges => {
         const vertices = new Set(edges.flatMap(({a, b}) => [a, b]));
+        const nodes = new Set(edges.map(edge => edge.node));
         // External two-terminal leads can attach to the mesh. A junction in
         // a separate region needs its own placement, outside this board.
-        return edges.length - vertices.size + 1 >= 2 && junctions.every(index => vertices.has(index));
+        return edges.length - vertices.size + 1 >= 2 && junctions.every(index => vertices.has(index)) &&
+            [...sharedNodes].every(node => nodes.has(node));
     });
 }
 
@@ -757,26 +763,6 @@ export function graphWireBoxes(result, node, points, board, id) {
     }
 }
 
-function automaticJunctions(wires, grid) {
-    const nodes = new Map();
-    for (const wire of wires) {
-        if (!nodes.has(wire.node)) nodes.set(wire.node, new Map());
-        const points = nodes.get(wire.node), [a, b] = wire.points;
-        const length = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
-        for (let step = 0; step < length; step += grid) {
-            const from = a.map((value, axis) => value + Math.sign(b[axis] - value) * step);
-            const to = a.map((value, axis) => value + Math.sign(b[axis] - value) * (step + grid));
-            for (const [p, q] of [[from, to], [to, from]]) {
-                const key = p.join(',');
-                if (!points.has(key)) points.set(key, new Set());
-                points.get(key).add(q.join(','));
-            }
-        }
-    }
-    return [...nodes].flatMap(([node, points]) => [...points].flatMap(([key, neighbors]) =>
-        neighbors.size > 2 ? [{node, at: key.split(',').map(Number)}] : []));
-}
-
 export function layoutAutomaticBoard(root, definition, geometry) {
     const {board} = definition;
     const graph = graphIncidence(root);
@@ -866,7 +852,6 @@ export function layoutAutomaticBoard(root, definition, geometry) {
         if (!point) throw new RangeError('ORI could not place a node dot clear of other connections.');
         result.nodePoints.set(node, point);
     }
-    result.junctions = automaticJunctions(result.wires, board.grid);
     result.crossings = [...occupied].filter(([, ids]) => ids.size > 1)
         .map(([key]) => key.split(',').map(Number));
     return result;

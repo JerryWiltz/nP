@@ -1,5 +1,5 @@
 ---
-# Modified: 2026-11-27
+# Modified: 2026-12-10
 layout: home
 
 hero:
@@ -16,8 +16,8 @@ hero:
       text: Get started
       link: /agentic-nport
     - theme: alt
-      text: What's new in 0.49.0
-      link: /whats-new-0-49-0
+      text: What's new in 0.50.0
+      link: /whats-new-0-50-0
     - theme: alt
       text: View on GitHub
       link: https://github.com/JerryWiltz/nP
@@ -55,8 +55,6 @@ features:
     linkText: Analyze noise and distortion
 ---
 
-<!-- Modified: 2026-11-18 -->
-
 ## Agentic nPort
 
 **Describe your circuit. Let your agent write the nP code.** Give Codex, Claude or another coding assistant a typed request, existing code, or a scanned or hand-drawn schematic. It supplies the nP syntax and writes explicit, readable code with named components and connections.
@@ -78,9 +76,9 @@ For a supported network containing voltage supplies and NPN/PNP transistors, nP 
 
 Start with the [DC bias analysis guide](./dc-bias-analysis.md). See the [DC analysis details](https://github.com/JerryWiltz/nP/blob/master/developmentDocs/analysis/dcAnalysis.md) and [active-device guide](./diodes-and-active-components.md). Published npm and Obsidian builds have their own update schedules; use the APIs present in the bundle you supply.
 
-## What's new in nP 0.49.0
+## What's new in nP 0.50.0
 
-See [What's new in nP 0.49.0](./whats-new-0-49-0.md) for SVG schematics, time-grid and digital workflows, FFT reconstruction, and VNA examples.
+Shared nodes take the place of tees used solely to join wires. See [What's new in nP 0.50.0](./whats-new-0-50-0.md).
 
 ## Start here
 

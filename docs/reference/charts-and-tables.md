@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-09 -->
 
 <script setup>
 import { onMounted, ref } from 'vue'
@@ -54,7 +54,7 @@ nP.lineChart(options = {})
 nP.smithChart(options = {})
 nP.lineTable(options = {})
 nP.log(
-    value,
+    value = 'Hello, nPort!',
     options = {}
 )
 ```
@@ -92,6 +92,8 @@ For tables read with a `units` option, omit `metricPrefix` or set it to `'none'`
 | `fontFamily` | `'sans-serif'`. |
 | `fontSize` | 14 px. `containerFontSizePx` overrides this size. |
 | `backgroundColor` | Transparent by default. Sets the SVG background and its PNG copy. Legacy fallback name is `pngBackground`. |
+
+`lineChart()`, `lineTable()`, `smithChart()`, `schematic()`, and `log()` each append a block `<div>` to the document body by default. For a responsive layout, give each output its own mount inside a CSS grid. The grid can put outputs side by side when there is room and stack them in a narrow content area.
 
 ## Line chart
 
@@ -157,7 +159,7 @@ The SVG table sizes itself from its rows, columns, and title. Wider tables scrol
 | --- | --- |
 | `columnWidth` | 100 px. |
 | `rowHeight` | 20 px. |
-| `margin` | 72 px at the top and 20 px on each other side. |
+| `margin` | 28 px at the top and 20 px on each other side. |
 | `headColor` | `'color'`. Choose `'gray'` for gray. |
 | `headerColor` | Overrides the color mode. |
 | `headerFill` | Sets an explicit fill. |
@@ -243,13 +245,15 @@ The SVG table sizes itself from its rows, columns, and title. Wider tables scrol
 
 Use **Copy PNG** on any chart or table to copy an image of its SVG. Use **Copy CSV** on a line table to copy the displayed data, with five decimal places and the displayed first-column scale. Separate input tables are separated by a blank line in the CSV. Clipboard availability depends on the browser and page context.
 
+**Save SVG** downloads the graphic at its native SVG size with its title and all table rows and columns. The toolbar stays outside the downloaded graphic.
+
 ## Log
 
-**Returns** the appended `<pre>` element.
+**Returns** the `<pre>` element inside the output `<div>`.
 
 | Option | Meaning |
 | --- | --- |
-| `mount` | CSS selector or DOM element. Defaults to the first `.outputBox` or the document body. |
+| `mount` | CSS selector or DOM element. Defaults to the document body. Pass `'.outputBox'` explicitly to use that element. |
 
 Here is the logged complex S11 at 1 GHz.
 

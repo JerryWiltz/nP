@@ -1,4 +1,4 @@
-// Modified: 2026-12-05
+// Modified: 2026-12-10
 import {schematicDrawingSymbols} from './schematicDrawingSymbols';
 import {schematicSymbols} from './schematicSymbols';
 import {drawingDirections, parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields,
@@ -178,9 +178,30 @@ function bindWireSentences(parts, declarations, annotations) {
     const ports = new Map(annotations.filter(annotation => annotation.type === 'port')
         .map(annotation => [`port ${annotation.number}`, annotation.node]));
     const portNodes = new Set(ports.values());
-    const routes = new Map();
+    const routes = new Map(), junctionPlans = new Map();
+    const plan = node => {
+        if (!junctionPlans.has(node)) junctionPlans.set(node, {branches: []});
+        return junctionPlans.get(node);
+    };
     for (const part of parts) for (const sentence of part.wireSentences || []) {
         const {from, to, text} = sentence;
+        const fromJunction = from.startsWith('junction '), toJunction = to.startsWith('junction ');
+        if (fromJunction || toJunction) {
+            const terminal = fromJunction ? to : from;
+            const external = fromJunction && to.startsWith('port ');
+            if (external && !ports.has(to)) drawingError(part.line, `unknown external ${to} in "${text}".`);
+            const end = external ? null : drawingTerminal(terminal, declarations, part.line);
+            const node = external ? ports.get(to) : end.part.nodes[end.port - 1];
+            const reference = fromJunction ? from : to;
+            if (reference.slice(9) !== String(node) || (external ? !part.nodes.includes(node) : end.part !== part)) {
+                drawingError(part.line, `"${text}" must connect to a junction on the same node listed on this row.`);
+            }
+            if (!sentence.directions?.length) drawingError(part.line, `"${text}" needs valid directions between the terminal and junction.`);
+            const directions = fromJunction ? sentence.directions : reverseWireDirections(sentence.directions);
+            plan(node).branches.push({terminal, directions, text, line: part.line,
+                ...(external ? {port: Number(to.slice(5))} : {})});
+            continue;
+        }
         const fromTerminal = drawingTerminal(from, declarations, part.line);
         const node = fromTerminal.part.nodes[fromTerminal.port - 1];
         const open = to === 'open';
@@ -192,8 +213,16 @@ function bindWireSentences(parts, declarations, annotations) {
         if (from === to || node !== toNode) drawingError(part.line,
             `"${text}" must connect two distinct endpoints on the same node (found ${node} and ${toNode}).`);
         const count = nodes.get(node).length;
+        const legs = sentence.directions?.length;
+        if (!open && count + Number(external) > 2 && (legs === 1 || legs === 3)) {
+            const junction = plan(node);
+            if (junction.rail) drawingError(part.line, `node ${node} already has a junction rail.`);
+            junction.rail = {from, to, external, directions: sentence.directions,
+                tapLeg: legs === 3 ? 1 : 0, text, line: part.line};
+            continue;
+        }
         if (count !== (external ? 1 : 2)) drawingError(part.line,
-            `"${text}" needs a two-end wire; use a Tee symbol for a junction or annotate a port on an existing wire.`);
+            `"${text}" needs a two-end wire or a junction rail with zero or two corners.`);
         // Normalize either sentence direction to the same geometry and marker.
         const reverse = !external && compareDrawingReferences(from, to) > 0;
         const requested = sentence.requestedDirections ?? sentence.directions ?? [];
@@ -210,13 +239,33 @@ function bindWireSentences(parts, declarations, annotations) {
             previous.directions = null;
         }
     }
-    return routes;
+    for (const [node, {rail, branches}] of junctionPlans) {
+        if (routes.has(node)) drawingError(rail?.line ?? branches[0].line, `node ${node} already has a separate route.`);
+        const used = new Set(rail ? [rail.from, rail.to] : []);
+        const directions = new Set();
+        const railAxis = rail && (drawingDirections[rail.directions[rail.tapLeg]][0] ? 0 : 1);
+        for (const branch of branches) {
+            if (used.has(branch.terminal)) drawingError(branch.line, `${branch.terminal} already has a route on node ${node}.`);
+            const direction = branch.directions[0];
+            if (rail && drawingDirections[direction][railAxis]) {
+                drawingError(branch.line, `junction ${node} must leave its rail at a right angle.`);
+            }
+            if (!rail && directions.has(direction)) {
+                drawingError(branch.line, `branches at junction ${node} need distinct departure directions.`);
+            }
+            directions.add(direction);
+            used.add(branch.terminal);
+        }
+        const endpoints = nodes.get(node).concat([...ports].filter(([, label]) => label === node).map(([port]) => port));
+        junctionPlans.get(node).missing = endpoints.filter(terminal => !used.has(terminal));
+    }
+    return {fromTo: routes, junctionPlans};
 }
 
 function fromToInput(parsed) {
     const approach = parsed.parts.find(part => part.directions);
     if (approach) drawingError(approach.line, 'use from-to wire sentences throughout this drawing, or use approach hints throughout.');
-    return {...parsed, fromTo: bindWireSentences(parsed.parts, parsed.declarations, parsed.annotations)};
+    return {...parsed, ...bindWireSentences(parsed.parts, parsed.declarations, parsed.annotations)};
 }
 
 export function parseSchematicInput(input) {

@@ -1,4 +1,4 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-10
 
 export function buildSchematicCases(nP) {
     nP.global.fList = [2e9];
@@ -217,24 +217,20 @@ export function buildSchematicCases(nP) {
     cases.push({id: 'rl-shunt', title: 'Series R with a shunt inductor', circuit: rlShunt});
 
     const ladderR1 = nP.R(20);
-    const ladderTee1 = nP.Tee();
     const ladderC1 = nP.C(1e-12);
     const ladderShort1 = nP.Short();
     const ladderL = nP.L(5e-9);
-    const ladderTee2 = nP.Tee();
     const ladderC2 = nP.C(2e-12);
     const ladderShort2 = nP.Short();
     const ladderR2 = nP.R(20);
     const twoShuntLadder = nP.nodal(
         [ladderR1, 1, 2],
-        [ladderTee1, 3, 2, 4],
-        [ladderC1, 3, 5],
+        [ladderC1, 2, 5],
         [ladderShort1, 5],
-        [ladderL, 4, 6],
-        [ladderTee2, 7, 6, 8],
-        [ladderC2, 7, 9],
+        [ladderL, 2, 6],
+        [ladderC2, 6, 9],
         [ladderShort2, 9],
-        [ladderR2, 8, 10],
+        [ladderR2, 6, 10],
         ['out', 1, 10]
     );
     cases.push({id: 'two-shunt-ladder', title: 'Two-shunt L-C ladder', circuit: twoShuntLadder});

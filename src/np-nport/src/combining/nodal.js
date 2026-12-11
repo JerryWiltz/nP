@@ -12,7 +12,7 @@ import {prepareDcBias, retainDcBias} from '../dcBias';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
-// Modified: 2026-12-04
+// Modified: 2026-12-10
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
 
 
@@ -47,7 +47,38 @@ function rebuildNodal(normalized, components) {
 	return nodalNetwork({...normalized, connections, signalOptions: undefined});
 }
 
-function nodalRf(componentConnections) {
+function idealJunction(size, reference) {
+	const transmission = complex(2 / size, 0);
+	const reflection = complex(2 / size - 1, 0);
+	const entries = Array.from({length: size * size}, (_, index) =>
+		index % (size + 1) === 0 ? reflection : transmission);
+	const junction = new nPort();
+	junction.setspars(reference.spars.map(([frequency]) => [frequency, ...entries]));
+	junction.setglobal(reference.global);
+	return junction;
+}
+
+function pairRfConnections(connections, junctions) {
+	if (!junctions.size) return connections;
+	// Gupta's matrix needs pairwise legs. Keep synthetic ports after the real
+	// components so their DC and nonlinear placement indices still agree.
+	const legs = new Map(Array.from(junctions.keys(), node => [node, []]));
+	const paired = connections.map(([part, ...nodes]) => [part, ...nodes.map(node => {
+		const branches = legs.get(node);
+		if (!branches) return node;
+		const leg = Symbol();
+		branches.push(leg);
+		return leg;
+	})]);
+	const output = paired.pop();
+	const reference = connections[0][0];
+	for (const [node, size] of junctions) paired.push([idealJunction(size, reference), ...legs.get(node)]);
+	paired.push(output);
+	return paired;
+}
+
+function nodalRf(connections, junctions) {
+	var componentConnections = pairRfConnections(connections, junctions);
 	var i = 0, j, k, row = 0, col = 0, offset = 0, base = 0;
 	var networkSpars = componentConnections[0][0].spars.map(function (row) {
 		return [row[0]];
@@ -196,7 +227,7 @@ function nodalNetwork(normalized) {
 	var first = componentConnections[0][0];
 	// A closed circuit has no RF waves to solve. Keep its frequency rows and
 	// electrical topology even when the enclosed RF system would be singular.
-	var network = externalNodes.length ? nodalRf(componentConnections) : new nPort();
+	var network = externalNodes.length ? nodalRf(componentConnections, normalized.junctions) : new nPort();
 	if (!externalNodes.length) {
 		network.setspars(first.spars.map(row => [row[0]]));
 		network.setglobal(first.global);
@@ -217,7 +248,7 @@ function nodalNetwork(normalized) {
 		return {part: entry[0], nodes: entry.slice(1)};
 	}), externalNodes, normalized.groups, network.global);
 	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
-		groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
+		junctions: normalized.junctions, groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
 		crossovers: normalized.crossovers};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe));
