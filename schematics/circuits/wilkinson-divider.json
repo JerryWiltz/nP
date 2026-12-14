@@ -3,7 +3,7 @@
   "description": "Guide REPL example circuit-examples: Wilkinson power divider.",
   "domain": "rf",
   "source": {
-    "file": "docs/circuit-examples.md",
+    "file": "docs/guide/circuit-examples.md",
     "result": "divider",
     "combination": "nP.nodal(..., ['out', 1, 7, 9])",
     "exampleId": "circuit-examples"

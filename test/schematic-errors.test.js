@@ -1,4 +1,4 @@
-// Modified: 2026-11-08
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -63,7 +63,7 @@ test('an invalid mount selector still displays its error on the page and returns
     }
 });
 
-test('invalid stored group guidance reports a drawing error while retaining blind recognition and RF results', () => {
+test('invalid stored group guidance reports a drawing error while preserving RF results', () => {
     const originalDocument = globalThis.document, originalError = console.error;
     const mount = element('div');
     globalThis.document = {body: mount, createElement: element};
@@ -76,7 +76,7 @@ test('invalid stored group guidance reports a drawing error while retaining blin
         const response = network.out('s21dB');
         const valid = nP.schematic(nP.nodal({series: [[r1, 1, 2]]}, ['out', 1, 2]));
         assert.match(failed.error.message, /unknown shape "notAShape"/);
-        assert.deepEqual(failed.detected, {shapes: ['series']});
+        assert.equal(failed.detected, null);
         assert.equal(failed.graph, null);
         assert.equal(mount.children[0].attributes.role, 'alert');
         assert.equal(response.length, 2);

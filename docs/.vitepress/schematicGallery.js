@@ -1,15 +1,15 @@
-// Modified: 2026-12-06
+// Modified: 2026-12-14
 import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const repository = new URL('../../', import.meta.url)
-const gallerySource = new URL('dev/schematicGallery.html', repository)
+const gallerySource = new URL('examples/index.html', repository)
 const publicDirectory = 'gallery-examples'
 const moduleId = 'virtual:np-schematic-gallery'
 const docsLinks = new Map([
-    ['dev/canonicalSymbols.html', '/canonical-symbols.html'],
-    ['docs/circuit-examples.md', '/circuit-examples.html'],
+    ['examples/canonicalSymbols.html', '/canonical-symbols.html'],
+    ['docs/guide/circuit-examples.md', '/circuit-examples.html'],
     ['docs/.vitepress/theme/replExamples.js', '/repl.html']
 ])
 
@@ -29,15 +29,15 @@ async function catalog() {
                     continue
                 }
                 const method = item.match(/<strong>([^<]+)<\/strong>/)?.[1]
-                for (const [, href, label] of item.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)) {
-                    const url = new URL(href, 'https://gallery.invalid/dev/')
+                for (const [, href, legacyId, label] of item.matchAll(/<a href="([^"]+)"(?: data-gallery-id="([^"]+)")?>([^<]+)<\/a>/g)) {
+                    const url = new URL(href, 'https://gallery.invalid/examples/')
                     const source = decodeURIComponent(url.pathname.slice(1))
                     const docsLink = docsLinks.get(source)
                     if (docsLink) {
                         group.examples.push({title: label, href: docsLink})
                         continue
                     }
-                    if (!/^(dev|engineeringTest)\/.+\.html?$/i.test(source)) {
+                    if (!/^examples\/[^/]+\.html?$/i.test(source)) {
                         throw new Error(`Unsupported schematic gallery link ${href}`)
                     }
                     examples.add(source)
@@ -47,7 +47,7 @@ async function catalog() {
                         href: `/${publicDirectory}${url.pathname}${url.hash}`,
                         page: `/${publicDirectory}${url.pathname}`,
                         fragment: decodeURIComponent(url.hash.slice(1)),
-                        id: `${source.replace(/[^a-zA-Z0-9]+/g, '-')}${url.hash ? '-' + url.hash.slice(1) : ''}`
+                        id: `${legacyId || source.replace(/[^a-zA-Z0-9]+/g, '-')}${url.hash ? '-' + url.hash.slice(1) : ''}`
                     })
                 }
             }

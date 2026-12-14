@@ -1,7 +1,8 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
+import {solveConnection} from '../src/np-nport/src/intermod';
 
 function context(referenceImpedance = 50, frequencies = [1e9]) {
     const settings = nP.global();
@@ -181,5 +182,68 @@ test('explicit junctions, reused objects, mixed label types and groups remain va
         }
         assert.deepEqual(rows.map(row => row.slice(1)), [['input', 1, '1'], [1, 'left'], ['1', 'right']]);
         assert.deepEqual(output, ['out', 'input', 'left', 'right']);
+    } finally { nP.global(saved); }
+});
+
+test('a link within one three-port preserves the open input in RF, noise and intermodulation', () => {
+    const saved = nP.global();
+    try {
+        context(50, [1e9, 2e9]);
+        for (const resistance of [25, 50, 75]) {
+            const r = nP.R(resistance);
+            const star = nP.nodal([r, 1, 4], [r, 2, 4], [r, 3, 4], ['out', 1, 2, 3]);
+            const linked = nP.nodal([star, 'in', 'loop', 'loop'], ['out', 'in']);
+            const through = nP.R(0);
+            const equivalent = nP.nodal([star, 1, 2, 3], [through, 2, 3], ['out', 1]);
+            for (const [i, [frequency, reflection]] of linked.spars.entries()) {
+                assert.ok(Math.abs(reflection.x - 1) < 1e-12);
+                assert.ok(reflection.sub(equivalent.spars[i][1]).mag() < 1e-12);
+                assert.ok(linked.noise[i].C[0][0].mag() < 1e-32);
+                const input = nP.complex(0.3, -0.4);
+                const waves = solveConnection(linked._intermod, frequency, [input]);
+                assert.ok(waves.outgoing[0].sub(input).mag() < 1e-12);
+            }
+        }
+    } finally { nP.global(saved); }
+});
+
+test('singular RF connections report the offending frequency', () => {
+    const saved = nP.global();
+    try {
+        context();
+        const open = nP.Open();
+        assert.throws(() => nP.nodal([open, 1], [open, 2], [open, 2], ['out', 1]),
+            /Singular.*1000000000 Hz/);
+        const ground = nP.Short();
+        const rows = [[nP.Tee4(), 1, 2, 3, 4], [ground, 1], [ground, 4]];
+        for (const order of [rows, rows.slice().reverse()]) {
+            assert.throws(() => nP.nodal(...order, ['out', 2, 3]), /Singular.*1000000000 Hz/);
+        }
+        const closed = nP.nodal([open, 2], [open, 2], ['out']);
+        assert.deepEqual(closed.spars, [[1e9]]);
+    } finally { nP.global(saved); }
+});
+
+test('network composition rejects corrupted rows and misspelled options', () => {
+    const saved = nP.global();
+    try {
+        context(50, [1e9, 2e9]);
+        for (const [change, message] of [
+            [r => r.spars[1].push(...r.spars[1].slice(1), r.spars[1][1]), /square S matrix/],
+            [r => { r.spars[1][1].x = NaN; }, /finite complex S-parameters/],
+            [r => r.noise.pop(), /frequency counts/],
+            [r => { r.noise[1].frequency = 3e9; }, /Noise covariance/],
+            [r => { r.noise[1].C[0][0].y = Infinity; }, /finite complex/],
+            [r => { delete r.noise[0].C[1][0]; }, /finite complex/]
+        ]) {
+            const r = nP.R(75);
+            change(r);
+            assert.throws(() => nP.nodal([r, 1, 2], ['out', 1, 2]), message);
+            assert.throws(() => nP.cascade(r), message);
+        }
+        const r = nP.R(75);
+        const options = {analyis: {dc: true}};
+        assert.throws(() => nP.nodal([r, 1, 2], ['out', 1, 2], options), /Unknown network option: analyis/);
+        assert.throws(() => nP.cascade(r, options), /Unknown network option: analyis/);
     } finally { nP.global(saved); }
 });

@@ -1,4 +1,4 @@
-// Modified: 2026-12-04
+// Modified: 2026-12-13
 import {complex} from '../../np-math/src/complex';
 import {outputTable, unitColumn} from '../../np-global/src/outputUnits';
 import {dcModelOf, dcSnapshot, validateDcNode} from './dcModel';
@@ -170,11 +170,11 @@ function rectifyPoint(part, model, state, biased, settings) {
                 'Weak-signal screens are not a measured accuracy guarantee.']}});
 }
 
-export function detect(part, options, portVoltage) {
+export function detect(part, options, portVoltage, preparedState) {
     const {common, settings, sweep} = optionsFor(part, options), model = dcModelOf(part);
     validateDevices(part, model);
-    const state = dcOperatingState(part, portVoltage);
-    const biased = state.operatingPoint.operatingPoints?.length ? withOperatingPoints(part, state.operatingPoint.operatingPoints) : part;
+    const state = preparedState ?? dcOperatingState(part, portVoltage);
+    const biased = !preparedState && state.operatingPoint.operatingPoints?.length ? withOperatingPoints(part, state.operatingPoint.operatingPoints) : part;
     const results = settings.map(power => rectifyPoint(part, model, state, biased, {...common, ...power}));
     if (!sweep) return results[0];
     return Object.freeze(Object.defineProperty({...dcSnapshot(common), kind: 'weak-signal-rectification-sweep',

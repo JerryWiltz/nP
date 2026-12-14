@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # np-math Development Notes
 
 `src/np-math/` supplies the complex arithmetic and matrix operations used by every RF constructor and by `nP.nodal()`. These objects are deliberately small JavaScript structures rather than typed-array or external numerical-library abstractions.
@@ -18,7 +18,7 @@ nP.invFFT(spectrum)
 
 `complex()` is defined in `src/np-math/src/complex.js`. `matrix()`, `dim()`, and `dup()` are defined in `src/np-math/src/matrix.js`. The transforms are defined in `src/np-math/src/fft.js`.
 
-`FFT()` accepts real or complex samples of any nonzero length. The public call requires a matching uniform `global.tList`, fills `global.fList` with signed bin frequencies, and returns complex bins with chart-ready `.out(...)` tables. `invFFT()` returns complex time samples and divides by the sample count. See the [FFT tech note](../../../docs/tech-notes-fft-in-nport.md) for examples and output selectors.
+`FFT()` accepts real or complex samples of any nonzero length. The public call requires a matching uniform `global.tList`, fills `global.fList` with signed bin frequencies, and returns complex bins with chart-ready `.out(...)` tables. `invFFT()` returns complex time samples and divides by the sample count. See the [FFT tech note](../../../docs/tech-notes/5-signals-and-frequency-domain-analysis/5.3-fft/index.md) for examples and output selectors.
 
 ## Complex object
 
@@ -155,6 +155,6 @@ Use tolerance-based comparisons for calculated floating-point results. A change 
 
 ## Related development pages
 
-- `dev/matrix.html` is the browser harness.
+- `examples/matrix.html` is the browser harness.
 - `dev/matrix.md` is the Obsidian `npjs` version.
 - `test/math.test.js` contains the automated arithmetic and solver checks.

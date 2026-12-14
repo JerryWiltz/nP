@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Components and nPort contracts
 
 `src/np-nport/` contains the common n-port object, lumped components, ideal fixtures, transmission lines, physical microstrip models, noise and intermodulation helpers, and network-composition functions.
@@ -200,7 +200,7 @@ With excitation at port 1, port 2 is through, port 4 is coupled, and port 3 is i
 6. Attach engineering metadata where it improves auditability.
 7. Export the constructor through `src/np-nport/src/index.js`.
 8. Add direct numerical tests and at least one composition test.
-9. Add or update a focused `dev/` browser harness.
+9. Add or update a focused `examples/` browser harness.
 10. Rebuild the distribution when the change is intended for browser or plugin consumption.
 
 ## Verification patterns

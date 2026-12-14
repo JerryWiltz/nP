@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-14 -->
 # SPICE-style diode models
 
 `nP.D()` returns a two-port diode with DC curves and RF data at a separate fixed operating point. Supported records include **BZX384-B4V7**, an archived NXP/Philips-attributed Zener card ([sources and limits](zenerModels.md)), **SMV1231-079LF**, a packaged varactor, **1N4148**, a silicon signal diode, and **SMS7621/SMS7630**, Skyworks per-junction Schottky cards. See [Schottky sources, parameters and verification](schottkyModels.md). Port 1 is the anode and port 2 the cathode. Voltage VD is anode minus cathode; positive ID flows from anode to cathode. These are electrical/SPICE terminal assignments, not a claim about the package's physical pin numbering.
@@ -139,7 +139,7 @@ The 1N4148 and Schottky records have no explicit package L/C; SMV1231-079LF uses
 | `src/np-nport/src/junctionTemperature.js` | Shared diode/BJT depletion-junction temperature correction |
 | `diodes/diodeRf.js` | Series-impedance S conversion, RF and correlated noise |
 | `src/np-nport/src/intermod.js` | Existing two-tone network analysis with the external leakage transfer included |
-| `dev/diode.html`, `dev/diode.md` | Runnable linear example; no table-mapping helpers |
+| `examples/diode.html`, `dev/diode.md` | Runnable linear example; no table-mapping helpers |
 | `test/d-model.test.js` | Model, sweep, derivative, RF/noise, embedding and intermodulation checks |
 | `test/fixtures/diode-1n4148*.cir` | Independent ngspice DC/AC/noise decks |
 | `test/fixtures/diode-spice-reference.js` | Recorded ngspice 39.3 results |

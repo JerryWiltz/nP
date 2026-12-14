@@ -1,5 +1,5 @@
 # AGENTS.md
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-14 -->
 
 Instructions for `/home/jerrywiltz/cad-development/nP`. Use current source and tests for API behavior; keep detailed engineering explanations in `developmentDocs/`.
 
@@ -110,7 +110,7 @@ Treat these as user-message shorthands when they reach the agent as text; they a
 - `npm run check:equations` separately audits selected semiconductor expressions, Taylor derivatives and explicit SI dimensions with math.js. The Taylor polynomial issue is fixed; legacy diode clamp derivatives still fail. See `developmentDocs/analysis/equationAudit.md`. Preserve failing evidence, and update paired expressions, units and sampled domains when equations change. This audit is not a measured-device validation or a CI gate.
 - `npm test` runs Node tests. `npm run build` updates tracked browser, ESM, and CommonJS bundles after exported source changes. `npm run build:plugin` updates the separately maintained plugin bundle only when needed.
 - `npm run docs:build` verifies documentation. `docs/.vitepress/dist/` is generated and ignored; do not add it to the source branch. `npm run docs:dev` is the user's local viewer.
-- Use the narrowest meaningful test. For chart or DOM changes, check a browser harness under `dev/` when visual behavior matters, respecting the Chromium preference above. For RF/math changes, compare known values. For docs examples, verify changed runnable snippets.
+- Use the narrowest meaningful test. For chart or DOM changes, check a browser harness under `examples/` when visual behavior matters, respecting the Chromium preference above. For RF/math changes, compare known values. For docs examples, verify changed runnable snippets.
 - The browser bundle is tracked in `dist/` and copied to `docs/public/nP.js` for the REPL. Keep them aligned when browser behavior changes. Do not rebuild generated files when the user requests source-only changes.
 - `npm run deploy` builds and force-pushes `gh-pages`; run it only with user authorization. Keep `package.json` and `src/np-chart/src/version.js` synchronized for version bumps.
-- Do not commit `node_modules/`, browser binaries, logs, temporary verification pages, or generated docs output. `dev/` harnesses are tracked manual test pages, not library source.
+- Do not commit `node_modules/`, browser binaries, logs, temporary verification pages, or generated docs output. Working HTML belongs in `examples/`. See `examples/AGENTS.md` and run `npm run dev:gallery` to refresh the searchable index. Companion notes and test fixtures remain in `dev/`.

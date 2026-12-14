@@ -1,4 +1,4 @@
-// Modified: 2026-10-15
+// Modified: 2026-12-14
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,7 +30,7 @@ for (const divId of divIds) {
 
 const fileName = `${pageName}.html`;
 const title = pageName;
-const outputPath = path.join(process.cwd(), 'dev', fileName);
+const outputPath = path.join(process.cwd(), 'examples', fileName);
 const ids = divIds.length > 0 ? divIds : ['chartDiv'];
 
 if (fs.existsSync(outputPath)) {
@@ -41,6 +41,7 @@ if (fs.existsSync(outputPath)) {
 const divMarkup = ids.map((id) => `    <div id="${id}"></div>`).join('\n');
 
 const html = `<!DOCTYPE html>
+<!-- Modified: ${new Date().toISOString().slice(0, 10)} -->
 <html>
 
 <head>
@@ -124,4 +125,5 @@ ${divMarkup}
 `;
 
 fs.writeFileSync(outputPath, html);
+await import('./update-schematic-gallery.mjs');
 console.log(`Created ${path.relative(process.cwd(), outputPath)}`);

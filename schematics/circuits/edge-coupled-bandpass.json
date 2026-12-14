@@ -3,7 +3,7 @@
   "description": "Guide REPL example circuit-examples: Three-section edge-coupled bandpass filter.",
   "domain": "rf",
   "source": {
-    "file": "docs/circuit-examples.md",
+    "file": "docs/guide/circuit-examples.md",
     "result": "filter",
     "combination": "nP.nodal(..., ['out', 1, 9])",
     "exampleId": "circuit-examples"

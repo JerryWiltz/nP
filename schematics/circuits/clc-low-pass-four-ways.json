@@ -3,7 +3,7 @@
   "description": "Guide REPL example circuit-examples: C-L-C low-pass network.",
   "domain": "rf",
   "source": {
-    "file": "docs/circuit-examples.md",
+    "file": "docs/guide/circuit-examples.md",
     "result": "byNodes",
     "combination": "nP.nodal([c1, 1, 2], [l1, 2, 3], [c2, 3, 4], ['out', 1, 4])",
     "exampleId": "circuit-examples"

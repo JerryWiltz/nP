@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-13 -->
 
 ## Read this complete file first
 
@@ -1219,7 +1219,7 @@ No gate/drain breakdown, self-heating or trapping is modeled.
 
 Drawing descriptions can use '1 right J1=NJF[1,2,3] 1 2 3' or PJF without
 running a numerical constructor. MESFET has reference and NE760 records in updated bundles; HEMT supports ATF35143_DIE and ATF35143 models in updated bundles.
-Updated renderers detect commonSource or accept {shapes:['commonSource']}.
+For newer standalone renderers request {shapes:['commonSource']}.
 It covers self-bias with gate resistor to reference, drain load, V supply,
 AC-coupled ports and source resistance with separate R/C, combined sePaRC,
 or no bypass; supply bypass is optional. Both polarities retain G/D/S roles.
@@ -1388,12 +1388,11 @@ contract/toolbar is implied. Do not alter the circuit to force a drawing.
 
 Network shape guidance is optional: series, ladder, mesh, bridgedT,
 edgeCoupledFilter, branchline, powerDivider, powerCombiner; generic fallback.
-Shapes affect drawing geometry. Current standalone renderers can fall back to
-generic when an automatically detected board cannot produce a drawing. Newer
+Shapes affect drawing geometry. Current standalone renderers use generic layout for flat
+unrouted networks without explicit shapes. Newer
 nP renderers add
 commonEmitter, but the plugin's current pinned bundle does not provide it.
-Only after confirming a newer installed renderer, it can detect the shape or
-accept {shapes:['commonEmitter']}. It covers one NPN/PNP, Tee4 base junction,
+Only after confirming a newer installed renderer, request {shapes:['commonEmitter']}. It covers one NPN/PNP, Tee4 base junction,
 two divider resistors, collector resistor/Tee, grounded V supply/Tee and two
 coupling capacitors. The emitter is R to Short, sePaRC to Short, or Tee-led
 separate R/C branches with a Short on each. Supply bypass is optional via
@@ -1525,8 +1524,7 @@ NF or large-signal behavior. Existing nominal-temperature limitations apply.
 
 ### Detector shapes and measured schematic labels (newer renderer)
 
-Current standalone browser renderers detect diodeDetector and differentialDetector,
-or accept `nP.schematic(network,{shapes:['diodeDetector']})` and the corresponding
+For current standalone browser renderers request `nP.schematic(network,{shapes:['diodeDetector']})` and the corresponding
 differentialDetector name. They have one RF input; the DC measurement uses
 internal nodes and does not need another RF port.
 

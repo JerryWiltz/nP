@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # MESFET reference common-source amplifier
 
-Open [the harness](mesfetCommonSource.html) with the current browser bundle. It
+Open [the harness](../../examples/mesfetCommonSource.html) with the current browser bundle. It
 uses `MESFET({model: 'SPICE3_REFERENCE'})`, not a fitted commercial part.
 The 12 V rail, 1 megohm gate return, 2.2 kilohm drain/source resistors and four
 10 nF capacitors use the shared `commonSource` layout without coordinate tuning.

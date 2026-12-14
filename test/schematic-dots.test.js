@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
@@ -123,7 +123,7 @@ test('canonical symbol artwork is preserved independently of terminal dots', () 
     assert.ok(svg.includes(schematicSymbols.tee.geometry));
 });
 
-test('dot presentation applies to grouped networks without changing their detected arrangement', () => {
+test('dot presentation applies to grouped networks without changing their declared arrangement', () => {
     const r1 = nP.R(50);
     const circuit = nP.nodal({series: [[r1, 1, 2]]}, {series: [[r1, 2, 3]]}, ['out', 1, 3]);
     const defaultGraph = schematicGraph(circuit);

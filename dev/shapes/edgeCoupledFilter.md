@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-14 -->
 # Edge-coupled filter schematic guidance
 
-Open `edgeCoupledFilter.html` for five drawings: a three-section ideal filter, the same network flipped vertically, microstrip sections, seven sections in one nodal network, and alternative short/load terminations. The existing top-level `dev/edgeCoupledFilter.html` noise-analysis page is separate and unchanged.
+Open `examples/edgeCoupledFilterShape.html` for five drawings: a three-section ideal filter, the same network flipped vertically, microstrip sections, seven sections in one nodal network, and alternative short/load terminations. The existing top-level `examples/edgeCoupledFilter.html` noise-analysis page is separate and unchanged.
 
 ```js
 nP.schematic(network, {
@@ -37,6 +37,6 @@ Dense terminal groups use the common annotation search. If its bounded search ca
 The definition contains no JavaScript matcher or drawing callback. The same numbered-port, terminal-direction and reflection operations accept another board name or upward advancement declared in data. The board's single-node input/output interface also permits series sections before or after the filter within one nodal network.
 
 
-## Blind detection
+## Layout selection
 
-The whole-network examples now omit shape hints and log `drawing.detected`. ORI uses the independently detected board; the equivalent explicit call remains valid. Any example composing several bounded sections keeps its explicit section list, because automatic composition detection is not enabled.
+The unrouted examples request `{shapes: ['edgeCoupledFilter']}`. Route sentences specify their own layout.

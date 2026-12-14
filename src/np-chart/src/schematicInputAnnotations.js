@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
 import {CAPTION_LINE_HEIGHT, portCaptionCandidates} from './schematicCaptions';
@@ -16,7 +16,7 @@ function sides(position, vertical = false) {
 
 function arrowLabelAt(at, side, text) {
     const [x, y] = at, halfWidth = Math.ceil(text.length * 9 / 2);
-    return side === 'below' ? [x, y + 30] : side === 'above' ? [x, y - 20] :
+    return side === 'below' ? [x, y + CAPTION_LINE_HEIGHT + 5] : side === 'above' ? [x, y - 20] :
         side === 'left' ? [x - halfWidth - 20, y + 6] : [x + halfWidth + 20, y + 6];
 }
 
@@ -153,7 +153,7 @@ function annotationCandidates(text, at, position, geometry, arrow) {
     const choices = [];
     const width = Math.ceil(text.length * 9 / 40) * 20, normals = {above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0]};
     for (const [rank, side] of sides(position, arrow?.vertical).entries()) {
-        for (let distance = 40; distance <= 1200; distance += 20) {
+        for (let distance = 30; distance <= 1200; distance += 10) {
             for (const shift of [0, -10, 10, -20, 20]) {
                 const normal = normals[side];
                 const x = at[0] + normal[0] * (distance + (arrow ? 0 : width)) + (normal[1] ? shift : 0);
@@ -170,10 +170,55 @@ function annotationCandidates(text, at, position, geometry, arrow) {
     return choices;
 }
 
+// Keep repeated arrows on one wire in a column (or row for vertical
+// wires) when a common position clears the rest of the drawing.
+function alignArrowStacks(tasks, choices, occupied) {
+    const stacks = new Map();
+    for (const task of tasks) {
+        if (!task.arrow) continue;
+        const key = JSON.stringify([task.annotation.node, task.anchor, choices.get(task).side]);
+        if (!stacks.has(key)) stacks.set(key, []);
+        stacks.get(key).push(task);
+    }
+    for (const stack of stacks.values()) {
+        if (stack.length < 2) continue;
+        const [along, across] = stack[0].axis ? ['x', 'y'] : ['y', 'x'];
+        const fixed = occupied.concat(tasks.filter(task => !stack.includes(task)).map(task => choices.get(task).bounds));
+        const rows = stack.map(task => {
+            const current = choices.get(task);
+            return task.candidates.filter(c => c.side === current.side && c[across] === current[across]);
+        });
+        for (const first of rows[0]) {
+            const aligned = rows.map(row => row.find(c => c[along] === first[along]));
+            if (aligned.every(Boolean) && clearBoxes(aligned.map(c => c.bounds), fixed)) {
+                stack.forEach((task, index) => choices.set(task, aligned[index]));
+                break;
+            }
+        }
+    }
+}
+
 function rectangle(annotation, graph, geometry) {
-    const part = graph.components.find(part => part.id === annotation.around), index = graph.components.indexOf(part);
-    const body = geometry.bounds(part), caption = graph.labels[index];
-    const bounds = union([body, geometry.textBounds(caption.lines, ...caption.at)]);
+    const indices = [annotation.around].flat().map(id => graph.components.findIndex(part => part.id === id));
+    const bodies = graph.components.map(geometry.bounds);
+    const interior = union(indices.map(index => bodies[index]));
+    const occupied = bodies.concat(graph.wires.map(wire => geometry.wireBounds(wire.points)));
+    // A caption that fits between the enclosed components need not widen
+    // the DUT into an adjacent source or load.
+    const captions = indices.map(index => {
+        const caption = graph.labels[index];
+        const current = geometry.textBounds(caption.lines, ...caption.at);
+        return {index, caption, current};
+    });
+    const reserved = captions.filter(item => inside(item.current, interior)).map(item => item.current);
+    for (const {index, caption, current} of captions) {
+        if (inside(current, interior)) continue;
+        const choice = geometry.captionCandidates(caption.lines, bodies[index]).find(candidate =>
+            inside(candidate.bounds, interior) && clearBoxes([candidate.bounds], occupied.concat(reserved)));
+        if (choice) caption.at = [choice.x, choice.y];
+        reserved.push(choice?.bounds ?? current);
+    }
+    const bounds = union([interior, ...reserved]);
     if (annotation.extendTo) {
         const horizontal = graph.wires.filter(wire => wire.node === annotation.extendTo.node &&
             wire.points[0][1] === wire.points.at(-1)[1]);
@@ -185,14 +230,23 @@ function rectangle(annotation, graph, geometry) {
         axis < 2 ? Math.floor((value - padding) / 10) * 10 : Math.ceil((value + padding) / 10) * 10)};
 }
 
-function arrowWire(annotation, graph) {
+function arrowWire(annotation, graph, rectangles) {
     const [id, number] = annotation.toward.split('.');
     const part = graph.components.find(part => part.id === id);
     const terminal = part.ports.find(port => number ? port.port === Number(number) : port.node === annotation.node);
     const wires = graph.wires.filter(wire => wire.node === annotation.node && wire.boardTile.kind === 'wire');
     wires.sort((a, b) => Math.min(...a.points.map(point => Math.abs(point[0] - terminal.at[0]) + Math.abs(point[1] - terminal.at[1]))) -
         Math.min(...b.points.map(point => Math.abs(point[0] - terminal.at[0]) + Math.abs(point[1] - terminal.at[1]))));
-    const wire = wires[0], [start, finish] = wire.points;
+    // Prefer a segment parallel to the requested label side. At a DUT
+    // boundary, keep the wave arrows on the external side of the enclosure.
+    const side = annotation.position;
+    const horizontal = side === 'above' || side === 'below';
+    const parallel = wires.filter(({points: [a, b]}) => !side || horizontal === (a[1] === b[1]));
+    const outside = parallel.find(({points: [a, b]}) => !rectangles.some(({bounds: [x, y, right, bottom]}) => {
+        const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+        return cx > x && cx < right && cy > y && cy < bottom;
+    }));
+    const [start, finish] = (outside ?? parallel[0] ?? wires[0]).points;
     const vertical = start[0] === finish[0], axis = vertical ? 1 : 0;
     const center = start.map((value, index) => Math.round((value + finish[index]) / 20) * 10);
     const direction = Math.sign(terminal.at[axis] - center[axis]) || 1;
@@ -229,9 +283,34 @@ export function annotateSchematicInput(model, parsed, geometry) {
     const portChoices = geometry.choose(portTasks, occupied);
     portChoices.forEach((choice, index) => { portTasks[index].label.at = [choice.x, choice.y]; });
     occupied.push(...portChoices.map(choice => choice.bounds));
+    const occurrences = new Map();
+    const tasks = parsed.annotations.filter(item => ['label', 'arrow'].includes(item.type)).map(annotation => {
+        const arrow = annotation.type === 'arrow' ? arrowWire(annotation, graph, rectangles) : null;
+        const at = arrow?.center || graph.nodes.find(node => node.id === annotation.node).at;
+        const position = annotation.position;
+        const key = JSON.stringify([annotation.type, annotation.node, position]);
+        const row = occurrences.get(key) || 0;
+        occurrences.set(key, row + 1);
+        const axis = position === 'left' || position === 'right' || (!position && arrow?.vertical) ? 0 : 1;
+        return {annotation, arrow, role: annotation.type, axis, anchor: at,
+            family: `${row}:${position || 'auto'}:${arrow?.vertical || false}`,
+            candidates: annotationCandidates(annotation.label, at, position, geometry, arrow)};
+    });
+    const choices = chooseAligned(tasks, occupied, geometry);
+    alignArrowStacks(tasks, choices, occupied);
+    const annotations = rectangles.concat(tasks.map(task => {
+        const choice = choices.get(task), at = [choice.x, choice.y];
+        if (!task.arrow) return {...task.annotation, at, bounds: choice.bounds};
+        const {vertical, direction, length} = task.arrow, vector = vertical ? [0, direction] : [direction, 0];
+        return {...task.annotation, bounds: choice.bounds, labelAt: arrowLabelAt(at, choice.side, task.annotation.label),
+            start: at.map((value, axis) => value - vector[axis] * length / 2),
+            end: at.map((value, axis) => value + vector[axis] * length / 2)};
+    }));
+    // Wire annotations have fixed directions. Move flexible captions around them.
+    occupied.push(...tasks.map(task => choices.get(task).bounds));
     const captionTasks = captions.map((caption, index) => {
         const [x, y] = caption.at;
-        const part = graph.components[index], enclosure = rectangles.find(item => item.around === part.id);
+        const part = graph.components[index], enclosure = rectangles.find(item => [item.around].flat().includes(part.id));
         const bounds = geometry.bounds(part);
         const candidates = [{x, y, cost: 0, bounds: geometry.textBounds(caption.lines, x, y)},
             ...geometry.captionCandidates(caption.lines, bounds)];
@@ -241,25 +320,6 @@ export function annotateSchematicInput(model, parsed, geometry) {
     }).sort((a, b) => compareDrawingPosition(a.bounds, b.bounds));
     const captionChoices = geometry.space(captionTasks, occupied, CAPTION_LINE_HEIGHT);
     captionChoices.forEach((choice, index) => { captionTasks[index].caption.at = [choice.x, choice.y]; });
-    occupied.push(...captionChoices.map(choice => choice.bounds));
-    const tasks = parsed.annotations.filter(item => ['label', 'arrow'].includes(item.type)).map(annotation => {
-        const arrow = annotation.type === 'arrow' ? arrowWire(annotation, graph) : null;
-        const at = arrow?.center || graph.nodes.find(node => node.id === annotation.node).at;
-        const position = annotation.position;
-        const axis = position === 'left' || position === 'right' || (!position && arrow?.vertical) ? 0 : 1;
-        return {annotation, arrow, role: annotation.type, axis, anchor: at,
-            family: `${position || 'auto'}:${arrow?.vertical || false}`,
-            candidates: annotationCandidates(annotation.label, at, position, geometry, arrow)};
-    });
-    const choices = chooseAligned(tasks, occupied, geometry);
-    const annotations = rectangles.concat(tasks.map(task => {
-        const choice = choices.get(task), at = [choice.x, choice.y];
-        if (!task.arrow) return {...task.annotation, at, bounds: choice.bounds};
-        const {vertical, direction, length} = task.arrow, vector = vertical ? [0, direction] : [direction, 0];
-        return {...task.annotation, bounds: choice.bounds, labelAt: arrowLabelAt(at, choice.side, task.annotation.label),
-            start: at.map((value, axis) => value - vector[axis] * length / 2),
-            end: at.map((value, axis) => value + vector[axis] * length / 2)};
-    }));
     graph.annotations = annotations;
     const extra = annotations.map(item => item.bounds)
         .concat(graph.labels.map(label => geometry.textBounds(label.lines ?? label.text, ...label.at)),

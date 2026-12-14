@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-14 -->
 # Avalanche noise source
 
-Open [noiseDiode.html](noiseDiode.html) to compare the fixed-bias
+Open [noiseDiode.html](../examples/noiseDiode.html) to compare the fixed-bias
 `NC406_REFERENCE` diode with a 10 dB, 290 K output pad over 2–40 GHz.
 The pad reduces emitted noise and improves match; source ENR includes mismatch
 and pad thermal noise. Its decrement need not equal exactly 10 dB.

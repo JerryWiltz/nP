@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Modified: 2026-11-07
+// Modified: 2026-12-14
 'use strict';
 
 const fs = require('fs');
@@ -69,7 +69,7 @@ const specifications = [
     routes: {4: [[100, 240]], 6: [[600, 240]], 3: [[300, 240]], 7: [[480, 240]]}
   },
   {
-    name: 'wilkinson-divider', example: 'circuit-examples', sourceFile: 'docs/circuit-examples.md',
+    name: 'wilkinson-divider', example: 'circuit-examples', sourceFile: 'docs/guide/circuit-examples.md',
     title: 'Wilkinson power divider', result: 'divider',
     viewBox: [0, 0, 840, 760], center: 'branch pair midpoint',
     parts: [
@@ -86,7 +86,7 @@ const specifications = [
     routes: {2: [[160, 240]], 3: [[300, 320]]}
   },
   {
-    name: 'pi-attenuator', example: 'circuit-examples', sourceFile: 'docs/circuit-examples.md',
+    name: 'pi-attenuator', example: 'circuit-examples', sourceFile: 'docs/guide/circuit-examples.md',
     title: 'Pi attenuator', result: 'attenuator',
     viewBox: [0, 0, 720, 680], center: 'series resistor midpoint',
     parts: [
@@ -102,7 +102,7 @@ const specifications = [
     labelsAt: {1: [120, 220], 2: [220, 330], 3: [270, 220], 4: [240, 480], 5: [460, 220], 6: [580, 330], 7: [600, 220], 8: [600, 480]}
   },
   {
-    name: 'edge-coupled-bandpass', example: 'circuit-examples', sourceFile: 'docs/circuit-examples.md',
+    name: 'edge-coupled-bandpass', example: 'circuit-examples', sourceFile: 'docs/guide/circuit-examples.md',
     title: 'Three-section edge-coupled bandpass filter', result: 'filter',
     viewBox: [0, 0, 940, 540], center: 'middle coupled section',
     parts: [

@@ -1,4 +1,5 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-14
+import { techNoteRewrites, techNoteSidebar } from './techNotes.js'
 import { examples } from './theme/replExamples.js'
 import { publishSchematicGallery, schematicGallery } from './schematicGallery.js'
 
@@ -16,6 +17,16 @@ const config = {
     base: '/nP/',
     vite: { plugins: [schematicGallery()] },
     buildEnd: publishSchematicGallery,
+    rewrites: {
+        // Preserve published URLs and REPL links as the source folders grow.
+        'guide/nport-overview.md': 'tech-notes-nport-overview.md',
+        'guide/:page.md': ':page.md',
+        'whats-new/:version.md': 'whats-new-:version.md',
+        'schematic-gallery/index.md': 'schematic-gallery.md',
+        'repl/index.md': 'repl.md',
+        'tech-notes/index.md': 'tech-notes.md',
+        ...techNoteRewrites
+    },
     markdown: {
         math: true
     },
@@ -32,7 +43,7 @@ const config = {
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference(?:/|$)' },
             { text: 'Schematic gallery', link: '/schematic-gallery' },
             { text: 'REPL', link: '/repl.html', activeMatch: '^$' },
-            { text: 'Tech Notes', link: '/tech-notes-s-parameters-for-the-novice', activeMatch: '^/tech-notes' },
+            { text: 'Tech Notes', link: '/tech-notes-series-resistor', activeMatch: '^/tech-notes(?!-nport-overview)' },
             { text: 'npm', link: 'https://www.npmjs.com/package/@jerrywiltz/np' },
             { text: 'Obsidian', link: 'https://community.obsidian.md/plugins/np-rf-analysis' },
             { text: 'GitHub', link: 'https://github.com/JerryWiltz/nP' }
@@ -87,33 +98,7 @@ const config = {
                 ]
             }
           ],
-          '/tech-notes': [
-            {
-                text: 'Getting Started',
-                items: [
-                    { text: 'Overview', link: '/tech-notes' }
-                ]
-            },
-            {
-                text: 'RF notes',
-                items: [
-                    { text: 'S-parameters for the novice', link: '/tech-notes-s-parameters-for-the-novice' },
-                    { text: 'nPort overview', link: '/tech-notes-nport-overview' },
-                    { text: 'NPN constructor', link: '/tech-notes-npn-constructor' },
-                    { text: 'VNA time-domain reflection', link: '/tech-notes-vna-time-domain-reflection' },
-                    { text: 'VNA frequency-domain measurement', link: '/tech-notes-vna-frequency-domain-measurement' }
-                ]
-            },
-            {
-                text: 'Digital notes',
-                items: [
-                    { text: 'Sampling and quantization', link: '/tech-notes-sampling-and-quantization' },
-                    { text: 'Waveform in nPort', link: '/tech-notes-waveform-in-nport' },
-                    { text: 'FFT in nPort', link: '/tech-notes-fft-in-nport' },
-                    { text: 'mod() in nPort', link: '/tech-notes-mod-in-nport' }
-                ]
-            }
-          ],
+          '/tech-notes': techNoteSidebar,
           '/repl': [
             { text: 'Getting Started', items: replSidebarItems('getting-started') },
             { text: 'RF Circuits', items: replSidebarItems('rf-circuits') },
@@ -135,6 +120,7 @@ const config = {
                     { text: 'Hello nPort', link: '/hello-nport' },
                     { text: 'Introduction', link: '/introduction' },
                     { text: 'Symbol library', link: '/canonical-symbols' },
+                    { text: 'nPort overview', link: '/tech-notes-nport-overview' },
                     { text: 'Using the REPL', link: '/using-the-repl' },
                     { text: 'Tutorial', link: '/tutorial' }
                 ]
@@ -192,6 +178,12 @@ const config = {
             { icon: 'github', link: 'https://github.com/JerryWiltz/nP' }
         ]
     }
+}
+
+// Keep the original overview URL while displaying the Guide navigation.
+config.themeConfig.sidebar = {
+    '/tech-notes-nport-overview': config.themeConfig.sidebar['/'],
+    ...config.themeConfig.sidebar
 }
 
 // Highlight the Guide on sidebar pages without a dedicated top-level link.

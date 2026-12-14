@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import {schematicDrawingSymbols} from './schematicDrawingSymbols';
 import {schematicSymbols} from './schematicSymbols';
 import {drawingDirections, parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields,
@@ -119,7 +119,7 @@ export function drawingTerminal(reference, declarations, line = 0) {
     return {part, port};
 }
 
-function validateAnnotations(annotations, declarations, nodes) {
+export function validateAnnotations(annotations, declarations, nodes) {
     const ports = new Set(), types = {
         label: ['type', 'node', 'label', 'position'],
         arrow: ['type', 'node', 'toward', 'label', 'position'],
@@ -142,7 +142,8 @@ function validateAnnotations(annotations, declarations, nodes) {
             }
         }
         if (annotation.type === 'rectangle') {
-            if (!declarations.has(annotation.around)) fail('unknown enclosing component.');
+            const targets = Array.isArray(annotation.around) ? annotation.around : [annotation.around];
+            if (!targets.length || targets.some(id => !declarations.has(id))) fail('unknown enclosing component.');
             if (annotation.extendTo && (Object.keys(annotation.extendTo).some(key => !['node', 'segment'].includes(key)) ||
                 !nodes.has(annotation.extendTo.node) || annotation.extendTo.segment !== 'bottom')) fail('extendTo needs a known node and bottom segment.');
             if (annotation.padding !== undefined && (!Number.isFinite(annotation.padding) || annotation.padding < 10 || annotation.padding % 10)) fail('padding must be a positive multiple of 10.');
@@ -268,7 +269,7 @@ function fromToInput(parsed) {
     return {...parsed, ...bindWireSentences(parsed.parts, parsed.declarations, parsed.annotations)};
 }
 
-export function parseSchematicInput(input) {
+export function parseSchematicInput(input, extraAnnotations = []) {
     if (!input || !Array.isArray(input.paths) || !input.paths.length) drawingError(0, 'paths must be a nonempty array.');
     if (Object.keys(input).some(key => !['paths', 'annotations'].includes(key))) drawingError(0, 'unknown drawing-input property.');
     if (input.annotations !== undefined && !Array.isArray(input.annotations)) drawingError(0, 'annotations must be an array.');
@@ -307,7 +308,7 @@ export function parseSchematicInput(input) {
     if (!parts.length) drawingError(0, 'at least one component is required.');
     validateAlignments(alignments, declarations);
     const nodes = new Set(parts.flatMap(part => part.nodes));
-    const annotations = validateAnnotations(input.annotations || [], declarations, nodes);
+    const annotations = validateAnnotations([...(input.annotations || []), ...extraAnnotations], declarations, nodes);
     if (output) {
         for (const node of output.nodes) if (!nodes.has(node)) drawingError(output.line, `unknown port node ${node}.`);
         if (annotations.some(annotation => annotation.type === 'port')) {

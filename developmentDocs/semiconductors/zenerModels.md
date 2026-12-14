@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-14 -->
 # Zener diode records
 
 `D({model: 'BZX384-B4V7', qPoint: {vd: -4.7}})` uses the existing
@@ -105,7 +105,7 @@ diode clamp failures remain unrelated and reported.
 
 The datasheet's 4.61–4.79 V limits at 5 mA and 25 °C are a bounds check only;
 agreement does not establish a measured curve or manufacturer-certified RF fit.
-See the minimal [externally biased example](../../dev/zener.html).
+See the minimal [externally biased example](../../examples/zener.html).
 
 The follow-up [breakdown-noise investigation](zenerNoise.md) identifies the
 missing RF noise characterization, relevant published models, required data

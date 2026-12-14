@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # SMV1231-079LF varactor
 
-Open [varactor.html](varactor.html) with the current browser bundle. The −3 V
+Open [varactor.html](../examples/varactor.html) with the current browser bundle. The −3 V
 source and 100 kΩ return/feed resistors determine reverse bias before RF
 analysis. Input/output capacitors isolate the DC measurement ports. The page
 shows the solved diode Q point, the canonical varactor symbol, C–V curves and

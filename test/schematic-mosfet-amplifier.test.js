@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -50,7 +50,7 @@ for (const name of ['NMOS', 'PMOS']) for (const source of ['split', 'combined', 
             test(name + ' divider commonSource ' + source + ', bypass ' + bypass + ', common ' + common + ', ' + railOrder, () => {
                 nP.global.fList = [1e6];
                 const network = mosfetNetwork({name, source, bypass, common, railOrder}), before = JSON.stringify(network);
-                const graph = schematicGraph(network); assertConnected(graph); assert.equal(graph.shape, 'commonSource');
+                const graph = schematicGraph(network, {shapes: ['commonSource']}); assertConnected(graph); assert.equal(graph.shape, 'commonSource');
                 assert.equal(graph.components.length, network._schematic.components.length);
                 graph.components.forEach((part, i) => assert.deepEqual(part.ports.map(port => port.node), network._schematic.components[i].nodes));
                 const bySlot = slot => graph.components.find(part => part.boardTile.id === slot);
@@ -71,9 +71,9 @@ test('divider commonSource preserves row/node changes, reflection, composition a
     for (const options of [{reordered: true}, {name: 'PMOS'}, {grouped: true}]) {
         const network = mosfetNetwork(options);
         for (const flipVertical of [false, true]) {
-            const graph = schematicGraph(network, {flipVertical}); assertConnected(graph);
+            const graph = schematicGraph(network, options.grouped ? {flipVertical} : {shapes: ['commonSource'], flipVertical}); assertConnected(graph);
             if (options.grouped) assert.deepEqual(graph.shapes.map(shape => shape.name), ['commonSource', 'series']);
-            else { assert.equal(graph.shape, 'commonSource'); assertConnected(schematicGraph(network, {shapes: ['commonSource'], flipVertical})); }
+            else assert.equal(graph.shape, 'commonSource');
         }
         assert.match(schematicSvg(network), /<svg/);
     }

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # Common output-unit contract
 
 Measurement-table `.out()` readers accept a final `units` map. Unit selection
@@ -105,5 +105,5 @@ old ns tables destructively. No electrical or semiconductor equations change.
 
 `test/output-units.test.js` covers every family, references, amplitude conventions,
 signed/undetermined values, ownership, copies, mixed units and invalid requests.
-The complete Node suite checks legacy compatibility. [outputUnits.html](../../dev/outputUnits.html)
+The complete Node suite checks legacy compatibility. [outputUnits.html](../../examples/outputUnits.html)
 provides the browser harness for unit-aware charts/tables and ordinary defaults.

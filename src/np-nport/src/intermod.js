@@ -1,11 +1,11 @@
-// Modified: 2026-11-25
+// Modified: 2026-12-13
 import {diodeLinearResponse} from './diodes/diodeLinear';
 import {deviceProducts} from './transistors/deviceRf';
 import {bjtProducts} from './transistors/bjt/bjtRf';
 import {threeTerminalProducts} from './transistors/threeTerminalRf';
 import {pinChargeProducts} from './diodes/pinChargeIntermod';
 import {complex} from '../../np-math/src/complex';
-import {matrix, dim} from '../../np-math/src/matrix';
+import {inverseConnection} from './combining/connectionMatrix';
 
 var zero = function () { return complex(0, 0); };
 var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
@@ -51,25 +51,10 @@ export function solveConnection(model, frequency, externalIncident, componentSou
 	if (model.connectionMap.length !== count) {
 		throw new RangeError('Intermod connection port count does not match the nPort components.');
 	}
-	var W = dim(count, count, zero());
-	for (var row = 0; row < count; row++) {
-		W[row][model.connectionMap[row]] = complex(1, 0);
-	}
+	var rows = model.components.map(component => rowAt(component, frequency));
 	var offset = 0;
-	for (var componentIndex = 0; componentIndex < model.components.length; componentIndex++) {
-		var component = model.components[componentIndex];
-		var spars = rowAt(component, frequency);
-		var size = portCount(component);
-		for (var i = 0; i < size; i++) {
-			for (var j = 0; j < size; j++) {
-				W[offset + i][offset + j] = spars[1 + i * size + j].neg();
-			}
-		}
-		offset += size;
-	}
 	var sources = zeroVector(count);
 	if (componentSources) {
-		offset = 0;
 		for (var child = 0; child < model.components.length; child++) {
 			for (var port = 0; port < componentSources[child].length; port++) {
 				sources[offset + port] = componentSources[child][port];
@@ -80,7 +65,7 @@ export function solveConnection(model, frequency, externalIncident, componentSou
 	for (var external = 0; external < externalPorts; external++) {
 		sources[componentPorts + external] = externalIncident[external];
 	}
-	var inverse = matrix(W).invertCplx().m;
+	var inverse = inverseConnection(model.connectionMap, rows, frequency);
 	var incident = zeroVector(count);
 	for (var outputRow = 0; outputRow < count; outputRow++) {
 		for (var source = 0; source < count; source++) {

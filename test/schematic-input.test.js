@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-14
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +11,7 @@ import {captionBounds, PORT_DOT_RADIUS} from '../src/np-chart/src/schematicCapti
 
 function authoringCases() {
     const cases = [];
-    const code = readFileSync(new URL('../dev/schematicAuthoring.html', import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+    const code = readFileSync(new URL('../examples/schematicAuthoring.html', import.meta.url), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
     vm.runInNewContext(code, {nP: {schematic(input, options) { cases.push({input, name: options.mount}); return {}; }}});
     return cases;
 }
@@ -86,6 +86,38 @@ test('Figure 1 preserves polarity, matching component heights, two inward arrows
     const box = graph.annotations.find(item => item.type === 'rectangle');
     assert.ok(box.bounds[3] > Math.max(...graph.wires.filter(wire => wire.node === 4).flatMap(wire => wire.points.map(point => point[1]))));
     assert.ok(graph.labels.some(label => label.text === 'R5 = 75 Ω'));
+});
+
+test('annotation options reproduce the gallery DUT on a closed nodal network', () => {
+    const {paths, annotations} = authoringCases()[0].input;
+    const network = nP.nodal(
+        ['R1', nP.R(50), 1, 2, 'R1.1 left corner down Vin.1'],
+        ['R5', nP.R(75), 2, 3, 'R5.1 left R1.2'],
+        ['R6', nP.R(50), 3, 4, 'R6.1 up corner left R5.2'],
+        ['Vin', nP.V(1), 1, 4, 'Vin.2 down corner right corner up R6.2'],
+        ['out']
+    );
+    const options = {annotations, boxClearance: 60, showBox: true};
+    const topology = schematicTopology(network);
+    const graph = schematicGraph(network, options);
+    const drawing = schematicGraph({paths}, options);
+    assert.deepEqual(graph.externalPorts, drawing.externalPorts);
+    assert.deepEqual(graph.annotations, drawing.annotations);
+    assert.deepEqual(schematicTopology(network, options), topology);
+    assert.deepEqual(network._schematic.externalNodes, []);
+});
+
+test('annotation options preserve declared port nodes and work on automatic layouts', () => {
+    const network = nP.nodal(['A', nP.R(50), 7, 8], ['B', nP.L(5e-9), 8, 9], ['out', 7, 9]);
+    const annotations = [{type: 'arrow', node: 8, toward: 'B.1', label: 'I'},
+        {type: 'port', number: 1, node: 7, reference: 9, side: 'left'}];
+    for (const input of [network, {paths: ['A, R 7 8', 'B, L 8 9', ['out', 7, 9]]}]) {
+        const graph = schematicGraph(input, {annotations});
+        assert.equal(graph.annotations[0].label, 'I');
+        assert.equal(graph.externalPorts[0].reference, 9);
+        assert.throws(() => schematicGraph(input, {annotations: [{type: 'port', number: 1, node: 8}]}), /connected to node 7/);
+        assert.throws(() => schematicGraph(input, {annotations: [{type: 'label', node: 10, label: 'V'}]}), /unknown node/);
+    }
 });
 
 test('related annotations keep shared baselines while clearing an asymmetric enclosure', () => {
@@ -506,7 +538,7 @@ test('boxClearance separates routed symbol bodies while preserving topology and 
         'T2, Tee 2 21 22, T2.1 right port 2, T2.1 mirror',
         ['out', 1, 2]
     ];
-    const source = readFileSync(new URL('../dev/trf5Port.html', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../examples/trf5Port.html', import.meta.url), 'utf8')
         .match(/<script>([\s\S]*?)<\/script>/)[1];
     const context = {nP: {...nP, schematic() {}, lineTable() {}}};
     vm.runInNewContext(source, context);
@@ -541,7 +573,7 @@ test('boxClearance separates routed symbol bodies while preserving topology and 
 });
 
 test('increasing boxClearance keeps a routed load branch on its original side of its neighbor', () => {
-    const source = readFileSync(new URL('../dev/schottkyDetector.html', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../examples/schottkyDetector.html', import.meta.url), 'utf8')
         .match(/<script>([\s\S]*?)<\/script>/)[1];
     const context = {nP: {...nP, schematic() {}, lineChart() {}, lineTable() {}, log() {}}};
     vm.runInNewContext(source, context);
@@ -562,7 +594,7 @@ test('increasing boxClearance keeps a routed load branch on its original side of
 });
 
 test('cross rows set the overpassing wire in both forms without changing the routes or analysis', () => {
-    const source = readFileSync(new URL('../engineeringTest/shapesTest/parallelComposition.html', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../examples/parallelCompositionRouted.html', import.meta.url), 'utf8')
         .match(/<script>([\s\S]*?)<\/script>/)[1];
     const run = script => vm.runInNewContext(script + '\n({wilkinson, wilkinsonLayers})',
         {nP: {...nP, schematic() {}, lineTable() {}}});
@@ -1115,4 +1147,84 @@ test('invalid declarations, references, annotations and geometric conflicts prod
         [{paths: ['1 right R1=R 2'], annotations: [{type: 'arrow', node: 1, toward: 'missing', label: 'I'}]}, /arrow target/],
         [{paths: ['1 right R1=R 2'], annotations: [{type: 'label', node: 9, label: 'V'}]}, /unknown node/]
     ]) assert.throws(() => schematicGraph(input), pattern);
+});
+
+test('a multi-part DUT supports incoming and outgoing waves on each port wire', () => {
+    const input = {paths: [
+        'Rs, R 1 2, Rs.1 left corner down Vin.1',
+        'A, R 2 5, A.1 left Rs.2',
+        'B, R 5 3, B.1 left A.2',
+        'RL, R 3 4, RL.1 up corner left B.2',
+        'Vin, V 1 4, Vin.2 down corner right corner up RL.2'
+    ]};
+    const annotations = [{type: 'rectangle', around: ['A', 'B'], style: 'dotted'}];
+    for (const [node, inside, outside] of [[2, 'A', 'Rs'], [3, 'B', 'RL']]) {
+        for (const [label, toward] of [['I', inside], ['a', inside], ['b', outside]]) {
+            annotations.push({type: 'arrow', node, label, toward, position: 'below'});
+        }
+    }
+    const graph = schematicGraph(input, {annotations, boxClearance: 160});
+    const [left, , right] = graph.annotations[0].bounds;
+    for (const id of ['A', 'B']) {
+        const part = graph.components.find(component => component.id === id);
+        assert.ok(part.at[0] >= left && part.at[0] <= right);
+    }
+    for (const node of [2, 3]) {
+        const arrows = graph.annotations.filter(item => item.node === node);
+        assert.equal(new Set(arrows.map(item => item.start[1])).size, 3);
+        for (const arrow of arrows) {
+            assert.equal(arrow.start[1], arrow.end[1]);
+            assert.equal(arrow.end[0] > arrow.start[0], (node === 2) !== (arrow.label === 'b'));
+        }
+    }
+    assert.throws(() => schematicGraph(input, {annotations: [{type: 'rectangle', around: ['A', 'C']}]}),
+        /unknown enclosing component/);
+});
+
+test('opposing rails balance component leads on either axis with or without alignment', () => {
+    for (const axis of [0, 1]) for (const aligned of [false, true]) {
+        const [left, right, up, down] = axis ? ['left', 'right', 'up', 'down'] : ['up', 'down', 'left', 'right'];
+        const paths = [
+            `Feed, R 11 12, Feed.1 ${left} corner ${down} Source.1`,
+            `Series, R 12 13, Series.1 ${left} Feed.2`,
+            `Load, R 13 14, Load.1 ${up} corner ${left} Series.2`,
+            `Source, V 11 14, Source.2 ${down} corner ${right} corner ${up} Load.2`
+        ];
+        if (aligned) paths.reverse().push(['Source', 'Load', axis ? 'alignY' : 'alignX']);
+        const graph = schematicGraph({paths}, {boxClearance: 160});
+        assertConnections(graph);
+        const rails = graph.wires.flatMap(wire => wire.points.map(point => point[axis]));
+        const low = Math.min(...rails), high = Math.max(...rails);
+        for (const id of ['Source', 'Load']) {
+            const part = graph.components.find(component => component.id === id);
+            const [start, end] = part.ports.map(port => port.at[axis]).sort((a, b) => a - b);
+            assert.equal(start - low, high - end);
+            assert.ok(start - low >= 40);
+        }
+    }
+});
+
+test('stacked arrows stay between the signal and return wires on compact two-ports', () => {
+    const paths = [
+        'Load, R(50) 12 14, Load.1 up corner right Device.1',
+        'Device, R(75) 12 13, Device.2 right SourceR.2',
+        'SourceR, R(50) 11 13, SourceR.1 right corner down Supply.1',
+        'Supply, V(1 V) 11 14, Supply.2 down corner left corner up Load.2'
+    ];
+    const annotations = [{type: 'rectangle', around: 'Device', extendTo: {node: 14, segment: 'bottom'}}];
+    for (const [node, outside] of [[12, 'Load'], [13, 'SourceR']]) {
+        for (const [label, toward] of [['I', 'Device'], ['a=0', 'Device'], ['b', outside]]) {
+            annotations.push({type: 'arrow', node, toward, label, position: 'below'});
+        }
+    }
+    for (const rows of [paths, paths.slice().reverse()]) {
+        const graph = schematicGraph({paths: rows}, {annotations, boxClearance: 80});
+        const bottom = Math.max(...graph.wires.filter(wire => wire.node === 14).flatMap(wire => wire.points.map(p => p[1])));
+        for (const node of [12, 13]) {
+            const arrows = graph.annotations.filter(item => item.node === node);
+            assert.equal(arrows.length, 3);
+            assert.equal(new Set(arrows.map(item => item.labelAt[0])).size, 1);
+            assert.ok(arrows.every(item => item.bounds[3] < bottom));
+        }
+    }
 });

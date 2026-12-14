@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # HEMT/pHEMT die model contract
 
 `HEMT()` implements **ATF35143_DIE**, a nominal-temperature adaptation of the
@@ -153,7 +153,7 @@ finite differences verify the full correlated-noise covariance. Tests also
 check charge/current derivatives, KCL, noise positivity, IM slopes, changed
 bias, independent nested placements and unchanged templates.
 
-The [die common-source harness](../../dev/shapes/hemtDieCommonSource.html) uses a 5 V
+The [die common-source harness](../../examples/hemtDieCommonSource.html) uses a 5 V
 supply, 150 ohm drain load, 47 ohm source resistor and 10 nF capacitors. It
 solves ID≈13.029818 mA, VS≈0.612401 V and VD≈3.045527 V before RF. Its
 schematic uses the existing commonSource board and NJF geometry; no layout
@@ -183,10 +183,10 @@ retain the original die parameters, while packageParameters and terminalNetwork
 expose the added circuit. Renumbering nodes and reordering branches preserve
 the reduction. Network bias uses the full graph rather than the reduction.
 
-The [packaged amplifier](../../dev/shapes/hemtCommonSource.html) solves
+The [packaged amplifier](../../examples/hemtCommonSource.html) solves
 ID≈13.022707 mA, VS≈0.612067 V and VD≈3.046594 V from 5 V, 150 ohms drain,
 47 ohms source and a 1 megohm gate return. The separate
-[die amplifier](../../dev/shapes/hemtDieCommonSource.html) remains available.
+[die amplifier](../../examples/hemtDieCommonSource.html) remains available.
 
 Independent hemt-atf35143-package*.cir fixtures verify DC, all nine S entries
 and the full correlated-noise covariance, including all six package resistor

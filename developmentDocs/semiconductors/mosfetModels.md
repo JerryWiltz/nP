@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # MOSFET models
 
 `NMOS(options)` and `PMOS(options)` implement sourced SPICE level-1
@@ -154,4 +154,4 @@ S=B*inv(A), avoiding an ill-conditioned huge coupling capacitor. Other tests
 check external-divider bias against SPICE, true body-connection differences,
 charge/current conservation and all control derivatives through degree three,
 active covariance, IM slopes, nesting/context, mixed devices, failure ordering
-and schematic topology/clearance. See [browser harness](../../dev/shapes/mosfetCommonSource.html).
+and schematic topology/clearance. See [browser harness](../../examples/mosfetCommonSource.html).

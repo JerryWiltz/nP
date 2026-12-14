@@ -1,4 +1,4 @@
-// Modified: 2026-11-14
+// Modified: 2026-12-14
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -94,7 +94,7 @@ test('canonical symbols reject malformed XML', () => {
 });
 
 test('the gallery can be regenerated from canonical SVGs', () => {
-  const published = readFileSync(new URL('../dev/canonicalSymbols.html', import.meta.url), 'utf8');
+  const published = readFileSync(new URL('../examples/canonicalSymbols.html', import.meta.url), 'utf8');
   assert.equal(generateGallery(), published);
   const canonicalCount = readdirSync(new URL('../schematics/symbols/', import.meta.url))
     .filter(name => name.endsWith('.svg')).length;

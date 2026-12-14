@@ -1,5 +1,5 @@
 {
-  "_modified": "2026-11-21",
+  "_modified": "2026-12-14",
   "name": "@jerrywiltz/np",
   "version": "0.49.0",
   "main": "./dist/nP.cjs",
@@ -33,6 +33,9 @@
     "build:plugin": "node schematics/tools/generate-runtime-symbols.js && node --no-warnings --loader ./scripts/extensionless-loader.mjs schematics/tools/check-constructor-symbols.mjs && rollup -c rollup.plugin.config.js",
     "test": "node --loader ./scripts/extensionless-loader.mjs --test",
     "docs:dev": "vitepress dev docs",
+    "figure": "node scripts/build-tech-notes.mjs figure",
+    "tech-note": "node scripts/build-tech-notes.mjs note",
+    "tech-notes:build": "node scripts/build-tech-notes.mjs all",
     "docs:build": "vitepress build docs",
     "docs:serve": "vitepress serve docs",
     "docs:preview": "vitepress preview docs",

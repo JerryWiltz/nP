@@ -1,5 +1,5 @@
-// Modified: 2026-12-04
-import {solveDC} from './dcSolver';
+// Modified: 2026-12-13
+import {dcOperatingState} from './dcSolver';
 import {connectionOperatingPoints} from './operatingPointHandoff';
 
 function capabilities(model) {
@@ -15,8 +15,9 @@ function capabilities(model) {
 export function prepareDcBias(model, components, portVoltage) {
     const available = capabilities(model);
     if ((!available.source && !portVoltage) || !available.nonlinear) return null;
-    const operatingPoint = solveDC(model, portVoltage);
-    return {operatingPoint, components: connectionOperatingPoints(model, components, operatingPoint.operatingPoints)};
+    const state = dcOperatingState(model, portVoltage);
+    const {operatingPoint} = state;
+    return {state, operatingPoint, components: connectionOperatingPoints(model, components, operatingPoint.operatingPoints)};
 }
 
 export function retainDcBias(network, prepared) {

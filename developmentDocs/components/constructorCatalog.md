@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -27,11 +27,32 @@ Frequency lists may include 0 Hz for digital waveform analysis. Ideal RLC branch
 Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
 take an optional trailing options object. A packed list of nodal rows is also
 accepted as `nP.nodal(rows, options)`; include the final `['out', ...]` row.
+Only `analysis`, `signal` and `inputPort` are accepted as top-level options.
+Use finite complex S entries with a consistent square matrix at every frequency.
+Each noise covariance matrix must match its S row in frequency and dimensions.
+Two terminals of one component may share a node. The RF and intermodulation
+solvers both retain that connection when subtracting the component S matrix.
+A nonfinite connection inverse raises a RangeError with the failing frequency.
+Check for isolated loops or parallel ideal shorts.
+
 A bare `['out']` closes the circuit without external ports. A zero-port nPort
 retains its connections for DC and schematics, with one empty S matrix per
 frequency. `cascade(loop, options)` accepts it as the sole stage. When
 connecting stages, supply two-port stages followed by an optional
 one-port termination. A terminated cascade exposes only Port 1.
+
+For a load-dependent operating point, pass all stages to one `cascade()`
+call. It solves automatic bias on the complete circuit before combining
+the RF responses. Each `first.cas(second)` call evaluates two two-ports
+and returns the same S-parameter analysis metadata as a two-stage cascade.
+A zero feedback denominator raises an error with the affected frequency.
+
+A single-stage cascade copies the S, noise, signal and global data and
+preserves a previously applied DC port drive for repeated analysis.
+Use `analysis.dc: {port, voltage}` to replace the drive. Detection holds the
+same drive during the RF-off baseline solve. A new multi-stage circuit needs
+its own port drive on the completed network.
+
 A component row can be `[r1, 1, 2]` or `['R1', r1, 1, 2]`. The optional
 first string is a unique schematic designator for that occurrence. It does
 not participate in electrical analysis. Named rows also work inside shape
@@ -125,7 +146,7 @@ No new options or symbol-specific alignment settings are required.
 
 Constructor source calls `schematicPart(publicName, parameters)` instead of naming an SVG. The generated constructor map reads `schematics/symbol-catalog.json`, and the symbol check verifies that the selected runtime symbol has the same port count as the returned nPort.
 
-`nP.schematic(circuit)` mounts the drawing and returns `{svg, graph, topology, detected, error}`. `detected` independently reports a reusable shape-options object or null; the detector recognizes complete networks fitting the named boards, including ideal and microstrip ladder, bridge, branchline, edge-coupled and divider arrangements. Explicit shapes control layout without influencing detection, while an omitted shape uses the detected board or falls back to the generic board when no whole-network shape matches. Passive divider and combiner connections are indistinguishable, so the automatic default is powerDivider; explicit powerCombiner still selects the reflected view. Grouped nodal rows provide section membership; the renderer recognizes those groups and infers boundaries. Automatic grouping of entirely unannotated networks remains future work. `error` is null on success; on failure the drawing properties are null and the error is returned so later JavaScript can continue. The `svg` property is the displayed SVG element. `graph` contains component placements, nodes, wires, port coordinates, and the viewBox; cascades also include their construction tree. `topology` contains parts and their connections: port-to-port for cascades, and node membership for the supported nodal layout. Both objects are plain, JSON-serializable snapshots; editing them does not change the circuit or drawing.
+`nP.schematic(circuit, options)` accepts an optional `annotations` array for nodal networks and drawing objects. Measurement ports in the options affect only the drawing. The call mounts the drawing and returns `{svg, svgText, graph, topology, detected, error}`. `detected` remains null for compatibility. Route sentences define wiring. For unrouted networks, explicit shapes override named groups, whose boundaries are inferred from connections. Otherwise flat networks use generic layout. `error` is null on success; on failure the drawing properties are null and the error is returned so later JavaScript can continue. The `svg` property is the displayed SVG element. `graph` contains component placements, nodes, wires, port coordinates, and the viewBox; cascades also include their construction tree. `topology` contains parts and their connections: port-to-port for cascades, and node membership for the supported nodal layout. Both objects are plain, JSON-serializable snapshots; editing them does not change the circuit or drawing.
 
 The newer one-RF-port `diodeDetector` and `differentialDetector` boards recognize
 loaded single junctions and shared-bias detector/reference pairs. Optional input
@@ -138,7 +159,7 @@ Simple R/L/C captions now use engineering SI prefixes, preserving significant
 digits and numerical data. Named/long node IDs use measured rounded enclosures
 rather than overflowing fixed circles. See [detector shapes](../schematics/detectorShapes.md).
 
-`nP.schematic(network)` defaults to `dots: {ports: true, nodes: true, terminals: false}`. Set `dots: {terminals: true}` to add dots where wires meet component leads; fields omitted from `dots` keep their defaults. These boolean options change presentation only and work with nodal, grouped, cascade and signal-path drawings. Circled node-number labels, actual wire-junction dots and intrinsic canonical-symbol artwork remain visible. See [Dot options](../../docs/schematics.md#dot-options).
+`nP.schematic(network)` defaults to `dots: {ports: true, nodes: true, terminals: false}`. Set `dots: {terminals: true}` to add dots where wires meet component leads; fields omitted from `dots` keep their defaults. These boolean options change presentation only and work with nodal, grouped, cascade and signal-path drawings. Circled node-number labels, actual wire-junction dots and intrinsic canonical-symbol artwork remain visible. See [Dot options](../../docs/guide/schematics.md#dot-options).
 
 The default detail view expands completed cascade and nodal stages, including a one-port termination. A nodal stage retains its internal layout and designators, with a stage prefix on repeated names. The combined drawing uses numbered cascade connection nodes at stage boundaries. Its topology lists component ports and external ports by node when it includes an expanded nodal stage. With `view: 'blocks'`, completed stages supplied to `nP.cascade()` appear as blocks with their port counts and individual components keep their symbols. Block view supports stages whose ports have no clear straight-wire connection in detail view. Chained `.cas()` uses the binary construction tree and recognizes reused subcircuits for block view. Use `showBox: true` in either view for blue box outlines.
 
@@ -593,7 +614,7 @@ Use the ordinary constructors and one `nodal()` netlist. The explicit supply sel
 The schematic renderer recognizes the divider-biased stage below as `commonEmitter`.
 Its layout also supports `sePaRC()` or separate Tee-led emitter R/C branches,
 optional supply bypass, and equivalent PNP terminal roles. See
-[the supported topology](../../docs/schematics.md#divider-biased-transistor-amplifier).
+[the supported topology](../../docs/guide/schematics.md#divider-biased-transistor-amplifier).
 
 ```js
 nP.global.fList = [1e6, 100e6];
@@ -1079,7 +1100,7 @@ The returned `.bias`, `.qPoint`, `.smallSignal`, `.model`, `.dc`, `.noise` and n
 
 Both accept only `model`, `qPoint`, `bias`, `temperature` (K), `fList` (Hz). `bias.vgs` and `bias.vds` each take `{start, stop, points}`. Defaults are VGS 0 to the signed cutoff voltage (5 curves), VDS 0 to ±10 V (101 points). `.ivTable({vgs, vds})` returns terminal VDS (V) versus signed ID (A); it never changes the selected RF Q point. All three currents ig/id/is enter the device.
 
-`.qPoint`, `.bias`, `.smallSignal`, `.model`, `.dc`, active covariance and direct Taylor IM2/IM3 follow the nPort contracts. Supply-driven networks solve DC first and rebuild each placement from intrinsic VGS/VGD and source reference. NLEV=1 channel/flicker noise is an approximation with an ohmic-region limitation and no induced gate/gate shot noise; direct Taylor products omit quadratic remixing and large-signal behavior. See [JFET models](../semiconductors/jfetModels.md) for full defaults, provenance, equations and limits, and [common-source harness](../../dev/shapes/commonSource.html).
+`.qPoint`, `.bias`, `.smallSignal`, `.model`, `.dc`, active covariance and direct Taylor IM2/IM3 follow the nPort contracts. Supply-driven networks solve DC first and rebuild each placement from intrinsic VGS/VGD and source reference. NLEV=1 channel/flicker noise is an approximation with an ohmic-region limitation and no induced gate/gate shot noise; direct Taylor products omit quadratic remixing and large-signal behavior. See [JFET models](../semiconductors/jfetModels.md) for full defaults, provenance, equations and limits, and [common-source harness](../../examples/commonSource.html).
 
 ## MESFET transistors
 
@@ -1119,7 +1140,7 @@ Only model/body/qPoint/bias/temperature/fList are accepted. `bias.vgs` and `bias
 
 Explicit supplies trigger DC-before-RF reconstruction per placement. An insulated floating gate gives DC_FLOATING_BIAS, rather than using qPoint as a source. The default body tie is RF/DC-equivalent to joining an external-body four-port's source and body. The commonSource board covers three-terminal divider/self-bias arrangements.
 
-Noise is classical channel/contact thermal noise, without a measured fit (vendor KF=0); inversion charge is absent because the records omit TOX. Body junction and overlap charge remain. Direct Taylor IM omits remixing and large-signal effects. See [full equations, source provenance and limits](../semiconductors/mosfetModels.md) and [browser harness](../../dev/shapes/mosfetCommonSource.html).
+Noise is classical channel/contact thermal noise, without a measured fit (vendor KF=0); inversion charge is absent because the records omit TOX. Body junction and overlap charge remain. Direct Taylor IM omits remixing and large-signal effects. See [full equations, source provenance and limits](../semiconductors/mosfetModels.md) and [browser harness](../../examples/mosfetCommonSource.html).
 
 ## Diode
 
@@ -1164,7 +1185,7 @@ For Schottky records, use `D({model: 'SMS7630', qPoint: {vd: 0.05}})` or `model:
 
 `diode1N4148` takes one options object. Its scalar properties are JavaScript numbers; `ivPoints` is an integer. It also accepts `fList`, an array of frequencies in hertz, defaulting to `nP.global.fList`.
 
-Both D() and diode1N4148() now participate in network DC solving. With an explicit V() supply, nodal()/cas()/cascade() solve before RF combination and expose network.operatingPoint. Diode component qPoint records contain vd, id, junctionVoltage, junctionCurrent, va, vk and temperature. Absolute va/vk may be null. RF/noise/nonlinearity rebuild independently per placement, leaving original objects and I–V settings unchanged. Standalone/RF-only devices retain their selected construction bias. See [diode network bias](../../dev/diodeBias.html) and [DC analysis](../analysis/dcAnalysis.md).
+Both D() and diode1N4148() now participate in network DC solving. With an explicit V() supply, nodal()/cas()/cascade() solve before RF combination and expose network.operatingPoint. Diode component qPoint records contain vd, id, junctionVoltage, junctionCurrent, va, vk and temperature. Absolute va/vk may be null. RF/noise/nonlinearity rebuild independently per placement, leaving original objects and I–V settings unchanged. Standalone/RF-only devices retain their selected construction bias. See [diode network bias](../../examples/diodeBias.html) and [DC analysis](../analysis/dcAnalysis.md).
 
 ### `PIN`
 
@@ -1386,7 +1407,7 @@ var tx = nP.mod({
 
 When `fftList` is omitted, VNA mode replaces the selected context's `fList`. `tx.out('waveform')` shows the synthetic input impulse in nanoseconds; `tx.out('settings')` reports the sample rate, bin spacing, and maximum frequency. After attaching the source to a circuit, `nP.demod(circuit, {noise: false}).out('waveform')` gives the synthetic output impulse without any receiver code changes. A step response, windowing, and arbitrary pulse weighting are not yet provided.
 
-For the 68-character ASCII message in `dev/timeDomain.html`, `tx.out('frequency count')` returns `2177`. Unknown selectors raise `RangeError`.
+For the 68-character ASCII message in `examples/timeDomain.html`, `tx.out('frequency count')` returns `2177`. Unknown selectors raise `RangeError`.
 
 For explicit on-off keying or two-level amplitude-shift keying, set `mode` to `'OOK'` or `'ASK'`. Both require a positive `carrierHz` below the sample Nyquist frequency. `dataMode` chooses the bit source and defaults to `'PN7'`; `message` infers `'ASCII'`, and `bits` infers `'bits'` when `dataMode` is omitted. A `PN()` waveform can instead be passed as `input`, with its bits mapped to the selected voltage levels.
 
@@ -1732,7 +1753,7 @@ without another default metricPrefix division. Omit metricPrefix or use `none`;
 another explicit prefix rejects. Plot inputs must share horizontal units.
 Copies/JSON/worker transport lose the private metadata: always use
 `metricPrefix:'none'` there. See [the complete output-unit contract](../analysis/outputUnits.md)
-and the [public unit reference](../../docs/output-units.md).
+and the [public unit reference](../../docs/guide/output-units.md).
 
 Device-curve arrays returned by `ivTable()` and `cvTable()` also provide a
 non-enumerable `.out()` reader while preserving their original SI array data.
@@ -1860,7 +1881,7 @@ At least one measurement selector is required; `.out()` or a label-only call
 reports an error suggesting `deltaVoltageuV`. Use `.out('deltaVoltage')` to
 request the former default explicitly.
 See [rectification](../analysis/rectification.md) for the complete contract and
-[the browser example](../../dev/schottkyDetector.html).
+[the browser example](../../examples/schottkyDetector.html).
 
 ### Older output methods
 

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Bipolar transistor models
 
 `nP.NPN()` and `nP.PNP()` return three-port RF networks and DC curve-tracer tables from one shared bias-dependent model. NPN supports **2N3904** (default) and **BFR93A**; PNP supports **2N3906** (default). Ports are **1 base, 2 collector, 3 emitter**, each referenced to the selected context's `Ro` (normally 50 Ω). SPICE Q-instance order is collector, base, emitter; the implementation translates it explicitly.
@@ -356,7 +356,7 @@ The cards do not define avalanche breakdown, self-heating, safe operating area o
 
 `test/bjt-linearization.test.js` checks the exposed hybrid-π conductances against finite differences of all three DC terminal currents in saturation and forward-active bias for both NPN cards and the PNP card. BFR93A checks cover cutoff, forward-active and saturated bias from DC through 1 Hz, including 1 pHz and 1 µHz: S rows and noise remain continuous toward DC, row/column sums preserve the floating three-terminal network, and noise covariance remains Hermitian.
 
-The browser harnesses are [dev/npn.html](../../dev/npn.html) and [dev/pnp.html](../../dev/pnp.html). Numerical calculations need no DOM, clipboard, canvas or network access. Both constructors are exported by the restricted plugin bundle; adopting them in Obsidian requires the usual separate vendor-bundle update.
+The browser harnesses are [examples/npn.html](../../examples/npn.html) and [examples/pnp.html](../../examples/pnp.html). Numerical calculations need no DOM, clipboard, canvas or network access. Both constructors are exported by the restricted plugin bundle; adopting them in Obsidian requires the usual separate vendor-bundle update.
 
 ## Schematic orientation
 

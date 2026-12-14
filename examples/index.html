@@ -1,0 +1,637 @@
+<!doctype html>
+<!-- Modified: 2026-12-14 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>nP example gallery</title>
+  <style>
+    a:any-link {
+      color: #13558d;
+    }
+
+    body {
+      margin: 2rem auto;
+      padding: 0 1rem;
+      max-width: 76rem;
+      font: 1rem/1.5 system-ui, sans-serif;
+    }
+
+    nav ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem 1.5rem;
+      padding: 0;
+      list-style: none;
+    }
+
+    dt {
+      font-weight: bold;
+    }
+
+    dd {
+      margin: 0 0 .75rem;
+    }
+
+    pre {
+      margin: .5rem 0 1rem;
+      padding: .75rem;
+      overflow-x: auto;
+      background: #f4f6f8;
+    }
+
+    section {
+      margin: 2rem 0;
+    }
+
+    h3 {
+      margin: 1.1rem 0 .3rem;
+    }
+
+    section ul {
+      margin: .25rem 0;
+      padding-inline-start: 1.3rem;
+    }
+    #query { display: block; width: 100%; padding: .6rem; font: inherit; }
+    #examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; list-style: none; padding: 0; }
+    #examples small { display: block; color: #555; overflow-wrap: anywhere; }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>nP example gallery</h1>
+    <p><a href="#schematics">Browse schematics by circuit type</a></p>
+    <label for="query">Search by circuit, analysis, nP function or filename</label>
+    <input id="query" type="search" placeholder="Try S21, NPN, or fiveMesh" autocomplete="off">
+    <p id="count" aria-live="polite"></p>
+    <ul id="examples">
+    <!-- examples:start -->
+      <li data-search="js global Tlin R nodal schematic mtee mlin "><a href="branchline.html">Branchline schematic guidance</a> <small>branchline.html</small></li>
+      <li data-search="js global Tlin R nodal schematic mtee mlin "><a href="branchlineRouted.html">Branchline schematic guidance</a> <small>branchlineRouted.html</small></li>
+      <li data-search="js global R Short nodal schematic L C mtee mlin mvgnd "><a href="bridgedT.html">Bridged-T schematic guidance</a> <small>bridgedT.html</small></li>
+      <li data-search="js global R Short nodal schematic L C mtee mlin mvgnd "><a href="bridgedTRouted.html">Bridged-T schematic guidance</a> <small>bridgedTRouted.html</small></li>
+      <li data-search=""><a href="canonicalSymbols.html">Canonical Symbols Development</a> <small>canonicalSymbols.html</small></li>
+      <li data-search="js global C Short L mbend R nodal cascade schematic "><a href="cascadeSchematic.html">Cascade schematic</a> <small>cascadeSchematic.html</small></li>
+      <li data-search="js lineChart lineTable smithChart "><a href="chartDefaults.html">Default chart data</a> <small>chartDefaults.html</small></li>
+      <li data-search="js global NPN V R C Short nodal s11dB s21dB schematic lineTable lineChart "><a href="commonEmitter.html">Divider-biased NPN amplifier</a> <small>commonEmitter.html</small></li>
+      <li data-search="js global NPN V R C Short nodal s11dB s21dB schematic lineTable lineChart "><a href="commonEmitterRouted.html">Divider-biased NPN amplifier</a> <small>commonEmitterRouted.html</small></li>
+      <li data-search="js global NJF V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="commonSource.html">Self-biased JFET common-source amplifier</a> <small>commonSource.html</small></li>
+      <li data-search="js global NJF V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="commonSourceRouted.html">Self-biased JFET common-source amplifier</a> <small>commonSourceRouted.html</small></li>
+      <li data-search="js global V R Short nodal schematic lineTable s11mag s21mag "><a href="dcCurrent.html">DC current through a one-port resistor network</a> <small>dcCurrent.html</small></li>
+      <li data-search="js global D s11dB s21dB NF21dB log schematic lineChart "><a href="diode.html">1N4148 curve tracer and RF</a> <small>diode.html</small></li>
+      <li data-search="js global C R V D Short nodal s11dB s21dB lineTable lineChart Find the DC operating point of an externally biased diode and use that bias for its RF response. "><a href="diodeBias.html">Externally biased diode</a> <small>diodeBias.html</small></li>
+      <li data-search="js global Tclin Open nodal Amp cascade lineChart "><a href="edgeCoupledFilter.html">Edge coupled filter</a> <small>edgeCoupledFilter.html</small></li>
+      <li data-search="js schematic "><a href="edgeCoupledFilterRouted.html">Edge-coupled filter schematic guidance</a> <small>edgeCoupledFilterRouted.html</small></li>
+      <li data-search="js global Tclin Open nodal schematic mclin Short Load "><a href="edgeCoupledFilterShape.html">Edge-coupled filter schematic guidance</a> <small>edgeCoupledFilterShape.html</small></li>
+      <li data-search="js global R V Short nodal schematic lineTable "><a href="fiveMesh.html">Five-mesh resistor network</a> <small>fiveMesh.html</small></li>
+      <li data-search="js schematic global R V Short nodal lineTable s11mag "><a href="fiveMeshObject.html">Five-mesh resistor network with explicit paths</a> <small>fiveMeshObject.html</small></li>
+      <li data-search="js global R C Short nodal schematic Tee Tlin "><a href="groupedNetworks.html">Shape groups in nodal networks</a> <small>groupedNetworks.html</small></li>
+      <li data-search="js global R C Short nodal schematic Tee Tlin "><a href="groupedNetworksRouted.html">Shape groups in nodal networks</a> <small>groupedNetworksRouted.html</small></li>
+      <li data-search="js global HEMT V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="hemtCommonSource.html">Self-biased packaged pHEMT common-source amplifier</a> <small>hemtCommonSource.html</small></li>
+      <li data-search="js global HEMT V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="hemtCommonSourceRouted.html">Self-biased packaged pHEMT common-source amplifier</a> <small>hemtCommonSourceRouted.html</small></li>
+      <li data-search="js global HEMT V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="hemtDieCommonSource.html">Self-biased pHEMT die common-source amplifier</a> <small>hemtDieCommonSource.html</small></li>
+      <li data-search="js global HEMT V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="hemtDieCommonSourceRouted.html">Self-biased pHEMT die common-source amplifier</a> <small>hemtDieCommonSourceRouted.html</small></li>
+      <li data-search="js global Amp Attn nodal lineChart lineTable cascade "><a href="intermodAnalysis.html">Intermodulation Analysis</a> <small>intermodAnalysis.html</small></li>
+      <li data-search="js global R sePaRL Tlin Short Open nodal schematic mtee mlin mvgnd "><a href="ladder.html">Ladder schematic guidance</a> <small>ladder.html</small></li>
+      <li data-search="js global R sePaRL Tlin Short Open nodal schematic mtee mlin mvgnd "><a href="ladderRouted.html">Ladder schematic guidance</a> <small>ladderRouted.html</small></li>
+      <li data-search="js global mod Amp Attn cascade demod log "><a href="manchester.html">Manchester PSK Development</a> <small>manchester.html</small></li>
+      <li data-search="js matrix complex "><a href="matrix.html">matrixDevelopment</a> <small>matrix.html</small></li>
+      <li data-search="js schematic Draw five 15 ohm resistors in series. Route the chain right, down, right and up, with port 2 on the right. "><a href="meander.html">Five-resistor meander</a> <small>meander.html</small></li>
+      <li data-search="js global MESFET V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mesfetCommonSource.html">Self-biased MESFET reference common-source amplifier</a> <small>mesfetCommonSource.html</small></li>
+      <li data-search="js global MESFET V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mesfetCommonSourceRouted.html">Self-biased MESFET reference common-source amplifier</a> <small>mesfetCommonSourceRouted.html</small></li>
+      <li data-search="js global MESFET V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mesfetNe760.html">Self-biased NE760 common-source amplifier</a> <small>mesfetNe760.html</small></li>
+      <li data-search="js global MESFET V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mesfetNe760Routed.html">Self-biased NE760 common-source amplifier</a> <small>mesfetNe760Routed.html</small></li>
+      <li data-search="js global mlin nodal s21dB s11Re s11Im lineTable lineChart smithChart mclin s41dB s11dB s31dB mtee s22Re s22Im s33Re s33Im Tee Tlin R mtfr s21mag s21ang "><a href="microstrip.html">Microstrip Development</a> <small>microstrip.html</small></li>
+      <li data-search="js global NMOS V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mosfetCommonSource.html">Divider-biased MOSFET common-source amplifier</a> <small>mosfetCommonSource.html</small></li>
+      <li data-search="js global NMOS V R C Short nodal lineTable s11dB s21dB lineChart schematic "><a href="mosfetCommonSourceRouted.html">Divider-biased MOSFET common-source amplifier</a> <small>mosfetCommonSourceRouted.html</small></li>
+      <li data-search="js global L nodal s11mag s21mag lineChart Short Tee "><a href="nodal.html">nodalDevelopment</a> <small>nodal.html</small></li>
+      <li data-search="js global Attn Amp nodal cascade log NF complex "><a href="noiseAnalysis.html">Noise Analysis</a> <small>noiseAnalysis.html</small></li>
+      <li data-search="js global NoiseDiode Short Attn nodal s11dB log schematic lineChart lineTable "><a href="noiseDiode.html">Avalanche noise diode — research reference</a> <small>noiseDiode.html</small></li>
+      <li data-search="js global NPN Short nodal s11dB s21dB NF lineChart log schematic "><a href="npn.html">NPN curve tracer and RF</a> <small>npn.html</small></li>
+      <li data-search="js global NPN V R sePaRC C Short nodal s11dB s21dB s12dB s22dB lineTable lineChart schematic Use the voltage divider and a 12 V supply to bias a 2N3904. Show its schematic, DC operating point and S-parameters from 1 to 100 MHz. "><a href="npnBias.html">NPN automatic DC bias and RF</a> <small>npnBias.html</small></li>
+      <li data-search="js global R s21dB lineChart lineTable NPN waveform FFT "><a href="outputUnits.html">nP output units</a> <small>outputUnits.html</small></li>
+      <li data-search="js global Tee R nodal schematic C Short Tee4 Amp "><a href="parallelComposition.html">Parallel and nested shape composition</a> <small>parallelComposition.html</small></li>
+      <li data-search="js global Tee R nodal schematic C Short Tee4 Amp mlin mvia s11dB s21dB s31dB s41dB s23dB s24dB s34dB lineTable "><a href="parallelCompositionRouted.html">Parallel and nested shape composition</a> <small>parallelCompositionRouted.html</small></li>
+      <li data-search="js global PIN R V Short nodal s11dB s21dB log lineTable schematic lineChart "><a href="pin.html">PIN diode with external forward bias</a> <small>pin.html</small></li>
+      <li data-search="js global PNP Short nodal s11dB s21dB NF lineChart log schematic "><a href="pnp.html">PNP curve tracer and RF</a> <small>pnp.html</small></li>
+      <li data-search="js global trf trfAuto R nodal schematic Tee Tlin mtee mlin C Tee4 "><a href="powerCombiner.html">Power-combiner schematic guidance</a> <small>powerCombiner.html</small></li>
+      <li data-search="js global trf trfAuto R nodal schematic Tee Tlin mtee mlin C Tee4 "><a href="powerCombinerRouted.html">Power-combiner schematic guidance</a> <small>powerCombinerRouted.html</small></li>
+      <li data-search="js global Tee Tlin R nodal schematic mtee mlin C L Short Tee4 "><a href="powerDivider.html">Power-divider schematic guidance</a> <small>powerDivider.html</small></li>
+      <li data-search="js global Tee Tlin R nodal schematic mtee mlin C L Short Tee4 "><a href="powerDividerRouted.html">Power-divider schematic guidance</a> <small>powerDividerRouted.html</small></li>
+      <li data-search="js global C R V Short nodal s11dB s21dB s12dB s22dB lineTable lineChart "><a href="resistorDC.html">resistorDC: with and without the DC supply</a> <small>resistorDC.html</small></li>
+      <li data-search="js global R Short nodal schematic lineTable V cascade paV paR "><a href="resistors.html">75 Ω resistor circuits</a> <small>resistors.html</small></li>
+      <li data-search="js schematic "><a href="schematic.html">Schematic development</a> <small>schematic.html</small></li>
+      <li data-search="js schematic "><a href="schematicAuthoring.html">Schematic authoring language</a> <small>schematicAuthoring.html</small></li>
+      <li data-search="js schematic "><a href="schematicTutorial.html">Schematic Tutorial</a> <small>schematicTutorial.html</small></li>
+      <li data-search="js global D s11dB s21dB log schematic lineChart "><a href="schottky.html">SMS7630 Schottky DC and RF</a> <small>schottky.html</small></li>
+      <li data-search="js global D L C R Short nodal schematic V lineChart lineTable "><a href="schottkyDetector.html">Schottky power detectors</a> <small>schottkyDetector.html</small></li>
+      <li data-search="js global R nodal schematic mbend L "><a href="series.html">Series schematic guidance</a> <small>series.html</small></li>
+      <li data-search="js global R nodal schematic mbend L "><a href="seriesRouted.html">Series schematic guidance</a> <small>seriesRouted.html</small></li>
+      <li data-search="js global Tlin Open Short Tee seriesTee s11mag s11ang s21mag s21ang nodal lineTable "><a href="seriesTee.html">seriesTee Development</a> <small>seriesTee.html</small></li>
+      <li data-search="js schematic "><a href="shapesTest.html">Schematic shapes</a> <small>shapesTest.html</small></li>
+      <li data-search="js global R Short nodal schematic s11mag s21mag lineTable Draw four 75 ohm resistors with two in series and two shunts from their junction to a common short. Show the boxes and tabulate S11 and S21 magnitudes at 1 GHz with a 50 ohm reference. "><a href="sharedNodeResistors.html">Four resistors on a shared node</a> <small>sharedNodeResistors.html</small></li>
+      <li data-search="js global mod Attn nodal log demod bitErrorRate PN cascade lineChart "><a href="timeDomain.html">Time Domain Development</a> <small>timeDomain.html</small></li>
+      <li data-search="js global trf trfAuto R nodal schematic s11mag s21dB s31dB s22mag s33mag s23mag lineTable s12dB "><a href="trf5Port.html">Transformer hybrid power divider</a> <small>trf5Port.html</small></li>
+      <li data-search="js global D C R V Short nodal s11dB s21dB lineTable schematic lineChart "><a href="varactor.html">SMV1231-079LF varactor</a> <small>varactor.html</small></li>
+      <li data-search="js global Tee Short nodal C R L s11dB s21dB s31dB s11Re s11Im s22Re s22Im s33Re s33Im lineChart lineTable smithChart "><a href="visualization.html">Visualization Development</a> <small>visualization.html</small></li>
+      <li data-search="js Amp global cascade log s21dB NF nodal "><a href="watkinsJohnsonAmplifierExamples.html">Watkins-Johnson Cascadable Amplifier Examples</a> <small>watkinsJohnsonAmplifierExamples.html</small></li>
+      <li data-search="js global D C R V Short nodal s11dB s21dB lineTable schematic lineChart "><a href="zener.html">BZX384-B4V7 Zener</a> <small>zener.html</small></li>
+    <!-- examples:end -->
+    </ul>
+    <h2 id="schematics">Schematics by circuit type</h2>
+    <nav aria-label="Circuit types">
+      <ul>
+        <li><a href="#basics">Basic networks</a></li>
+        <li><a href="#filters-couplers">Filters and couplers</a></li>
+        <li><a href="#dividers-combiners">Power dividers and combiners</a></li>
+        <li><a href="#active-circuits">Amplifiers and detectors</a></li>
+        <li><a href="#dc-mesh">DC and mesh circuits</a></li>
+        <li><a href="#composition">Cascade and layout examples</a></li>
+        <li><a href="#symbols">Symbols and documentation examples</a></li>
+      </ul>
+    </nav>
+    <h2>Drawing methods</h2>
+    <p>Each example draws two series resistors. Define these parts first for the nodal and cascade examples.</p>
+    <pre><code>nP.global.fList = [1e9];
+var r1 = nP.R(25);
+var r2 = nP.R(75);</code></pre>
+    <dl>
+      <dt>Paths</dt>
+      <dd>
+        Wire routes in a drawing object passed to <code>nP.schematic()</code>.
+        <pre><code>var drawing = {
+  paths: [
+    'R1, R(25 Ω) 1 2, R1.2 right R2.1',
+    'R2, R(75 Ω) 2 3, R2.2 right port 2',
+    ['out', 1, 3]
+  ]
+};
+nP.schematic(drawing);</code></pre>
+      </dd>
+      <dt>Nodal sentences</dt>
+      <dd>
+        From-to wire routes on the component rows in <code>nP.nodal()</code>.
+        <pre><code>var network = nP.nodal(
+  ['R1', r1, 1, 2, 'R1.2 right R2.1'],
+  ['R2', r2, 2, 3, 'R2.2 right port 2'],
+  ['out', 1, 3]
+);
+nP.schematic(network);</code></pre>
+      </dd>
+      <dt>Nodal shapes</dt>
+      <dd>
+        Choose a shape or let nP lay out the connections directly.
+        Here the <code>series</code> group guides the route.
+        <pre><code>var network = nP.nodal(
+  {series: [
+    ['R1', r1, 1, 2],
+    ['R2', r2, 2, 3]
+  ]},
+  ['out', 1, 3]
+);
+nP.schematic(network);</code></pre>
+      </dd>
+      <dt>Cascade</dt>
+      <dd>
+        Stages drawn in argument order, with detail and block views.
+        <pre><code>// Port 1 → r1 → r2 → Port 2
+var network = nP.cascade(r1, r2);
+nP.schematic(network);</code></pre>
+      </dd>
+    </dl>
+    <!-- additional-schematics:start -->
+    <!-- additional-schematics:end -->
+    <section id="basics">
+      <h2>Basic networks</h2>
+      <h3>Series and parallel resistors</h3>
+      <ul>
+        <li><a href="sharedNodeResistors.html">Four resistors on a shared node</a></li>
+        <li><a href="schematicTutorial.html" data-gallery-id="engineeringTest-schematicTutorial-html">Schematic tutorial</a></li>
+        <li><a href="meander.html" data-gallery-id="engineeringTest-meander-html">Five-resistor meander</a></li>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#parallel-resistors" data-gallery-id="dev-schematic-html">Two parallel resistors</a>,
+          <a href="schematic.html#two-branch-loop" data-gallery-id="dev-schematic-html">Two-resistor loop</a>,
+          <a href="schematic.html#series-resistors" data-gallery-id="dev-schematic-html">Two resistors in series</a>,
+          <a href="schematic.html#three-lanes" data-gallery-id="dev-schematic-html">Three distinct parallel lanes</a>,
+          <a href="schematic.html#four-lanes" data-gallery-id="dev-schematic-html">Four distinct parallel lanes</a>,
+          <a href="schematic.html#four-port-star" data-gallery-id="dev-schematic-html">Four-port resistor star</a>,
+          <a href="schematic.html#five-port-star" data-gallery-id="dev-schematic-html">Five-port resistor star</a>,
+          <a href="shapesTest.html#series" data-gallery-id="engineeringTest-shapesTest-html">Series (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="seriesRouted.html#reference" data-gallery-id="engineeringTest-shapesTest-series-html">Two resistors with explicit directions
+            (engineering test)</a>,
+          <a href="seriesRouted.html#bend" data-gallery-id="engineeringTest-shapesTest-series-html">A path with a right-angle bend (engineering
+            test)</a>,
+          <a href="seriesRouted.html#expanded" data-gallery-id="engineeringTest-shapesTest-series-html">Nested resistor networks as blocks (engineering
+            test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="series.html#reference" data-gallery-id="dev-shapes-series-html">Two resistors with the series shape</a>,
+          <a href="series.html#automatic" data-gallery-id="dev-shapes-series-html">Repeat drawing of the same network</a>,
+          <a href="series.html#bend" data-gallery-id="dev-shapes-series-html">A path with a right-angle bend</a>,
+          <a href="series.html#expanded" data-gallery-id="dev-shapes-series-html">Nested resistor networks as blocks</a>,
+          <a href="seriesRouted.html#automatic" data-gallery-id="engineeringTest-shapesTest-series-html">Same circuit with automatic layout (engineering
+            test)</a>
+        </li>
+      </ul>
+      <h3>Ladders and shunts</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#series-then-ladder" data-gallery-id="dev-schematic-html">Series path feeding a ladder</a>,
+          <a href="schematic.html#rl-shunt" data-gallery-id="dev-schematic-html">Series R with a shunt inductor</a>,
+          <a href="schematic.html#two-shunt-ladder" data-gallery-id="dev-schematic-html">Two-shunt L-C ladder</a>,
+          <a href="schematic.html#three-shunt-ladder" data-gallery-id="dev-schematic-html">Three-shunt ladder</a>,
+          <a href="schematicAuthoring.html#ladder" data-gallery-id="dev-schematicAuthoring-html">Wire junction with a terminated shunt</a>,
+          <a href="shapesTest.html#ladder" data-gallery-id="engineeringTest-shapesTest-html">Ladder (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="ladderRouted.html#ladder" data-gallery-id="engineeringTest-shapesTest-ladder-html">Ideal transmission line shunts (engineering
+            test)</a>,
+          <a href="ladderRouted.html#microstrip-ladder" data-gallery-id="engineeringTest-shapesTest-ladder-html">Microstrip junction and lines
+            (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="ladder.html#ladder" data-gallery-id="dev-shapes-ladder-html">Ideal transmission line shunts</a>,
+          <a href="ladder.html#microstrip-ladder" data-gallery-id="dev-shapes-ladder-html">Microstrip junction and lines</a>
+        </li>
+      </ul>
+      <h3>Bridges and rings</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#branch-series-top" data-gallery-id="dev-schematic-html">Branch ring with a series resistor</a>,
+          <a href="schematic.html#branch-series-opposite" data-gallery-id="dev-schematic-html">Branch ring with opposite resistors</a>,
+          <a href="schematic.html#ring-with-chord" data-gallery-id="dev-schematic-html">Ring with a cross bridge</a>,
+          <a href="schematic.html#branch-reordered" data-gallery-id="dev-schematic-html">Branch ring with reordered connections</a>,
+          <a href="schematicAuthoring.html#ring" data-gallery-id="dev-schematicAuthoring-html">Rectangular network with one component in each arm</a>,
+          <a href="shapesTest.html#bridgedT" data-gallery-id="engineeringTest-shapesTest-html">Bridged-T (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="bridgedTRouted.html#basic-bridge" data-gallery-id="engineeringTest-shapesTest-bridgedT-html">Resistive bridged-T (engineering test)</a>,
+          <a href="bridgedTRouted.html#multi-part-bridge" data-gallery-id="engineeringTest-shapesTest-bridgedT-html">Five-part bridge and multi-component
+            shunt (engineering test)</a>,
+          <a href="bridgedTRouted.html#four-port-junctions" data-gallery-id="engineeringTest-shapesTest-bridgedT-html">Four-port junctions with upper
+            bridges and lower shunts (engineering test)</a>,
+          <a href="bridgedTRouted.html#repeated-bridges" data-gallery-id="engineeringTest-shapesTest-bridgedT-html">Two bridged sections in one nodal
+            network (engineering test)</a>,
+          <a href="bridgedTRouted.html#microstrip-bridge" data-gallery-id="engineeringTest-shapesTest-bridgedT-html">Microstrip junctions, lines and ground
+            via (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="bridgedT.html#basic-bridge" data-gallery-id="dev-shapes-bridgedT-html">Resistive bridged-T</a>,
+          <a href="bridgedT.html#multi-part-bridge" data-gallery-id="dev-shapes-bridgedT-html">Five-part bridge and multi-component shunt</a>,
+          <a href="bridgedT.html#four-port-junctions" data-gallery-id="dev-shapes-bridgedT-html">Four-port junctions with upper bridges and lower
+            shunts</a>,
+          <a href="bridgedT.html#repeated-bridges" data-gallery-id="dev-shapes-bridgedT-html">Two bridged sections in one nodal network</a>,
+          <a href="bridgedT.html#microstrip-bridge" data-gallery-id="dev-shapes-bridgedT-html">Microstrip junctions, lines and ground via</a>
+        </li>
+      </ul>
+      <h3>Attenuators and open stubs</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#t-attenuator" data-gallery-id="dev-schematic-html">Resistive T attenuator</a>,
+          <a href="schematic.html#pi-attenuator" data-gallery-id="dev-schematic-html">Resistive pi attenuator</a>,
+          <a href="schematicAuthoring.html#open-series" data-gallery-id="dev-schematicAuthoring-html">Open-ended series network, with distinct node and port
+            numbers</a>
+        </li>
+      </ul>
+    </section>
+    <section id="filters-couplers">
+      <h2>Filters and couplers</h2>
+      <h3>Lumped filters</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#rc-low-pass" data-gallery-id="dev-schematic-html">RC low-pass with a shunt branch</a>,
+          <a href="schematic.html#pi-filter" data-gallery-id="dev-schematic-html">C-L-C pi filter</a>,
+          <a href="schematic.html#rlc-cascade" data-gallery-id="dev-schematic-html">R-L-C cascade</a>,
+          <a href="schematic.html#rc-high-pass" data-gallery-id="dev-schematic-html">RC high-pass with a shunt branch</a>
+        </li>
+      </ul>
+      <h3>Edge-coupled filters</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="shapesTest.html#edgeCoupledFilter" data-gallery-id="engineeringTest-shapesTest-html">Edge-coupled filter (paths test)</a>,
+          <a href="edgeCoupledFilterRouted.html#ideal-filter" data-gallery-id="engineeringTest-shapesTest-edgeCoupledFilter-html">Three ideal coupled sections
+            (engineering test)</a>,
+          <a href="edgeCoupledFilterRouted.html#flipped-filter" data-gallery-id="engineeringTest-shapesTest-edgeCoupledFilter-html">The same network stepping upward
+            (engineering test)</a>,
+          <a href="edgeCoupledFilterRouted.html#microstrip-filter" data-gallery-id="engineeringTest-shapesTest-edgeCoupledFilter-html">Microstrip coupled sections
+            (engineering test)</a>,
+          <a href="edgeCoupledFilterRouted.html#longer-filter" data-gallery-id="engineeringTest-shapesTest-edgeCoupledFilter-html">Seven coupled sections
+            (engineering test)</a>,
+          <a href="edgeCoupledFilterRouted.html#alternate-terminations" data-gallery-id="engineeringTest-shapesTest-edgeCoupledFilter-html">Explicit short and load
+            terminations (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="edgeCoupledFilterShape.html#ideal-filter" data-gallery-id="dev-shapes-edgeCoupledFilter-html">Three ideal coupled sections</a>,
+          <a href="edgeCoupledFilterShape.html#flipped-filter" data-gallery-id="dev-shapes-edgeCoupledFilter-html">The same network stepping upward</a>,
+          <a href="edgeCoupledFilterShape.html#microstrip-filter" data-gallery-id="dev-shapes-edgeCoupledFilter-html">Microstrip coupled sections</a>,
+          <a href="edgeCoupledFilterShape.html#longer-filter" data-gallery-id="dev-shapes-edgeCoupledFilter-html">Seven sections in one nodal network</a>,
+          <a href="edgeCoupledFilterShape.html#alternate-terminations" data-gallery-id="dev-shapes-edgeCoupledFilter-html">Explicit short and load terminations</a>
+        </li>
+      </ul>
+      <h3>Coupled lines and fixtures</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#coupled-line" data-gallery-id="dev-schematic-html">Four-port coupled line</a>,
+          <a href="schematic.html#coupler-fixture" data-gallery-id="dev-schematic-html">Coupler with two terminations</a>,
+          <a href="schematic.html#two-coupler-fixture" data-gallery-id="dev-schematic-html">Two couplers and four loads</a>,
+          <a href="schematicAuthoring.html#coupled" data-gallery-id="dev-schematicAuthoring-html">Four-terminal coupled section</a>,
+          <a href="schematicAuthoring.html#mirrored" data-gallery-id="dev-schematicAuthoring-html">The same section with its two lines exchanged</a>
+        </li>
+      </ul>
+      <h3>Branchline and rat-race</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#rat-race-series" data-gallery-id="dev-schematic-html">Rat-race with a series resistor</a>,
+          <a href="schematic.html#branchline-two-cell" data-gallery-id="dev-schematic-html">Two-cell branchline</a>,
+          <a href="schematic.html#branchline-microstrip" data-gallery-id="dev-schematic-html">Microstrip branchline</a>,
+          <a href="shapesTest.html#branchline" data-gallery-id="engineeringTest-shapesTest-html">Branchline (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="branchlineRouted.html#branchline-one-cell" data-gallery-id="engineeringTest-shapesTest-branchline-html">One-cell ideal branchline with
+            series arm components (engineering test)</a>,
+          <a href="branchlineRouted.html#branchline-two-cell" data-gallery-id="engineeringTest-shapesTest-branchline-html">Two-cell ideal branchline
+            (engineering test)</a>,
+          <a href="branchlineRouted.html#branchline-microstrip" data-gallery-id="engineeringTest-shapesTest-branchline-html">One-cell microstrip branchline
+            (engineering test)</a>,
+          <a href="branchlineRouted.html#branchline-microstrip-four-resistors" data-gallery-id="engineeringTest-shapesTest-branchline-html">One-cell
+            microstrip branchline with four series resistors (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences and shapes</strong>
+          <a href="branchline.html#branchline-one-cell" data-gallery-id="dev-shapes-branchline-html">One-cell ideal branchline with series arm components</a>,
+          <a href="branchline.html#branchline-two-cell" data-gallery-id="dev-shapes-branchline-html">Two-cell ideal branchline</a>,
+          <a href="branchline.html#branchline-microstrip" data-gallery-id="dev-shapes-branchline-html">One-cell microstrip branchline</a>,
+          <a href="branchline.html#branchline-microstrip-four-resistors" data-gallery-id="dev-shapes-branchline-html">One-cell microstrip branchline with four
+            series resistors</a>
+        </li>
+      </ul>
+    </section>
+    <section id="dividers-combiners">
+      <h2>Power dividers and combiners</h2>
+      <h3>Dividers</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#three-port-divider" data-gallery-id="dev-schematic-html">Three-port tee divider</a>,
+          <a href="schematic.html#wilkinson-divider" data-gallery-id="dev-schematic-html">Wilkinson power divider</a>,
+          <a href="schematic.html#unequal-line-star" data-gallery-id="dev-schematic-html">Unequal transmission-line star</a>,
+          <a href="schematic.html#two-stage-divider" data-gallery-id="dev-schematic-html">Two-stage power divider</a>,
+          <a href="shapesTest.html#powerDivider" data-gallery-id="engineeringTest-shapesTest-html">Power divider (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="powerDividerRouted.html#ideal-divider" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Ideal two-way Wilkinson divider at 2
+            GHz (engineering test)</a>,
+          <a href="powerDividerRouted.html#microstrip-divider" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Microstrip junctions and lines
+            (engineering test)</a>,
+          <a href="powerDividerRouted.html#extended-divider" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Different component counts in the
+            two arms (engineering test)</a>,
+          <a href="powerDividerRouted.html#divider-combiner" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Divider followed by a combiner and
+            ladder — one nodal network (engineering test)</a>,
+          <a href="powerDividerRouted.html#junction-two" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Tee junction with two transmission-line
+            arms (engineering test)</a>,
+          <a href="powerDividerRouted.html#junction-microstrip" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Microstrip junction and arms
+            (engineering test)</a>,
+          <a href="powerDividerRouted.html#junction-three" data-gallery-id="engineeringTest-shapesTest-powerDivider-html">Tee4 junction with three arms
+            (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences and shapes</strong>
+          <a href="powerDivider.html#ideal-divider" data-gallery-id="dev-shapes-powerDivider-html">Ideal two-way Wilkinson divider at 2 GHz</a>,
+          <a href="powerDivider.html#microstrip-divider" data-gallery-id="dev-shapes-powerDivider-html">Microstrip junctions and lines</a>,
+          <a href="powerDivider.html#extended-divider" data-gallery-id="dev-shapes-powerDivider-html">Different component counts in the two arms</a>,
+          <a href="powerDivider.html#divider-combiner" data-gallery-id="dev-shapes-powerDivider-html">Divider followed by a combiner and ladder — one nodal
+            network</a>,
+          <a href="powerDivider.html#junction-two" data-gallery-id="dev-shapes-powerDivider-html">Tee junction with two transmission-line arms</a>,
+          <a href="powerDivider.html#junction-microstrip" data-gallery-id="dev-shapes-powerDivider-html">Microstrip junction and arms</a>,
+          <a href="powerDivider.html#junction-three" data-gallery-id="dev-shapes-powerDivider-html">Tee4 junction with three arms</a>
+        </li>
+      </ul>
+      <h3>Combiners</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="shapesTest.html#powerCombiner" data-gallery-id="engineeringTest-shapesTest-html">Power combiner (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="powerCombinerRouted.html#transformer-combiner" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Transformer combiner
+            (engineering test)</a>,
+          <a href="powerCombinerRouted.html#wilkinson-combiner" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Ideal Wilkinson combiner at 2
+            GHz (engineering test)</a>,
+          <a href="powerCombinerRouted.html#microstrip-combiner" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Microstrip junctions and lines
+            (engineering test)</a>,
+          <a href="powerCombinerRouted.html#variable-arms-combiner" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Different component counts
+            in the two arms (engineering test)</a>,
+          <a href="powerCombinerRouted.html#junction-two" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Tee junction with two
+            transmission-line arms (engineering test)</a>,
+          <a href="powerCombinerRouted.html#junction-microstrip" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Microstrip junction and arms
+            (engineering test)</a>,
+          <a href="powerCombinerRouted.html#junction-three" data-gallery-id="engineeringTest-shapesTest-powerCombiner-html">Tee4 junction with three arms
+            (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences and shapes</strong>
+          <a href="powerCombiner.html#transformer-combiner" data-gallery-id="dev-shapes-powerCombiner-html">Transformer combiner</a>,
+          <a href="powerCombiner.html#wilkinson-combiner" data-gallery-id="dev-shapes-powerCombiner-html">Ideal Wilkinson combiner at 2 GHz</a>,
+          <a href="powerCombiner.html#microstrip-combiner" data-gallery-id="dev-shapes-powerCombiner-html">Microstrip junctions and lines</a>,
+          <a href="powerCombiner.html#variable-arms-combiner" data-gallery-id="dev-shapes-powerCombiner-html">Different component counts in the two arms</a>,
+          <a href="powerCombiner.html#junction-two" data-gallery-id="dev-shapes-powerCombiner-html">Tee junction with two transmission-line arms</a>,
+          <a href="powerCombiner.html#junction-microstrip" data-gallery-id="dev-shapes-powerCombiner-html">Microstrip junction and arms</a>,
+          <a href="powerCombiner.html#junction-three" data-gallery-id="dev-shapes-powerCombiner-html">Tee4 junction with three arms</a>
+        </li>
+      </ul>
+      <h3>Transformer divider and splitter-combiner</h3>
+      <ul>
+        <li><strong>Nodal shapes</strong>
+          <a href="trf5Port.html#divider-schematic" data-gallery-id="dev-trf5Port-html">Transformer power-divider schematic</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="trf5Port.html#splitter-combiner-schematic" data-gallery-id="dev-trf5Port-html">Next test: splitter followed by a combiner</a>
+        </li>
+      </ul>
+      <h3>Three-way Wilkinson, crossover and vias</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="parallelCompositionRouted.html#wilkinson-drawing" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Three-way Wilkinson
+            crossover study (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="parallelCompositionRouted.html#wilkinson-nodal-drawing" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Three-way Wilkinson
+            with vias (engineering test)</a>
+        </li>
+      </ul>
+    </section>
+    <section id="active-circuits">
+      <h2>Amplifiers and detectors</h2>
+      <h3>Common-emitter and external bias</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="shapesTest.html#commonEmitter" data-gallery-id="engineeringTest-shapesTest-html">Common emitter (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="commonEmitterRouted.html" data-gallery-id="engineeringTest-shapesTest-commonEmitter-html">Divider-biased NPN (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="commonEmitter.html" data-gallery-id="dev-shapes-commonEmitter-html">Divider-biased NPN</a>,
+          <a href="npnBias.html#schematic" data-gallery-id="dev-npnBias-html">NPN divider bias</a>
+        </li>
+      </ul>
+      <h3>BJT device harnesses</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="npn.html" data-gallery-id="dev-npn-html">NPN</a>,
+          <a href="pnp.html" data-gallery-id="dev-pnp-html">PNP</a>
+        </li>
+      </ul>
+      <h3>Common-source amplifiers</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="shapesTest.html#commonSource" data-gallery-id="engineeringTest-shapesTest-html">Common source (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="commonSourceRouted.html" data-gallery-id="engineeringTest-shapesTest-commonSource-html">Self-biased JFET (engineering test)</a>,
+          <a href="mosfetCommonSourceRouted.html" data-gallery-id="engineeringTest-shapesTest-mosfetCommonSource-html">MOSFET (engineering test)</a>,
+          <a href="mesfetCommonSourceRouted.html" data-gallery-id="engineeringTest-shapesTest-mesfetCommonSource-html">MESFET reference model (engineering test)</a>,
+          <a href="mesfetNe760Routed.html" data-gallery-id="engineeringTest-shapesTest-mesfetNe760-html">NE760 MESFET (engineering test)</a>,
+          <a href="hemtCommonSourceRouted.html" data-gallery-id="engineeringTest-shapesTest-hemtCommonSource-html">Packaged ATF35143 pHEMT (engineering test)</a>,
+          <a href="hemtDieCommonSourceRouted.html" data-gallery-id="engineeringTest-shapesTest-hemtDieCommonSource-html">ATF35143 pHEMT die (engineering test)</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="commonSource.html" data-gallery-id="dev-shapes-commonSource-html">Self-biased JFET</a>,
+          <a href="mosfetCommonSource.html" data-gallery-id="dev-shapes-mosfetCommonSource-html">MOSFET</a>,
+          <a href="mesfetCommonSource.html" data-gallery-id="dev-shapes-mesfetCommonSource-html">MESFET reference model</a>,
+          <a href="mesfetNe760.html" data-gallery-id="dev-shapes-mesfetNe760-html">NE760 MESFET</a>,
+          <a href="hemtCommonSource.html" data-gallery-id="dev-shapes-hemtCommonSource-html">Packaged ATF35143 pHEMT</a>,
+          <a href="hemtDieCommonSource.html" data-gallery-id="dev-shapes-hemtDieCommonSource-html">ATF35143 pHEMT die</a>
+        </li>
+      </ul>
+      <h3>Schottky detectors</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="shapesTest.html#diodeDetector" data-gallery-id="engineeringTest-shapesTest-html">Diode detector (paths test)</a>,
+          <a href="shapesTest.html#differentialDetector" data-gallery-id="engineeringTest-shapesTest-html">Differential detector (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="schottkyDetector.html#singleSchematic" data-gallery-id="dev-schottkyDetector-html">Zero-bias detector</a>
+        </li>
+        <li><strong>Nodal shapes</strong>
+          <a href="schottkyDetector.html#differentialSchematic" data-gallery-id="dev-schottkyDetector-html">Detector and reference with shared bias</a>
+        </li>
+      </ul>
+      <h3>Diode bias and noise source</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="noiseDiode.html" data-gallery-id="dev-noiseDiode-html">Avalanche noise diode</a>,
+          <a href="pin.html" data-gallery-id="dev-pin-html">PIN bias</a>,
+          <a href="varactor.html" data-gallery-id="dev-varactor-html">Varactor reverse bias</a>,
+          <a href="zener.html" data-gallery-id="dev-zener-html">Zener reverse bias</a>
+        </li>
+      </ul>
+    </section>
+    <section id="dc-mesh">
+      <h2>DC and mesh circuits</h2>
+      <h3>Resistor current and RF comparison</h3>
+      <ul>
+        <li><a href="resistors.html" data-gallery-id="engineeringTest-resistors-html">75 ohm resistor circuits</a></li>
+        <li><strong>Nodal sentences</strong>
+          <a href="dcCurrent.html#one-port-supply" data-gallery-id="engineeringTest-dcCurrent-html">One-port network with DC supply</a>,
+          <a href="dcCurrent.html#series-two-port" data-gallery-id="engineeringTest-dcCurrent-html">Two resistors as an ordinary series two-port</a>
+        </li>
+      </ul>
+      <h3>FiveMesh</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="fiveMeshObject.html" data-gallery-id="engineeringTest-fiveMeshObject-html">FiveMesh drawing object</a>,
+          <a href="shapesTest.html#mesh" data-gallery-id="engineeringTest-shapesTest-html">Mesh (paths test)</a>
+        </li>
+        <li><strong>Nodal sentences</strong>
+          <a href="fiveMesh.html" data-gallery-id="engineeringTest-fiveMesh-html">FiveMesh nodal network</a>
+        </li>
+      </ul>
+    </section>
+    <section id="composition">
+      <h2>Cascade and layout examples</h2>
+      <h3>Cascade views</h3>
+      <ul>
+        <li><strong>Cascade</strong>
+          <a href="cascadeSchematic.html#detail" data-gallery-id="dev-cascadeSchematic-html">Detail view</a>,
+          <a href="cascadeSchematic.html#blocks" data-gallery-id="dev-cascadeSchematic-html">Block view</a>
+        </li>
+      </ul>
+      <h3>Single bend and source/DUT layout</h3>
+      <ul>
+        <li><strong>Paths</strong>
+          <a href="schematic.html#bend-path" data-gallery-id="dev-schematic-html">Path with a microstrip bend</a>,
+          <a href="schematicAuthoring.html#figure-one" data-gallery-id="dev-schematicAuthoring-html">Figure 1: source, DUT and load</a>
+        </li>
+      </ul>
+      <h3>Grouped networks</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="groupedNetworksRouted.html#series-ladder-series" data-gallery-id="engineeringTest-shapesTest-groupedNetworks-html">Series–ladder–series
+            (engineering test)</a>,
+          <a href="groupedNetworksRouted.html#reused-resistor" data-gallery-id="engineeringTest-shapesTest-groupedNetworks-html">Two series groups reuse the same
+            resistor object four times (engineering test)</a>,
+          <a href="groupedNetworksRouted.html#parallel-groups" data-gallery-id="engineeringTest-shapesTest-groupedNetworks-html">Wilkinson divider and combiner
+            around series and ladder paths (engineering test)</a>,
+          <a href="groupedNetworksRouted.html#parallel-terminal-dots" data-gallery-id="engineeringTest-shapesTest-groupedNetworks-html">The same network with
+            component-terminal dots enabled (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences and shapes</strong>
+          <a href="groupedNetworks.html#series-ladder-series" data-gallery-id="dev-shapes-groupedNetworks-html">Series–ladder–series</a>,
+          <a href="groupedNetworks.html#reused-resistor" data-gallery-id="dev-shapes-groupedNetworks-html">Two series groups reuse the same resistor object four
+            times</a>,
+          <a href="groupedNetworks.html#parallel-groups" data-gallery-id="dev-shapes-groupedNetworks-html">Wilkinson divider and combiner around series and ladder
+            paths</a>,
+          <a href="groupedNetworks.html#parallel-terminal-dots" data-gallery-id="dev-shapes-groupedNetworks-html">The same network with component-terminal dots
+            enabled</a>
+        </li>
+      </ul>
+      <h3>Parallel sections</h3>
+      <ul>
+        <li><strong>Nodal sentences</strong>
+          <a href="parallelCompositionRouted.html#parallel" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Two resistor paths on shared nodes (engineering test)</a>,
+          <a href="parallelCompositionRouted.html#different-paths" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Series and ladder paths
+            on shared nodes (engineering test)</a>,
+          <a href="parallelCompositionRouted.html#nested" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Nested splitter, two amplifiers and a
+            ladder feeding Tee4 (engineering test)</a>,
+          <a href="parallelCompositionRouted.html#separate-outputs" data-gallery-id="engineeringTest-shapesTest-parallelComposition-html">Three paths ending at
+            separate output ports (engineering test)</a>
+        </li>
+        <li><strong>Nodal sentences and shapes</strong>
+          <a href="parallelComposition.html#parallel" data-gallery-id="dev-shapes-parallelComposition-html">Two resistor paths on shared nodes</a>,
+          <a href="parallelComposition.html#different-paths" data-gallery-id="dev-shapes-parallelComposition-html">Series and ladder paths on shared nodes</a>,
+          <a href="parallelComposition.html#nested" data-gallery-id="dev-shapes-parallelComposition-html">Nested splitter, two amplifiers and a ladder feeding
+            Tee4</a>,
+          <a href="parallelComposition.html#separate-outputs" data-gallery-id="dev-shapes-parallelComposition-html">Three paths ending at separate output ports</a>
+        </li>
+      </ul>
+    </section>
+    <section id="symbols">
+      <h2>Symbols and documentation examples</h2>
+      <ul>
+        <li><a href="canonicalSymbols.html" data-gallery-id="dev-canonicalSymbols-html">Canonical symbol library</a></li>
+        <li><a href="diode.html" data-gallery-id="dev-diode-html">1N4148</a> device harness</li>
+        <li><a href="schottky.html" data-gallery-id="dev-schottky-html">SMS7630 Schottky</a> device harness</li>
+        <li><a href="../docs/guide/circuit-examples.md">Guide circuit examples</a> (documentation source)</li>
+        <li><a href="../docs/.vitepress/theme/replExamples.js">Runnable REPL examples</a> (example source)</li>
+      </ul>
+    </section>
+  </main>
+  <script>
+    const query = document.getElementById('query');
+    const pages = [...document.querySelectorAll('#examples li')];
+    function filterExamples() {
+      const terms = query.value.toLowerCase().trim().split(/\s+/);
+      let matches = 0;
+      for (const page of pages) {
+        const text = (page.textContent + ' ' + page.dataset.search).toLowerCase();
+        page.hidden = !terms.every(term => text.includes(term));
+        if (!page.hidden) matches++;
+      }
+      document.getElementById('count').textContent = matches + ' of ' + pages.length + ' examples';
+    }
+    query.addEventListener('input', filterExamples);
+    filterExamples();
+  </script>
+</body>
+
+</html>

@@ -1,4 +1,4 @@
-// Modified: 2026-12-01
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -26,8 +26,9 @@ test('junction directions constrain numbered ports on generic boards after reord
     for (const reordered of [false, true]) {
         const nodes = reordered ? ['input', 'branch', 'run', 'join', 'return', 'out', 'side'] : [1, 2, 3, 4, 5, 6, 7];
         const [input, branch, run, join, ret, output, side] = nodes;
+        // Two ideal shorts on the same junction leave their individual currents indeterminate.
         const rows = [[tee, branch, input, run], [ground, branch], [r, run, join],
-            [cross, ret, join, output, side], [ground, ret], [ground, side]];
+            [cross, ret, join, output, side], [ground, ret], [nP.Load(), side]];
         const ordered = reordered ? rows.reverse() : rows;
         const network = nP.nodal(...ordered, ['out', input, output]);
         const before = JSON.stringify(network);
@@ -38,7 +39,9 @@ test('junction directions constrain numbered ports on generic boards after reord
         ]) {
             const placement = graph.components.find(part => part.symbol === symbol);
             assert.deepEqual(placement.ports.map(port => port.node), connected);
-            assert.deepEqual(componentLeadDirections(placement, schematicSymbols[symbol])[0], direction);
+            const actual = componentLeadDirections(placement, schematicSymbols[symbol])[0];
+            // A reflected axis can have a signed zero.
+            assert.ok(actual[0] === direction[0] && actual[1] === direction[1]);
         }
         assertReadableCaptions(graph);
         assert.equal(JSON.stringify(network), before);

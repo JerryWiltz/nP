@@ -1,8 +1,8 @@
-<!-- Modified: 2026-11-25 -->
+<!-- Modified: 2026-12-14 -->
 # Diode detector shapes
 
 `diodeDetector` and `differentialDetector` are reusable boards in
-`src/np-chart/src/schematicShapeBoards.js`. Existing blind detection, slot
+`src/np-chart/src/schematicShapeBoards.js`. Explicit selection, slot
 binding, relation constraints, measured separation, branch balancing and routing
 produce their geometry. No constructor, node number, part value or example name
 selects a corrective layout rule.
@@ -29,8 +29,7 @@ these numbered terminal roles, allowing the symmetric through-port assignments.
 
 Do not change wiring to satisfy a board. Combined RC loads, extra branches,
 reversed terminal roles, other bias networks and a second external RF port are
-outside these first contracts. Explicit guidance rejects a mismatch; automatic
-detection can fall back to another board.
+outside these first contracts. The requested shape reports a mismatch.
 
 ## Engineering organization and shared layout
 
@@ -86,13 +85,13 @@ positions. Static circuit-description node validation is unchanged.
 
 ## Verification and remaining limits
 
-`test/schematic-detectors.test.js` checks blind detection without placement,
-explicit/automatic agreement, actual port/node connectivity, orthogonal grid
+`test/schematic-detectors.test.js` checks explicit board selection,
+actual port/node connectivity, orthogonal grid
 routes, absence of crossings/body intersections, unchanged analysis data,
 aligned baselines/diodes, structural variants, reused templates, asymmetric
 model captions, row reordering, renamed nodes and terminal composition. It also
 checks engineering units, rounding and wide labels in drawing-language input.
-The browser example is [Schottky detectors](../../dev/schottkyDetector.html).
+The browser example is [Schottky detectors](../../examples/schottkyDetector.html).
 
 The shapes do not add an amplifier symbol, thermal package model, rectification
 equations or a high-power detector solver. Those are separate electrical or

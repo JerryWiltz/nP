@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # Self-biased pHEMT die common-source amplifier
 
-Open [the harness](hemtDieCommonSource.html) with the current browser bundle.
+Open [the harness](../../examples/hemtDieCommonSource.html) with the current browser bundle.
 `HEMT({model: 'ATF35143_DIE'})` selects a nominal-temperature die adaptation
 of the manufacturer's ATF-35143 Statz model. The separate SC-70 package
 network is omitted; do not identify these curves as packaged-device performance.

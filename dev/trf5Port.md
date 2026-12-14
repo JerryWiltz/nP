@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Transformer hybrid power divider
 
-`trf5Port.html` builds the DigiKey hybrid divider with nP components. T1 is
+`examples/trf5Port.html` builds the DigiKey hybrid divider with nP components. T1 is
 `trf(Math.sqrt(2))`, matching the 25 Ω seen at T2's center tap to the 50 Ω
 input. T2 is `trfAuto()`, an ideal center-tapped autotransformer. Wire junctions connect
 the 100 Ω isolation resistor across the output ports.

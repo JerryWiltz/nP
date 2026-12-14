@@ -1,5 +1,5 @@
 # nP agent guide maintenance
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-14 -->
 
 These instructions govern maintenance of `nP-agents/` and its shipped guides.
 Follow the repository root `AGENTS.md` and applicable instructions along each
@@ -33,7 +33,7 @@ the person describes a result; the assistant writes simple, explicit nP code.
   Do not assume that a host's instruction-loading limit has been increased.
 - Derive signatures, defaults, units, terminal order, result formats and model
   limits from current source and tests. Use the constructor catalog and matching
-  `dev/` examples as maps. Distinguish current source from the actual supplied
+  `examples/` pages as maps. Distinguish current source from the actual supplied
   or pinned runtime; do not upgrade a bundle as part of an instruction edit.
 - Preserve minimal deliverables, named intermediate nP steps, no nested nP calls,
   and explanations adapted to the person's engineering and nP familiarity.

@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-12-13
 import {dcModelOf, dcSnapshot} from './dcModel';
 import {applyInputSignal} from './signal';
 
@@ -83,12 +83,22 @@ export function withOperatingPoints(part, records) {
 }
 
 
-// Apply root-netlist placement records to immediate children before combining
-// their RF matrices. Nested recipes retain the remaining local path segments.
+// Direct nodal placements are already flat. For a left-folded cascade,
+// peel off only the pairs introduced by this call, preserving nested stages.
 export function connectionOperatingPoints(model, components, records) {
-    return model.definition.components.map((child, index) => {
-        const local = records.filter(record => record.path === child.id || record.path.startsWith(child.id + '/'))
-            .map(record => ({...record, path: record.path === child.id ? '' : record.path.slice(child.id.length + 1)}));
-        return local.length ? withOperatingPoints(components[index], local) : components[index];
+    const paths = [];
+    let prefix = '';
+    while (model.definition.components.length < components.length - paths.length) {
+        const [left, right] = model.definition.components;
+        paths.push(prefix + right.id);
+        prefix += left.id + '/';
+        model = left.model;
+    }
+    const placements = model.definition.components.map(child => prefix + child.id).concat(paths.reverse());
+    return components.map((part, index) => {
+        const prefix = placements[index];
+        const local = records.filter(record => record.path === prefix || record.path.startsWith(prefix + '/'))
+            .map(record => ({...record, path: record.path === prefix ? '' : record.path.slice(prefix.length + 1)}));
+        return local.length ? withOperatingPoints(part, local) : part;
     });
 }

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # nP Development Documentation
 
 This directory contains internal engineering knowledge for developing nP. It records RF mathematics, equation-to-code translations, implementation decisions, data contracts, assumptions, units, references, and worked examples.
@@ -8,7 +8,7 @@ Hand-maintained topic notes in this directory and its subdirectories use lower c
 These documents are separate from:
 
 - `docs/`, which contains the public VitePress documentation.
-- `dev/`, which contains executable browser development and verification pages.
+- `examples/`, which contains runnable HTML. Companion notes and test fixtures live in `dev/`.
 - `dev/raw/`, which contains unprocessed technical source material and early derivations.
 - `AGENTS.md`, which contains concise, mandatory working rules for Codex and other agents.
 

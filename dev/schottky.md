@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Schottky DC and RF
 
-Open [schottky.html](schottky.html) to plot the SMS7630 per-junction DC curve
+Open [schottky.html](../examples/schottky.html) to plot the SMS7630 per-junction DC curve
 and two-port S-parameters at a fixed 0.05 V bias and 300.15 K. The schematic
 uses the canonical hooked-cathode Schottky symbol. Select `model: 'SMS7621'`
 for the other supported Skyworks per-junction card; choose the bias explicitly.

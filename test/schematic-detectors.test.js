@@ -1,12 +1,9 @@
-// Modified: 2026-11-25
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {singleDetector, differentialDetector} from './fixtures/rectification-networks';
 import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic';
-import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
-import {detectSchematicShapes} from '../src/np-chart/src/schematicShapeDetector';
-import {symbolForSchematicEntry} from '../src/np-chart/src/nodalBlockSymbol';
 
 function setup() { nP.global.fList = [1e9]; nP.global.twoTone = undefined; nP.global.Ro = 50; }
 function rowsOf(network) {
@@ -46,17 +43,12 @@ function assertConnectivity(graph, network) {
     }
 }
 
-const geometry = {symbol: symbolForSchematicEntry,
-    placement() { throw new Error('Blind detection must not place symbols.'); }};
-
 for (const [shape, build] of [['diodeDetector', singleDetector], ['differentialDetector', differentialDetector]]) {
-    test(shape + ' is detected from connectivity and preserves analysis and port identity', () => {
+    test(shape + ' preserves analysis and port identity', () => {
         setup();
         const network = build(), before = JSON.stringify(network);
-        assert.deepEqual(detectSchematicShapes(network, schematicShapeBoards, geometry), {shapes: [shape]});
-        const graph = schematicGraph(network);
+        const graph = schematicGraph(network, {shapes: [shape]});
         assert.equal(graph.shape, shape);
-        assert.deepEqual(graph, schematicGraph(network, {shapes: [shape]}));
         assertConnectivity(graph, network);
         assert.equal(JSON.stringify(network), before);
         assert.ok(middle(role(graph, 'detectorDiode'), 0) > middle(role(graph, 'inputJunction'), 0));
@@ -82,9 +74,9 @@ for (const [shape, build] of [['diodeDetector', singleDetector], ['differentialD
         }
         const renamed = value => 'circuit_' + value;
         const changed = nP.nodal(...rows.reverse().map(([part, ...nodes]) => [part, ...nodes.map(renamed)]), ['out', renamed('rf')]);
-        const graph = schematicGraph(changed);
+        const graph = schematicGraph(changed, {shapes: [shape]});
         assert.equal(graph.shape, shape); assertConnectivity(graph, changed);
-        const svg = schematicSvg(changed);
+        const svg = schematicSvg(changed, {shapes: [shape]});
         assert.match(svg, /Detector with a longer device name/);
         assert.match(svg, /rx="12"/);
         assert.match(svg, /font-size="16">circuit_/);
@@ -97,12 +89,12 @@ test('detector variants accept direct input, resistive return and no supply bypa
     const single = singleDetector(), rows = rowsOf(single);
     const directRows = rows.slice(1).map(([part, ...nodes]) => part._schematic.symbol === 'inductor' ? [nP.R(50), ...nodes] : [part, ...nodes]);
     const direct = nP.nodal(...directRows, ['out', 'input']);
-    assert.equal(schematicGraph(direct).shape, 'diodeDetector');
+    assert.equal(schematicGraph(direct, {shapes: ['diodeDetector']}).shape, 'diodeDetector');
     const dual = differentialDetector();
     const basicRows = rowsOf(dual).filter(([, ...nodes]) => !nodes.includes('decouple') && !nodes.includes('decoupleGround'))
         .map(([part, ...nodes]) => [part, ...nodes.map(n => n === 'supplyTap' ? 'supply' : n)]);
     const basic = nP.nodal(...basicRows, ['out', 'rf']);
-    const graph = schematicGraph(basic);
+    const graph = schematicGraph(basic, {shapes: ['differentialDetector']});
     assert.equal(graph.shape, 'differentialDetector'); assertConnectivity(graph, basic);
 });
 

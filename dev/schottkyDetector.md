@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-08 -->
+<!-- Modified: 2026-12-14 -->
 # Schottky detector analysis
 
-Open `schottkyDetector.html` after `npm run build`. It compares a zero-bias
+Open `examples/schottkyDetector.html` after `npm run build`. It compares a zero-bias
 SMS7630 detector with a matched pair sharing a 10 kΩ bias resistor at 1 GHz
 and 300.15 K. The second circuit measures detector minus reference DC voltage.
 The examples use single-junction cards with no package parasitics or thermal

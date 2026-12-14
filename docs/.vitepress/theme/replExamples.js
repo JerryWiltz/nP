@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 // Add an example with a unique id, title, category, and code. Array order sets
 // sidebar order within a category; stable ids preserve links and browser drafts.
 // Sidebar categories and their section order are listed in config.js.
@@ -146,7 +146,7 @@ var mySchematic = {
 };
 
 var mySchematicSVG = nP.schematic(mySchematic);` },
-  { id: 'schematic-shape-detection', title: 'Schematic shape detection', category: 'getting-started', code: `// Schematic shape detection
+  { id: 'schematic-shape-detection', title: 'Choosing a schematic layout', category: 'getting-started', code: `// Choosing a schematic layout
 
 nP.global.fList = [2e9];
 
@@ -161,11 +161,10 @@ var network = nP.nodal(
 var response = network.out('s11mag', 's21mag');
 nP.lineTable({inputTable: [response], title: 'Two series resistors'});
 
-// No shape hint: the detector recognizes the complete series path.
+nP.log('Generic layout');
 var drawing = nP.schematic(network);
-var detectedOptions = drawing.detected;
-nP.log('Independently detected shape options:');
-nP.log(detectedOptions);` },
+nP.log('Series shape');
+var seriesDrawing = nP.schematic(network, {shapes: ['series']});` },
   { id: 'schematic-groups-and-dots', title: 'Schematic groups and dots', category: 'rf-circuits', code: `// Schematic groups and dots
 
 var g = nP.global;
@@ -206,9 +205,6 @@ nP.lineChart({
 // Default dots: external ports and numbered nodes on, component terminals off.
 nP.log('Default dots:');
 var drawing = nP.schematic(network);
-var detectedOptions = drawing.detected;
-nP.log('Detection uses group membership without reading the group names:');
-nP.log(detectedOptions);
 
 // The same network and positions, with optional component-terminal dots.
 nP.log('Component-terminal dots enabled:');

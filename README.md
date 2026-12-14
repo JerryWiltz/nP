@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # nP
 
 JavaScript tools for RF and microwave network analysis. Build n-port circuits, draw schematics, calculate S-parameters, model sampled signals, and display results as line charts, tables, or Smith charts. nP runs in browsers and is distributed as ESM, CommonJS, and UMD bundles.
@@ -9,7 +9,7 @@ nP is under active development. The current version is `0.49.0`; APIs may evolve
 
 This release brings SVG schematics drawn from your networks, a shared time grid with `tList` and `tGen()`, waveform sampling and FFT/inverse FFT, and mod/demod workflows for digital signals and VNA measurements. It also adds noise and intermodulation analysis, RF components, and expanded engineering documentation with runnable examples.
 
-See the illustrated [What's new in nP 0.49.0](https://github.com/JerryWiltz/nP/blob/master/docs/whats-new-0-49-0.md) and the [release notes](https://github.com/JerryWiltz/nP/blob/master/CHANGELOG.md#0490--2026-11-09). The [GitHub Pages documentation](https://jerrywiltz.github.io/nP/) contains the Guide, engineering Tech Notes, and live REPL.
+See the illustrated [What's new in nP 0.49.0](https://github.com/JerryWiltz/nP/blob/master/docs/whats-new/0-49-0.md) and the [release notes](https://github.com/JerryWiltz/nP/blob/master/CHANGELOG.md#0490--2026-11-09). The [GitHub Pages documentation](https://jerrywiltz.github.io/nP/) contains the Guide, engineering Tech Notes, and live REPL.
 
 ## Install
 
@@ -57,7 +57,7 @@ This example builds a series resistor and inductor, extracts their S-parameters,
 </html>
 ```
 
-The normal flow is to set analysis frequencies, create components, connect them with `nP.nodal()` or a two-port cascade, call `.out(...)`, and display the resulting table. See [Hello, nPort!](docs/hello-nport.md), [Connecting nPorts](docs/connecting-nports.md), and the [circuit examples](docs/circuit-examples.md) for more circuits.
+The normal flow is to set analysis frequencies, create components, connect them with `nP.nodal()` or a two-port cascade, call `.out(...)`, and display the resulting table. See [Hello, nPort!](docs/guide/hello-nport.md), [Connecting nPorts](docs/guide/connecting-nports.md), and the [circuit examples](docs/guide/circuit-examples.md) for more circuits.
 
 ## Schematics
 
@@ -77,7 +77,7 @@ nP.schematic(drawnCircuit);
 
 Several groups can describe arrangements such as series–ladder–series, using separate objects for repeated shape names. The renderer derives section boundaries from the ordinary electrical connections. Groups preserve component reuse and produce one nodal network. Existing flat `nodal()` syntax remains supported; without groups, `schematic()` tries whole-network detection and then the generic layout. Its returned `detected` object reports independent recognition.
 
-The drawing includes **Copy as png** and **Fit drawing** buttons. See [Schematics](docs/schematics.md) for the grouped workflow and the [shape vocabulary](developmentDocs/schematics/schematicShapeVocabulary.md) for supported arrangements and limits.
+The drawing includes **Copy as png** and **Fit drawing** buttons. See [Schematics](docs/guide/schematics.md) for the grouped workflow and the [shape vocabulary](developmentDocs/schematics/schematicShapeVocabulary.md) for supported arrangements and limits.
 
 ## Module usage
 
@@ -115,29 +115,29 @@ nP.lineChart({inputTable: [timeTable], title: 'Square wave'});
 nP.lineChart({inputTable: [frequencyTable], title: 'Square-wave spectrum', metricPrefix: 'kilo'});
 ```
 
-`mod()` and `demod()` send sampled digital signals or VNA tones through n-port circuits. Start with [Digital signals](docs/digital-signals.md), then see the [waveform](docs/tech-notes-waveform-in-nport.md), [FFT](docs/tech-notes-fft-in-nport.md), [mod](docs/tech-notes-mod-in-nport.md), and [VNA](docs/tech-notes-vna-time-domain-reflection.md) notes for the engineering details.
+`mod()` and `demod()` send sampled digital signals or VNA tones through n-port circuits. Start with [Digital signals](docs/guide/digital-signals.md), then see the [waveform](docs/tech-notes/5-signals-and-frequency-domain-analysis/5.2-waveform/index.md), [FFT](docs/tech-notes/5-signals-and-frequency-domain-analysis/5.3-fft/index.md), [mod](docs/tech-notes/5-signals-and-frequency-domain-analysis/5.4-modulation/index.md), and [VNA](docs/tech-notes/6-rf-measurements-and-instrumentation/6.2-vna-time-domain/index.md) notes for the engineering details.
 
 ## Capabilities
 
 | Area | Main API | Detailed guide |
 | --- | --- | --- |
-| Analysis settings | `global`, `global.fGen()`, `global.tGen()` | [Global settings](docs/global-settings.md) |
-| Lumped and ideal RF parts | `R()`, `L()`, `C()`, `Tee()`, `Tlin()`, `Tclin()`, `Coupler180()` | [RF constructors](docs/rf-constructors.md) |
-| Network assembly | `nodal()`, `cascade()`, `nPort.cas()` | [Connecting nPorts](docs/connecting-nports.md) |
-| S-parameters and output tables | `nPort.out()` | [nPort object](docs/nport-object.md) |
-| Noise and intermodulation | `NF21dB`, `noiseFloor`, IM and OIP selectors | [Noise](docs/noise.md), [Intermodulation](docs/intermodulation.md) |
-| Physical microstrip | `mlin()`, `mclin()`, `mtee()`, and related models | [Microstrip](docs/microstrip.md) |
-| Diodes | `D()` with signal/Schottky records; legacy `diode1N4148()` | [Diodes and active components](docs/diodes-and-active-components.md) |
-| Digital signals | `waveform()`, `PN()`, `mod()`, `demod()`, `bitErrorRate()` | [Digital signals](docs/digital-signals.md) |
-| Math | `complex()`, `matrix()`, `FFT()`, `invFFT()` | [Math](docs/math.md), [FFT in nPort](docs/tech-notes-fft-in-nport.md) |
-| Visualization | `lineChart()`, `lineTable()`, `smithChart()`, `log()` | [Charts, tables, and logs](docs/charts-tables-and-logs.md) |
-| Schematics | `schematic()` | [Schematics](docs/schematics.md), [Shape vocabulary](developmentDocs/schematics/schematicShapeVocabulary.md) |
+| Analysis settings | `global`, `global.fGen()`, `global.tGen()` | [Global settings](docs/guide/global-settings.md) |
+| Lumped and ideal RF parts | `R()`, `L()`, `C()`, `Tee()`, `Tlin()`, `Tclin()`, `Coupler180()` | [RF constructors](docs/guide/rf-constructors.md) |
+| Network assembly | `nodal()`, `cascade()`, `nPort.cas()` | [Connecting nPorts](docs/guide/connecting-nports.md) |
+| S-parameters and output tables | `nPort.out()` | [nPort object](docs/guide/nport-object.md) |
+| Noise and intermodulation | `NF21dB`, `noiseFloor`, IM and OIP selectors | [Noise](docs/guide/noise.md), [Intermodulation](docs/guide/intermodulation.md) |
+| Physical microstrip | `mlin()`, `mclin()`, `mtee()`, and related models | [Microstrip](docs/guide/microstrip.md) |
+| Diodes | `D()` with signal/Schottky records; legacy `diode1N4148()` | [Diodes and active components](docs/guide/diodes-and-active-components.md) |
+| Digital signals | `waveform()`, `PN()`, `mod()`, `demod()`, `bitErrorRate()` | [Digital signals](docs/guide/digital-signals.md) |
+| Math | `complex()`, `matrix()`, `FFT()`, `invFFT()` | [Math](docs/guide/math.md), [FFT in nPort](docs/tech-notes/5-signals-and-frequency-domain-analysis/5.3-fft/index.md) |
+| Visualization | `lineChart()`, `lineTable()`, `smithChart()`, `log()` | [Charts, tables, and logs](docs/guide/charts-tables-and-logs.md) |
+| Schematics | `schematic()` | [Schematics](docs/guide/schematics.md), [Shape vocabulary](developmentDocs/schematics/schematicShapeVocabulary.md) |
 
 The older combined RLC constructors remain available for compatibility. New circuit examples favor named individual parts and explicit `nP.nodal()` connections.
 
 ## Documentation
 
-Read the [published nP documentation](https://jerrywiltz.github.io/nP/) or try the [online REPL](https://jerrywiltz.github.io/nP/repl.html). The source pages are in [`docs/`](docs/). Engineering notes and model provenance are in [`developmentDocs/`](developmentDocs/); standalone browser harnesses are in [`dev/`](dev/).
+Read the [published nP documentation](https://jerrywiltz.github.io/nP/) or try the [online REPL](https://jerrywiltz.github.io/nP/repl.html). The source pages are in [`docs/`](docs/). Engineering notes and model provenance are in [`developmentDocs/`](developmentDocs/); browse the [searchable example gallery](examples/index.html) locally.
 
 The related **nPort RF Analysis** Obsidian plugin executes nP examples inside Markdown notes. It is maintained in a separate repository and uses its own pinned nP bundle.
 

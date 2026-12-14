@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # MESFET model and analysis contract
 
 `MESFET()` implements the N-channel SPICE level-1 Statz/MES1 primitive. Its
@@ -191,9 +191,9 @@ MESFET shares the canonical NJF geometry with G/D/S numbers. Its instance
 caption identifies the selected record. HEMT has a separate numerical constructor
 with a different static charge partition and correlated noise. Existing shared commonSource boards render the circuit
 without new coordinates or corrective overrides. Open the minimal
-[self-bias harness](../../dev/shapes/mesfetCommonSource.html) for a DC table, RF
+[self-bias harness](../../examples/mesfetCommonSource.html) for a DC table, RF
 chart and schematic.
 
-The separate [NE760 self-bias harness](../../dev/shapes/mesfetNe760.html) uses a
+The separate [NE760 self-bias harness](../../examples/mesfetNe760.html) uses a
 5 V supply, 150 ohm drain load and 47 ohm bypassed source resistor. It solves
 ID≈12.950169 mA, VS≈0.608658 V and VD≈3.057475 V before plotting S11/S21.

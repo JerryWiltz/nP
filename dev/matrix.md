@@ -1,7 +1,7 @@
-<!-- Modified: 2026-10-27 -->
+<!-- Modified: 2026-12-14 -->
 # Matrix Development
 
-This analysis exercises real and complex matrix inversion, multiplication, and addition. Its text outputs are rendered safely below the JavaScript. It is converted from `dev/matrix.html`.
+This analysis exercises real and complex matrix inversion, multiplication, and addition. Its text outputs are rendered safely below the JavaScript. It is converted from `examples/matrix.html`.
 
 ```npjs
 function formatNumber(value) {

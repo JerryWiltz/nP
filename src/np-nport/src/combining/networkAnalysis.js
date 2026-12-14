@@ -1,6 +1,6 @@
-// Modified: 2026-12-04
+// Modified: 2026-12-13
 import {detect} from '../rectification';
-import {solveDC} from '../dcSolver';
+import {dcOperatingState, solveDC} from '../dcSolver';
 import {outputTable, outputUnitInfo} from '../../../np-global/src/outputUnits';
 
 const names = ['dc', 'noise', 'intermodulation', 'detection'];
@@ -12,6 +12,12 @@ function isRecord(value) {
 }
 
 export function analysisRequests(options) {
+    if (options !== undefined) {
+        if (!isRecord(options)) throw new TypeError('Network options must be an object.');
+        for (const key of Object.keys(options)) {
+            if (!['analysis', 'signal', 'inputPort'].includes(key)) throw new TypeError('Unknown network option: ' + key + '.');
+        }
+    }
     const requests = options?.analysis;
     if (requests === undefined) return {};
     if (!isRecord(requests)) throw new TypeError('analysis must be an object.');
@@ -68,17 +74,23 @@ function networkIntermodulation(network, request, ports) {
     return {inputPort, outputPort, products: products.slice(), table};
 }
 
-export function retainNetworkAnalysis(network, requests, preparedPoint) {
+export function retainNetworkAnalysis(network, requests, preparedState) {
     if (network.spars[0].length === 1 && (requests.noise || requests.intermodulation || requests.detection)) {
         throw new RangeError('Noise, intermodulation and detection require external ports.');
     }
-    const portVoltage = requests.dc === true ? undefined : requests.dc;
-    const portPoint = portVoltage && (preparedPoint ?? solveDC(network, portVoltage));
-    if (portPoint) {
-        if (!preparedPoint && portPoint.operatingPoints?.length) {
-            network = network._withOperatingPoints(portPoint.operatingPoints);
+    // A single-stage copy retains its port excitation. A new explicit drive
+    // replaces it and must also be used for the detector's RF-off baseline.
+    const drive = requests.dc === true ? undefined : requests.dc;
+    const portVoltage = drive ?? network._dcDrive;
+    let state = preparedState;
+    if (drive) {
+        state ??= dcOperatingState(network, drive);
+        const point = state.operatingPoint;
+        if (!preparedState && point.operatingPoints?.length) {
+            network = network._withOperatingPoints(point.operatingPoints);
         }
-        network.operatingPoint = portPoint;
+        network._dcDrive = Object.freeze({...drive});
+        network.operatingPoint = point;
     }
     const rows = network.spars;
     const ports = Math.sqrt(rows[0].length - 1);
@@ -87,8 +99,8 @@ export function retainNetworkAnalysis(network, requests, preparedPoint) {
     if (requests.noise) analysis.noise = networkNoise(network, requests.noise, ports);
     if (requests.intermodulation) analysis.intermodulation =
         networkIntermodulation(network, requests.intermodulation, ports);
-    if (requests.detection) analysis.detection = detect(network, requests.detection, portVoltage);
-    if (requests.dc) analysis.dc = portPoint ?? network.operatingPoint ??
-        analysis.detection?.operatingPoint ?? analysis.detection?.results[0].operatingPoint ?? solveDC(network);
+    if (requests.detection) analysis.detection = detect(network, requests.detection, portVoltage, state);
+    if (requests.dc) analysis.dc = analysis.detection?.operatingPoint ?? analysis.detection?.results[0].operatingPoint ??
+        network.operatingPoint ?? solveDC(network, portVoltage);
     return network;
 }

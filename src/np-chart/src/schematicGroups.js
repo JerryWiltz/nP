@@ -1,16 +1,9 @@
-// Modified: 2026-11-25
+// Modified: 2026-12-13
 import {matchSchematicBoard} from './schematicBoardInterpreter';
 import {boardInterface, validateSchematicSections} from './schematicBoardComposition';
 
 function groupError(message) {
     throw new RangeError(`Schematic shape groups: ${message}`);
-}
-
-export function detectionBoards(boards) {
-    return Object.entries(boards).filter(([, definition]) =>
-        definition.detect === true && !definition.board?.automatic)
-        .sort(([a, left], [b, right]) => (right.detectionPriority ?? 0) - (left.detectionPriority ?? 0) ||
-            a.localeCompare(b));
 }
 
 function groupRegions(root) {
@@ -69,26 +62,24 @@ function nodesValue(nodes) {
     return nodes.length === 1 ? nodes[0] : nodes;
 }
 
-function interfaceCandidates(root, region, definitions, boards, geometry, depths) {
+function interfaceCandidates(root, region, name, boards, geometry, depths) {
     const candidates = [];
-    for (const [name, definition] of definitions) {
-        const ports = boardInterface(definition, boards, region.boundaries.length);
-        if (ports.from.length + ports.to.length !== region.boundaries.length) continue;
-        const components = region.indices.map(index => root.components[index]);
-        for (const externalNodes of permutations(region.boundaries)) {
-            const from = ports.from.map(port => externalNodes[port - 1]);
-            const to = ports.to.map(port => externalNodes[port - 1]);
-            if (region.boundaries.includes(root.externalNodes[0]) && !from.includes(root.externalNodes[0]) ||
-                root.externalNodes.slice(1).some(node => region.boundaries.includes(node) && !to.includes(node))) continue;
-            if (!matchSchematicBoard({kind: 'nodal', components, externalNodes}, definition, {...geometry, boards})) continue;
-            const meanFrom = from.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (from.length || 1);
-            const meanTo = to.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (to.length || 1);
-            candidates.push({section: {name, from: nodesValue(from), to: nodesValue(to)},
-                cost: from.length && to.length ? meanFrom - meanTo : 0,
-                priority: definition.detectionPriority ?? 0});
-        }
+    const definition = boards[name];
+    const ports = boardInterface(definition, boards, region.boundaries.length);
+    if (ports.from.length + ports.to.length !== region.boundaries.length) return candidates;
+    const components = region.indices.map(index => root.components[index]);
+    for (const externalNodes of permutations(region.boundaries)) {
+        const from = ports.from.map(port => externalNodes[port - 1]);
+        const to = ports.to.map(port => externalNodes[port - 1]);
+        if (region.boundaries.includes(root.externalNodes[0]) && !from.includes(root.externalNodes[0]) ||
+            root.externalNodes.slice(1).some(node => region.boundaries.includes(node) && !to.includes(node))) continue;
+        if (!matchSchematicBoard({kind: 'nodal', components, externalNodes}, definition, {...geometry, boards})) continue;
+        const meanFrom = from.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (from.length || 1);
+        const meanTo = to.reduce((sum, node) => sum + (depths.get(node) ?? 0), 0) / (to.length || 1);
+        candidates.push({section: {name, from: nodesValue(from), to: nodesValue(to)},
+            cost: from.length && to.length ? meanFrom - meanTo : 0});
     }
-    return candidates.sort((a, b) => a.cost - b.cost || b.priority - a.priority);
+    return candidates.sort((a, b) => a.cost - b.cost);
 }
 
 function sectionEnds(section, side) {
@@ -121,35 +112,27 @@ function chooseGroupInterfaces(root, regions, candidates, selected, budget) {
     return null;
 }
 
-// Declared group names guide layout. Blind detection uses only membership and
-// never reads those names; both derive the interfaces from electrical connections.
-export function groupedSchematicShapes(root, boards, geometry, declared = false) {
+export function groupedSchematicShapes(root, boards, geometry) {
     if (!root?.groups?.length) return null;
-    const regions = groupRegions(root), enabled = detectionBoards(boards);
-    const definitions = regions.map((_, index) => {
-        if (!declared) return enabled;
-        const name = root.groups[index].name;
+    const regions = groupRegions(root);
+    root.groups.forEach(({name}, index) => {
         if (!Object.prototype.hasOwnProperty.call(boards, name)) groupError(`group ${index + 1} names unknown shape "${name}".`);
-        return [[name, boards[name]]];
     });
     // A single group covering the whole network keeps its existing numbered
     // external ports and uses the ordinary single-board request.
     if (regions.length === 1 && regions[0].indices.length === root.components.length) {
-        for (const [name, definition] of definitions[0]) {
-            if (matchSchematicBoard(root, definition, {...geometry, boards})) return {shapes: [name]};
-        }
-        if (declared) groupError('the complete network does not fit its declared shape.');
-        return null;
+        const {name} = root.groups[0];
+        if (matchSchematicBoard(root, boards[name], {...geometry, boards})) return {shapes: [name]};
+        groupError('the complete network does not fit its declared shape.');
     }
     const depths = boundaryDepths(root, regions);
     const candidates = regions.map((region, index) => interfaceCandidates(root, region,
-        definitions[index], boards, geometry, depths));
+        root.groups[index].name, boards, geometry, depths));
     const missing = candidates.findIndex(choices => !choices.length);
     if (missing >= 0) {
-        if (declared) groupError(`group ${missing + 1} does not fit its declared shape or a forward interface.`);
-        return null;
+        groupError(`group ${missing + 1} does not fit its declared shape or a forward interface.`);
     }
     const shapes = chooseGroupInterfaces(root, regions, candidates, [], {remaining: 10000});
-    if (!shapes && declared) groupError('could not connect the grouped sections; group all two-port rows and check their connections.');
-    return shapes ? {shapes} : null;
+    if (!shapes) groupError('could not connect the grouped sections; group all two-port rows and check their connections.');
+    return {shapes};
 }

@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Parallel and nested shape composition
 
-Open `parallelComposition.html` after rebuilding `dist/nP.js`. Each example has one `nodal()` network. The resistor and ladder examples use shared nodes and explicit routes. The nested splitter and crossover fixture use explicit Tee stages. Component values illustrate layout rather than RF matching.
+Open `examples/parallelComposition.html` after rebuilding `dist/nP.js`. Each example has one `nodal()` network. The resistor and ladder examples use shared nodes and explicit routes. The nested splitter and crossover fixture use explicit Tee stages. Component values illustrate layout rather than RF matching.
 
 The page shows:
 

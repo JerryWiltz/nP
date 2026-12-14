@@ -1,18 +1,29 @@
-// Modified: 2026-12-04
-import {applyInputSignal} from '../signal';
-import {rebuildCascade} from '../nPort';
+// Modified: 2026-12-13
+import {applyInputSignal, copySignalData} from '../signal';
+import {cascadeStages} from '../nPort';
 import {connectNodal} from './nodal';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
+// Preserve the prototype, immutable DC snapshot and placement recipes. Copy
+// mutable numerical data without losing the complex arithmetic methods.
+function copyStage(part) {
+	const result = Object.create(Object.getPrototypeOf(part), Object.getOwnPropertyDescriptors(part));
+	result.spars = copySignalData(part.spars);
+	result.global = copySignalData(part.global);
+	if (part._noise !== undefined) result.noise = copySignalData(part.noise);
+	if (part.signal) result.signal = copySignalData(part.signal);
+	if (part._rfInputSignals) result._rfInputSignals = copySignalData(part._rfInputSignals);
+	if (part._displayFrequencies) result._displayFrequencies = part._displayFrequencies.slice();
+	return result;
+}
+
 export function cascade(...nPorts) {
-	var signalOptions = nPorts.length && !nPorts[nPorts.length - 1]?.getspars ? nPorts.pop() : undefined;
+	const signalOptions = nPorts.length && !nPorts.at(-1)?.getspars ? nPorts.pop() : undefined;
 	if (nPorts.length === 0) throw new TypeError('cascade() requires at least one nPort.');
-	var requests = analysisRequests(signalOptions);
-	validateNetworkComponents(nPorts, 'cascade()');
 	if (nPorts.length > 1) {
-		const terminated = nPorts.at(-1).getspars()[0].length === 2;
-		if (nPorts.some((part, index) => part.getspars()[0].length !==
+		const terminated = nPorts.at(-1)?.spars?.[0]?.length === 2;
+		if (nPorts.some((part, index) => part?.spars?.[0]?.length !==
 			(terminated && index === nPorts.length - 1 ? 2 : 5))) {
 			throw new RangeError('cascade() needs two-port stages with at most one one-port termination at the end.');
 		}
@@ -25,19 +36,11 @@ export function cascade(...nPorts) {
 			return network;
 		}
 	}
-	var combined = nPorts[0];
-	var hasPortVoltage = requests.dc && requests.dc !== true;
-	for (var i = 1; i < nPorts.length; i++) {
-		// A requested port drive applies to the completed cascade.
-		combined = hasPortVoltage ? rebuildCascade([combined, nPorts[i]]) : combined.cas(nPorts[i]);
-	}
-	// A one-stage cascade still returns its own analysis and signal state.
-	if (nPorts.length === 1) {
-		combined = Object.create(Object.getPrototypeOf(combined), Object.getOwnPropertyDescriptors(combined));
-	} else if (combined._schematic?.kind === 'cascade') {
-		// The left fold builds intermediate pairs that were never supplied as stages.
-		combined._schematic = {...combined._schematic, stageCount: nPorts.length};
-	}
-	applyInputSignal(combined, signalOptions);
-	return retainNetworkAnalysis(combined, requests);
+	const requests = analysisRequests(signalOptions);
+	validateNetworkComponents(nPorts, 'cascade()');
+	const drive = requests.dc === true ? undefined : requests.dc;
+	const {network, state} = nPorts.length === 1 ? {network: copyStage(nPorts[0])} : cascadeStages(nPorts, drive);
+	if (nPorts.length > 1) network._schematic.stageCount = nPorts.length;
+	applyInputSignal(network, signalOptions);
+	return retainNetworkAnalysis(network, requests, state);
 }

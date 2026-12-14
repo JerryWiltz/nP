@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # BZX384-B4V7 Zener
 
-Open [zener.html](zener.html) with the current browser bundle. A −8 V supply
+Open [zener.html](../examples/zener.html) with the current browser bundle. A −8 V supply
 and two 1 kΩ resistors set VD ≈ −4.67219 V and ID ≈ −1.66391 mA before RF.
 The page tabulates the solved state, draws the Zener circuit, plots reverse I–V
 in V/mA and S11/S21 from 1 MHz to 1 GHz. Coupling capacitors isolate the

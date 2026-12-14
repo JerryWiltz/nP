@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # NE760 common-source amplifier
 
-Open [the harness](mesfetNe760.html) with the current browser bundle. It uses
+Open [the harness](../../examples/mesfetNe760.html) with the current browser bundle. It uses
 `MESFET({model: 'NE760'})`, the commercial-family Statz card published in
 [Intusoft's IsSpice4 User's Guide, pp. 193–194](http://www.intusoft.com/lit/IsSpice4.pdf).
 This is a simulator-published record, without a package suffix, lead L/C or
@@ -18,7 +18,7 @@ The companion `test/fixtures/mesfet-ne760-*.cir` decks independently verify
 DC, AC and classical noise in ngspice. Agreement with SPICE checks the model
 implementation, not agreement with measured device/package performance.
 See [the model contract](../../developmentDocs/semiconductors/mesfetModels.md) for assumptions.
-The separate [SPICE reference harness](mesfetCommonSource.html) is preserved.
+The separate [SPICE reference harness](../../examples/mesfetCommonSource.html) is preserved.
 
 The DC table comes directly from `network.out('vgs', 'vds',
 'idmA', {component: q1, label: 'Q1'})`; the library selects the placement and

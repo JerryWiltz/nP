@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # Automatic NPN bias and RF
 
-Open `npnBias.html` using the local `../dist/nP.js` bundle. It builds a 2N3904
+Open `examples/npnBias.html` using the local `../dist/nP.js` bundle. It builds a 2N3904
 with an external 12 V supply, 100 kohm / 22 kohm base divider, 2.2 kohm collector
 resistor and a 2 kohm emitter resistor bypassed by 10 nF. The emitter branch
 uses `nP.sePaRC(2e3, 0.01e-6)`, a parallel RC between emitter and ground.

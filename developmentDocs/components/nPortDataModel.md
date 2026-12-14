@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-13 -->
 # n-Port Data Model
 
 This document describes the object and table shapes that allow components, circuit combinations, output extractors, charts, and the Obsidian plugin to interoperate.
@@ -121,7 +121,9 @@ Components combined in one circuit are expected to have:
 - Compatible reference impedance.
 - A valid square S matrix at every frequency.
 
-The current cascade and nodal routines assume these conditions; they do not comprehensively validate them. A component constructor or caller must not mix independently generated frequency grids in one combined network.
+Network composition checks these conditions before DC bias. Every S entry must be finite and the matrix size must stay constant. Supplied noise covariance rows must match the frequency and port count and contain finite complex entries.
+
+The nodal and intermodulation solvers form `W = Γ − S`, including links inside a component's own block. A nonfinite inverse raises a frequency-specific error. Noise propagation sums each placement's covariance contribution independently and keeps all within-component correlations.
 
 ## Extracting display data
 
@@ -161,7 +163,7 @@ Complex arithmetic methods return new complex objects. `setR()` and `setI()` are
 
 Matrix inversion and Gaussian solving duplicate the row arrays before operating. The copy is shallow with respect to complex objects, but the arithmetic used by those algorithms creates replacement complex values rather than mutating existing entries.
 
-`nPort.cas()` creates a new n-port and does not rewrite the two input `.spars` arrays. `cascade()` reduces a local array of arguments by replacing entries in that local array.
+`nPort.cas()` creates a new n-port and does not rewrite the two input `.spars` arrays. Both `.cas()` and `cascade()` populate `.analysis.sParameters`. A multi-stage `cascade()` prepares bias for the complete network once and combines two-port responses in order. The same transfer coefficients propagate noise and signal waves. A one-stage copy owns its S rows, covariance, signal waves and global settings. It retains the immutable DC model, internal placement recipes and any existing port drive. A new explicit port voltage overrides that drive for RF, DC and detection.
 
 Treat `.spars` as an established public structure, but avoid editing it after construction. Reconstruct the component when analysis settings or physical parameters change.
 

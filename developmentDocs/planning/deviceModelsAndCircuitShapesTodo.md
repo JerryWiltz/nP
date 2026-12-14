@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-14 -->
 # Device models and circuit shapes: to-do
 
 Planning note for the remaining SPICE-style device families, canonical symbols and reusable circuit layouts. Proposed constructor and shape names are not available APIs until implemented.
@@ -33,7 +33,7 @@ alias or silently reinterpret old options as the different SPICE model.
 
 ## Recommended order
 
-- [x] Start with a divider-biased NPN amplifier shape using the existing numerical model: `commonEmitter`, including PNP symbol roles, independent detection, explicit guidance and composition. See [coverage](../schematics/schematicShapeVocabulary.md#common-emitter-amplifier) and [browser harness](../../dev/shapes/commonEmitter.html).
+- [x] Start with a divider-biased NPN amplifier shape using the existing numerical model: `commonEmitter`, including PNP symbol roles, independent detection, explicit guidance and composition. See [coverage](../schematics/schematicShapeVocabulary.md#common-emitter-amplifier) and [browser harness](../../examples/commonEmitter.html).
 - [x] Replace amplifier/transformer coordinate compensation with shared relational placement; infer related branch baselines, measure attachment/caption/terminal clearance, and calculate section exits from their envelopes. Keep engineering organization explicit in board data.
 - [x] Finish diode network DC support for D() and diode1N4148(), including mixed BJT networks, immutable placement handoff and independent ngspice references.
 - [x] Add NJF/PJF models, symbols, shared DC/RF/noise/intermodulation and a self-biased commonSource board.

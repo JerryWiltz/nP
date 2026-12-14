@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Modified: 2026-11-07
+// Modified: 2026-12-14
 'use strict';
 
 const fs = require('fs');
@@ -14,9 +14,9 @@ const sourceFile = 'docs/.vitepress/theme/replExamples.js';
 const specifications = [
   {name: 'attenuator-three-db', example: 'am-envelope', title: 'Three dB RF attenuator', result: 'chain', parts: [['attenuator', 'Attn', '3 dB']]},
   {name: 'mod-demod', example: 'am-envelope', title: 'Modulation and demodulation', result: 'rx', expression: 'nP.demod(chain, {noise: false})', domain: 'signal', parts: [['tx', 'mod', 'mod()'], ['rx', 'demod', 'demod()']]},
-  {name: 'clc-low-pass-four-ways', example: 'circuit-examples', sourceFile: 'docs/circuit-examples.md', title: 'C-L-C low-pass network', result: 'byNodes', expression: "nP.nodal([c1, 1, 2], [l1, 2, 3], [c2, 3, 4], ['out', 1, 4])", parts: [['c1', 'paC', '16.418 pF'], ['l1', 'seL', '45.654 nH'], ['c2', 'paC', '16.418 pF']]},
-  {name: 'stage-and-attenuator', example: 'connecting-nports', sourceFile: 'docs/connecting-nports.md', title: 'R-L stage with attenuator', result: 'complete', expression: 'nP.cascade(stage, attenuator), with stage = nP.nodal(r1, l1)', parts: [['r1', 'R', '25 Ω'], ['l1', 'L', '2 nH'], ['attenuator', 'Attn', '3 dB']]},
-  {name: 'amplifier', example: 'diodes-and-active-components', sourceFile: 'docs/diodes-and-active-components.md', title: 'Amplifier stage', result: 'amp2', parts: [['amp2', 'Amp', '15 dB gain, 3 dB NF']]}
+  {name: 'clc-low-pass-four-ways', example: 'circuit-examples', sourceFile: 'docs/guide/circuit-examples.md', title: 'C-L-C low-pass network', result: 'byNodes', expression: "nP.nodal([c1, 1, 2], [l1, 2, 3], [c2, 3, 4], ['out', 1, 4])", parts: [['c1', 'paC', '16.418 pF'], ['l1', 'seL', '45.654 nH'], ['c2', 'paC', '16.418 pF']]},
+  {name: 'stage-and-attenuator', example: 'connecting-nports', sourceFile: 'docs/guide/connecting-nports.md', title: 'R-L stage with attenuator', result: 'complete', expression: 'nP.cascade(stage, attenuator), with stage = nP.nodal(r1, l1)', parts: [['r1', 'R', '25 Ω'], ['l1', 'L', '2 nH'], ['attenuator', 'Attn', '3 dB']]},
+  {name: 'amplifier', example: 'diodes-and-active-components', sourceFile: 'docs/guide/diodes-and-active-components.md', title: 'Amplifier stage', result: 'amp2', parts: [['amp2', 'Amp', '15 dB gain, 3 dB NF']]}
 ];
 
 function portOffset(canonical, portOne, number) {

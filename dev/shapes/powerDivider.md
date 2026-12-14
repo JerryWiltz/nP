@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Power-divider schematic guidance
 
-Open `powerDivider.html` to compare three single-stage, two-way Wilkinson arrangements:
+Open `examples/powerDivider.html` to compare three single-stage, two-way Wilkinson arrangements:
 
 - An ideal divider with 70.71 Ω quarter-wave lines and a 100 Ω isolation resistor at 2 GHz.
 - The same connections using `mtee()` and `mlin()` symbols. Its illustrative dimensions are not a tuned physical design.
@@ -23,12 +23,12 @@ This first variant covers a single two-way divider with three junctions. Multist
 
 The fourth example uses one `nodal()` call for twelve parts. Nodes 40 and 41 connect the upper and lower tracks between the divider and combiner and carry both isolation resistors. Node 50 connects the combiner to two series 5 nH inductors. The junction between the inductors connects a 1 pF shunt capacitor terminated in `Short()`. The route sentences set the wire directions.
 
-## Blind detection
+## Layout selection
 
-The junction-only examples log `drawing.detected` to show which board recognizes the circuit.
+The unrouted examples request `{shapes: ['powerDivider']}`. Route sentences specify their own layout.
 
 ## Junction-only networks
 
-The final three drawings use `Tee()` with two `Tlin()` arms, `mtee()` with two `mlin()` arms, and `Tee4()` with three `Tlin()` arms. They use the same family name and need no isolation resistor. These are not matched or isolated divider designs. The divider page uses blind detection; the combiner page requests the reflected view.
+The final three drawings use `Tee()` with two `Tlin()` arms, `mtee()` with two `mlin()` arms, and `Tee4()` with three `Tlin()` arms. They use the same family name and need no isolation resistor. These are not matched or isolated divider designs. The divider page requests the divider view; the combiner page requests the reflected view.
 
 ORI reads common/branch roles from symbol metadata, traces all arms, measures their bounds and places balanced output tracks. The same operation supports `Tee5()` and future line-junction families declaring these roles. Arm chains may contain straight two-port components or upstream two-port network blocks; multiple-junction trees remain outside this variant. Each wire/corner box retains its electrical node, and the complete connection receives one numbered marker.

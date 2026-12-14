@@ -1,9 +1,9 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Gupta connection-scattering noise analysis
 
 The shared section 3 and sections 4–6 work through a matched 3 dB attenuator at 290 K and a semi-ideal amplifier with 0.01 input reflection, output reflection, and reverse transmission. Section 6 reverses their order. The implemented `nP.Amp(20, 4)` is fully matched and unilateral, with $S_{11}=S_{12}=S_{22}=0$; the semi-ideal amplifier is retained in the worked matrices to show the small reflection correction in equation (6.17). Here 3 dB means exactly 3.00 dB, so the voltage-wave transmission is $10^{-3/20}\approx0.708$ and the power transmission is $10^{-3/10}\approx0.501$.
 
-The [`noiseAnalysis.html`](noiseAnalysis.html) harness instead compares three `Amp()` constructor forms, each followed by an attenuator, through `nodal()` and `cascade()`. Its circuit settings are separate from the hand calculations below.
+The [`examples/noiseAnalysis.html`](../examples/noiseAnalysis.html) harness instead compares three `Amp()` constructor forms, each followed by an attenuator, through `nodal()` and `cascade()`. Its circuit settings are separate from the hand calculations below.
 
 ## 1–3. Shared connection-scattering derivation
 

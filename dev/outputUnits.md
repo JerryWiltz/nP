@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # Output-unit contract
 
-Open [outputUnits.html](outputUnits.html) with the current local browser bundle.
+Open [outputUnits.html](../examples/outputUnits.html) with the current local browser bundle.
 It shows RF frequency in GHz, BJT collector current in mA, a square waveform in
 ns/mV and its calibrated RMS spectrum in MHz/mV. Named `.out()` calls own all
 unit conversions. The chart and table calls omit `metricPrefix`: original

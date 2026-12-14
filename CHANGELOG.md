@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-09 -->
+<!-- Modified: 2026-12-14 -->
 # Changelog
 
 ## 0.49.0 — 2026-11-09
@@ -13,7 +13,7 @@ Release notes for `v0.49.0`. These changes are relative to the published npm pac
 - **Explore VNA measurements.** Separate `VNA-frequency` and `VNA-time` modes support three-receiver S-parameter measurements and synthesized impulse responses. Examples measure a 5 nH inductor and locate open/short faults on a 1 km cable, including a speed-of-light transit-time check.
 - **Follow noise and distortion through a circuit.** Networks retain noise covariance and known weak nonlinear sources. Output selectors expose noise figure, output noise density, two-tone products, and intercept estimates.
 
-See the [illustrated What's new page](https://github.com/JerryWiltz/nP/blob/master/docs/whats-new-0-49-0.md) for schematics, plots, and runnable REPL links. The [GitHub Pages site](https://jerrywiltz.github.io/nP/) hosts the Guide, engineering Tech Notes, and REPL; its deployment is separate from npm publication.
+See the [illustrated What's new page](https://github.com/JerryWiltz/nP/blob/master/docs/whats-new/0-49-0.md) for schematics, plots, and runnable REPL links. The [GitHub Pages site](https://jerrywiltz.github.io/nP/) hosts the Guide, engineering Tech Notes, and REPL; its deployment is separate from npm publication.
 
 ### RF, math, and presentation
 

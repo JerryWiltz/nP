@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # External diode bias before RF
 
-Open `diodeBias.html` after rebuilding nP. Its two-port network has a 1 V supply,
+Open `examples/diodeBias.html` after rebuilding nP. Its two-port network has a 1 V supply,
 1 kΩ bias resistor, 100 Ω return resistor, 10 nF coupling capacitors and a
 1N4148 `D()` at 300.15 K. The capacitors isolate the external RF ports at DC.
 

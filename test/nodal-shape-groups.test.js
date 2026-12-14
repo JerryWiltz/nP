@@ -1,10 +1,9 @@
-// Modified: 2026-11-28
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {nodalConnections} from '../src/np-nport/src/combining/nodalConnections';
 import {schematicGraph} from '../src/np-chart/src/schematic';
-import {detectSchematicShapes} from '../src/np-chart/src/schematicShapeDetector';
 import {groupedSchematicShapes} from '../src/np-chart/src/schematicGroups';
 import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
 import {symbolForSchematicEntry} from '../src/np-chart/src/nodalBlockSymbol';
@@ -139,7 +138,7 @@ test('shape groups infer boundaries and compose with no schematic options', () =
     const before = JSON.stringify(grouped._schematic);
     const expected = {shapes: [{name: 'series', from: 1, to: 3},
         {name: 'ladder', from: 3, to: 7}, {name: 'series', from: 7, to: 8}]};
-    assert.deepEqual(detectSchematicShapes(grouped, schematicShapeBoards, geometry), expected);
+    assert.deepEqual(groupedSchematicShapes(grouped._schematic, schematicShapeBoards, geometry), expected);
     const graph = schematicGraph(grouped);
     assert.deepEqual(graph.shapes, expected.shapes);
     assert.equal(graph.components.length, 7);
@@ -176,13 +175,11 @@ test('two repeated series groups retain distinct occurrence sets even when every
     assertWired(graph);
 });
 
-test('group list order does not decide electrical flow and blind detection ignores declared shape names', () => {
+test('group list order does not decide electrical flow and invalid names are rejected', () => {
     const {first, middle, last, output} = seriesLadderSeries();
     const circuit = nP.nodal({series: last}, {series: first}, {ladder: middle}, output);
     assertWired(schematicGraph(circuit));
     circuit._schematic.groups[1].name = 'notAShape';
-    const detected = detectSchematicShapes(circuit, schematicShapeBoards, geometry);
-    assert.equal(detected.shapes[1].name, 'series');
     assert.throws(() => schematicGraph(circuit), /unknown shape "notAShape"/);
     assert.equal(schematicGraph(circuit, {shapes: ['ladder']}).shape, 'ladder');
 });
@@ -206,8 +203,8 @@ function dividerRows(common, upper, lower, base) {
 test('group context supplies divider and combiner roles across two actual interface nodes', () => {
     const circuit = nP.nodal({powerDivider: dividerRows(1, 40, 41, 0)},
         {powerCombiner: dividerRows(2, 40, 41, 100)}, ['out', 1, 2]);
-    const detected = detectSchematicShapes(circuit, schematicShapeBoards, geometry);
-    assert.deepEqual(detected, {shapes: [
+    const declared = groupedSchematicShapes(circuit._schematic, schematicShapeBoards, geometry);
+    assert.deepEqual(declared, {shapes: [
         {name: 'powerDivider', from: 1, to: [40, 41]},
         {name: 'powerCombiner', from: [40, 41], to: 2}
     ]});
@@ -238,7 +235,6 @@ test('compatible horizontal interfaces stay level through asymmetric parallel pa
 test('a single shape group keeps the original numbered external ports', () => {
     const r1 = nP.R(75);
     const circuit = nP.nodal({series: [[r1, 45, 37], [r1, 37, 1]]}, ['out', 45, 1]);
-    assert.deepEqual(detectSchematicShapes(circuit, schematicShapeBoards, geometry), {shapes: ['series']});
     assert.deepEqual(schematicGraph(circuit).externalPorts.map(port => port.node), [45, 1]);
 });
 
@@ -246,7 +242,6 @@ test('shape labels affect drawings but not numerical simulation, and mistakes re
     const r1 = nP.R(75);
     const circuit = nP.nodal({ladder: [[r1, 1, 2]]}, ['out', 1, 2]);
     assert.deepEqual(circuit.spars, nP.nodal([r1, 1, 2], ['out', 1, 2]).spars);
-    assert.deepEqual(detectSchematicShapes(circuit, schematicShapeBoards, geometry), {shapes: ['series']});
     assert.throws(() => schematicGraph(circuit), /does not fit its declared shape/);
     const {grouped} = seriesLadderSeries();
     grouped._schematic.groups[1].components.push(0);

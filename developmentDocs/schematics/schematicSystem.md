@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Schematic system
 
 This note explains how an nP network or a drawing description becomes a recognizable RF schematic. It starts with two series resistors, follows their data through the one reusable interpreter (ORI), and then explains the board language and graph algorithms behind the drawing.
@@ -7,7 +7,7 @@ The drawing-only input format, with `paths` and `annotations`, is documented sep
 
 ## Overview: drawing two series resistors
 
-This example shows the main runtime workflow: create an RF network with `nodal()`, then call `nP.schematic()` to draw it. The `series` shape option guides the layout. Blind shape detection can also recognize this network without that option. The example sets a frequency for the RF calculation; the schematic itself uses connection metadata and symbol geometry rather than the numerical S-parameters.
+This example shows the main runtime workflow: create an RF network with `nodal()`, then call `nP.schematic()` to draw it. The `series` shape option guides the layout. Omitting the option selects generic layout. The example sets a frequency for the RF calculation; the schematic itself uses connection metadata and symbol geometry rather than the numerical S-parameters.
 
 ```js
 var g = nP.global;
@@ -45,7 +45,7 @@ reference selects the numbered terminal.
 
 ### Primary workflow: shape groups beside the electrical rows
 
-For larger schematics, the engineer can put shape names beside the connection rows in `nodal()`, using a separate object for each section. A name such as `series` can repeat. The final call remains `nP.schematic(network)`. The full series–ladder–series example is in the [public schematic guide](../../docs/schematics.md) and [groupedNetworks.html](../../dev/shapes/groupedNetworks.html).
+For larger schematics, the engineer can put shape names beside the connection rows in `nodal()`, using a separate object for each section. A name such as `series` can repeat. The final call remains `nP.schematic(network)`. The full series–ladder–series example is in the [public schematic guide](../../docs/guide/schematics.md) and [groupedNetworks.html](../../examples/groupedNetworks.html).
 
 The grouped input is normalized once before the electrical calculation. For example, two series groups containing four resistor occurrences retain this additional metadata:
 
@@ -65,33 +65,22 @@ grouped nodal rows
   → nodalConnections() → flat rows + group occurrence indices
   → ordinary Gamma/W construction and inversion → one nPort
   → schematic(network)
-      → detectSchematicShapes() → groupedSchematicShapes() using membership only
-      → groupedSchematicShapes(..., declared = true) using the declared names
+      → groupedSchematicShapes() using the declared names
       → inferred {shapes: [{name, from, to}, ...]}
       → existing ORI composer → drawing graph → SVG
 ```
 
 `groupRegions()` finds each group's boundary nodes from electrical incidence. `boundaryDepths()` measures progress from external port 1 in a graph whose units are groups and remaining direct components. `interfaceCandidates()` tries permutations of a group's boundary nodes against numbered interfaces declared by board data and the shared structural matcher. `chooseGroupInterfaces()` searches compatible directions, capped at 10,000 search states; `validateSchematicSections()` reuses the composer's electrical-flow checks without creating geometry. The chosen sections then enter the existing measured-board composition operation. An inability to resolve interfaces becomes an inline drawing error rather than a changed connection.
 
-The blind route never consults the group names. Thus its detected result may differ from an invalid declaration or from a topologically indistinguishable presentation choice. The declared names guide layout unless `options.shapes` explicitly overrides them. In a connected divider/combiner composition, neighboring group interfaces can establish the combining role; for a standalone passive divider/combiner, blind detection retains the default divider presentation.
+Declared names guide layout unless the caller supplies explicit shape options. Divider and combiner layouts can share the same electrical connections.
 
-Direct junction and one-port termination rows may remain outside groups. Composed rendering requires all two-port occurrences to be grouped. Group values contain rows rather than nested group objects. A single group covering the whole network keeps its numbered external ports and uses a single-board request. Existing flat syntax continues to work with whole-network detection and generic fallback. Discovering arbitrary groups from a wholly unannotated network is still future work.
+Direct junction and one-port termination rows may remain outside groups. Composed rendering requires all two-port occurrences to be grouped. Group values contain rows rather than nested group objects. A single group covering the whole network keeps its numbered external ports and uses a single-board request. Flat rows without route sentences or shape guidance use generic layout.
 
-### Independent shape detection
+### Explicit shape selection
 
-`schematicShapeDetector.js` examines the network and definitions marked `detect: true` in `schematicShapeBoards.js`. Its arguments contain no user options. ORI's shared `matchSchematicBoard()` performs structural binding only; detection does not call placement, annotation or SVG functions. All eight named boards participate: `series`, `ladder`, `bridgedT`, `branchline`, `edgeCoupledFilter`, `powerDivider`, `powerCombiner` and `commonEmitter`. Structural matching covers path/attachment boards, connected-lane boards, named slots, alternatives and references through the same binding operations used by layout. It does not inspect S-parameters or supplied shape hints. Membership supplied by grouped nodal rows enables independent section recognition and inferred boundaries. Automatic decomposition of an entirely ungrouped network remains future work.
+The renderer validates only the requested board and its alternatives. Ordinary flat networks use generic layout. The compatibility field `drawing.detected` is always `null`.
 
-For the resistor example above, `drawing.detected` is:
-
-```js
-{shapes: ['series']}
-```
-
-This object has the same form as the input options. `nP.schematic(seriesCircuit, drawing.detected)` can reuse it. `nP.schematic(seriesCircuit)` uses the detected series board automatically. An explicit `shapes` option still controls layout, while detection independently reports the same result. Even supplying a conflicting hint does not change detection; a failed drawing retains its detected result. An unhinted nodal network uses the generic board if detection returns null or the matched board cannot produce a drawing. The detected result still records the structural match, while `drawing.graph.layout` reports the layout used. Detection checks complete coverage; recognizing one subnetwork is not sufficient to select a whole-network board. See [series.html](../../dev/shapes/series.html) for network-only series examples and their logged detection results.
-
-The registry's optional `detectionPriority` chooses a preferred view when several boards match the same connections; ties use shape-name order. A passive divider/combiner is the important example: the network cannot distinguish a divider drawing from its reflected combiner view. `powerDivider` has the higher priority. Supplying `powerCombiner` still controls layout, while the independent detected result remains `powerDivider`. Other equally applicable views should use the same data-level policy rather than a constructor-name test in the detector.
-
-The `mesh` detector checks more specific shapes first. A mesh candidate has at least three multi-terminal junctions, all in one biconnected region with at least two independent loops. A network whose junctions span separate regions uses the generic board when no named shape matches. The mesh placer treats those components as junctions and traces two-terminal component chains between them. It puts the simple face with the most junctions on a measured rectangular boundary, then places the remaining junctions from their connected neighbors. Among faces with the same number of junctions, it prefers one bordering the first external port, then the one with more components along its edges. External leads route after internal connections. If the mesh placer cannot form a boundary, the generic placement and routing algorithms draw the circuit. Highly connected or nonplanar networks may still produce crowded crossings.
+A mesh candidate has at least three multi-terminal junctions, all in one biconnected region with at least two independent loops. A network whose junctions span separate regions uses the generic board when no named shape matches. The mesh placer treats those components as junctions and traces two-terminal component chains between them. It puts the simple face with the most junctions on a measured rectangular boundary, then places the remaining junctions from their connected neighbors. Among faces with the same number of junctions, it prefers one bordering the first external port, then the one with more components along its edges. External leads route after internal connections. If the mesh placer cannot form a boundary, the generic placement and routing algorithms draw the circuit. Highly connected or nonplanar networks may still produce crowded crossings.
 
 `schematic(network, {junctions: [{component: tee, port1: 'south'}]})` binds a
 drawing-only direction to a unique multiport occurrence in the top-level nodal
@@ -141,7 +130,7 @@ These are the data structures in order, from electrical input to visible SVG:
 5. **Electrical topology.** This is a connection summary: which component ports share each node, plus loop analysis. It is returned for inspection; the SVG renderer does not use it.
 6. **SVG.** `renderNodalSvg(model)` reads `model.graph` and produces the picture.
 
-There is one drawing graph, not a separate “model graph” and “drawing graph.” The word *model* refers to the wrapper returned by a layout builder. `model.graph` and the public `drawing.graph` refer to the same drawing-graph data; `drawing.detected` is a separate shape-selection result, not another drawing graph; temporary placement, adjacency, and search structures are not additional returned graphs.
+There is one drawing graph, not a separate “model graph” and “drawing graph.” The word *model* refers to the wrapper returned by a layout builder. `model.graph` and the public `drawing.graph` refer to the same drawing-graph data; temporary placement, adjacency, and search structures are not additional returned graphs.
 
 For guided nodal drawings, the implemented data flow is:
 
@@ -260,8 +249,6 @@ The significant calls for this example occur in this order:
 
 ```text
 schematic()
-  → detectedShapes() → detectSchematicShapes()
-      → matchSchematicBoard() → shared structural binding (no layout)
   → mountSchematic()
   → buildSchematicModel()
     → buildNodalModel()
@@ -440,7 +427,7 @@ The `powerDivider` description also contains a Wilkinson alternative. It declare
 
 `spacing: 'byAxis'` measures lanes independently along each axis. The longest arm controls horizontal pitch; the vertical isolation lane controls output separation. Named cell positions keep the input halfway between the outputs. Each arm can contain one or more two-port components, while the isolation lane accepts resistors. A turning lane uses `placeBoardTiles()` for the components on its final straight segment and `appendCornerBoardWire()` for its entry. No named RF constructor, circuit variable, or example coordinate appears in these shared operations.
 
-Both blind detection and an explicit shape request use the same `alternatives`. It tries the primary board and then its alternatives, retaining the matching definition for annotations and graph metadata. A transformer drawing reports `pattern: 'transformer'`; a Wilkinson drawing reports `pattern: 'wilkinson'`. A junction-only drawing reports `pattern: 'junction'`. Blind detection can select the family for `nP.schematic(network)`; its default orientation is a divider. Resistive and multistage power dividers remain future descriptions. The current data definitions contain no JavaScript layout callbacks; they do not establish a universal shape language.
+An explicit request tries the primary board and then its alternatives, retaining the matching definition for annotations and graph metadata. A transformer drawing reports `pattern: 'transformer'`; a Wilkinson drawing reports `pattern: 'wilkinson'`. A junction-only drawing reports `pattern: 'junction'`. Blind detection can select the family for `nP.schematic(network)`; its default orientation is a divider. Resistive and multistage power dividers remain future descriptions. The current data definitions contain no JavaScript layout callbacks; they do not establish a universal shape language.
 
 The junction-only alternative declares `match.fan` and `board.fan`. The shared `bindBoardFan()` reads `junction.commonPort` and `junction.branchPorts` from canonical runtime metadata, traces degree-two chains to external ports, and requires complete coverage. `placeBoardFan()` measures each arm with the common tile operation, spaces tracks symmetrically around the common-port axis, and connects them using ordinary wire/corner boxes. Bare junctions and two-port network blocks are allowed; no isolation resistor is assumed. Metadata covers `Tee()`, `mtee()`, `Tee4()` and `Tee5()` without constructor-name dispatch. Future line families declare these roles alongside their canonical lead geometry. This operation currently covers one junction with straight arms, rather than arbitrary trees of junctions.
 
@@ -474,7 +461,7 @@ Each region runs through the existing ORI board operations and is measured befor
 
 Before routing between sections, `alignSectionInterfaces()` checks horizontal terminals that face each other. Their shared wire should have one height. It builds equations for whole-section vertical translations and `interfaceShifts()` propagates those differences through the connected constraint graph. An external port or multiport board anchors the group. This keeps a resistor or ladder path level with compatible divider/combiner ports instead of adding short dips and rises. `interfaceClearance()` checks the translated section envelopes before committing the changes. Conflicting fixed port pitches or insufficient clearance retain their original positions and use ordinary routing; symbols are never resized to force agreement. Vertical-facing junction leads still turn naturally toward their tracks.
 
-For the signature and first-stage limits, see [Parallel and nested paths](schematicShapeVocabulary.md#parallel-and-nested-paths--first-stage-without-crossovers). The dedicated harness is [parallelComposition.html](../../dev/shapes/parallelComposition.html). The public error boundary displays a composition failure and lets later JavaScript continue. Crossover routing between sections is deferred.
+For the signature and first-stage limits, see [Parallel and nested paths](schematicShapeVocabulary.md#parallel-and-nested-paths--first-stage-without-crossovers). The dedicated harness is [parallelComposition.html](../../examples/parallelComposition.html). The public error boundary displays a composition failure and lets later JavaScript continue. Crossover routing between sections is deferred.
 
 Symbol dimensions use a **20-unit construction module**, with a **10-unit placement grid** for terminals, anchors and wires. Ordinary canonical pins remain **20 units**; finer internal artwork coordinates are allowed where curves, zigzags or plate gaps require them. A 100-unit resistor has a midpoint 50 units from either terminal. The finer grid permits a transformer terminal axis to align with that midpoint without changing the resistor artwork.
 
@@ -508,7 +495,7 @@ An engineer can supply either an already calculated **nPort network** or a **dra
 
 | Input | Electrical connections | Layout guidance | Runtime route |
 | --- | --- | --- | --- |
-| `nP.schematic(network, options)` | The network's `_schematic` construction metadata | Detected shapes, declared nodal groups or explicit shape options; generic fallback when none matches | Nodal networks use ORI. Cascades use the series-placement code inside `schematic.js`. |
+| `nP.schematic(network, options)` | The network's `_schematic` construction metadata | Route sentences, explicit shape options, declared groups or generic layout | Nodal networks use ORI. Cascades use the series-placement code inside `schematic.js`. |
 | `nP.schematic(mySchematic, options)` | `mySchematic.paths` assigns symbols and numbered nodes directly | Path directions, terminal assignments, mirrors and alignment statements | The drawing-input parser and constraint-based layout feed the shared graph finalizer and renderer. |
 
 Drawing input does not construct RF components or calculate S-parameters. A name such as `R` selects resistor artwork; it does not call `nP.R()`. The nPort route reads the existing construction metadata without changing its electrical calculation. See [Schematic authoring language](schematicLanguage.md) for the drawing syntax and [Schematic shape vocabulary](schematicShapeVocabulary.md) for nPort layout guidance.
@@ -539,8 +526,6 @@ src/
 │       │                            Group/place annotations and render their SVG
 │       │
 │       │   NPORT NODAL INPUT
-│       ├── schematicShapeDetector.js
-│       │                            Detect supported shapes without reading hints
 │       ├── schematicGroups.js       Resolve groups beside nodal connection rows
 │       ├── schematicShapeBoards.js  Declarative shape/board definitions
 │       ├── schematicBoardInterpreter.js
@@ -594,8 +579,7 @@ schematic(input, options)
     │   │   └── annotateSchematicInput()   schematicInputAnnotations.js
     │   │
     │   ├── NPORT: nodal network
-    │   │   ├── Detect shapes / resolve groups
-    │   │   │                             schematicShapeDetector.js,
+    │   │   ├── Resolve declared groups
     │   │   │                             schematicGroups.js
     │   │   └── buildNodalModel()
     │   │       └── buildInterpretedBoardModel()
@@ -633,7 +617,7 @@ schematic(input, options)
     └── Return {svg, svgText, graph, topology, detected, error}
 ```
 
-Detection is computed before model construction, and declared nodal groups are resolved when explicit shape options are absent. The diagram places those operations on the nodal branch to show their purpose. Drawing objects bypass shape detection. Standalone multiport components are wrapped as a one-component nodal drawing; they follow the nodal route rather than the two-port series route.
+Declared groups are resolved when explicit shape options are absent. Standalone multiport components are wrapped as a one-component nodal drawing; they follow the nodal route rather than the two-port series route.
 
 `finishNodalModel()` calls `placeBoardNodeMarkers()` from `schematicNodeMarkers.js`, then uses the shared annotation search to add node numbers, component captions and port labels. Drawing input subsequently groups related node numbers, port labels, voltage labels and arrows by their wire row or column. `schematicInputAnnotations.js` supplies those grouped candidates to the existing `chooseAnnotations()` solver in `schematic.js`; symbols, wires, captions and enclosure borders constrain their positions. No example-specific label names or coordinates determine alignment. Cascade node numbering remains in the existing `annotateLayout()` series route.
 
@@ -657,7 +641,7 @@ schematics/
     ├── validate-symbol-library.js
     ├── check-constructor-symbols.mjs
     └── generate-symbol-gallery.js
-        └── → dev/canonicalSymbols.html
+        └── → examples/canonicalSymbols.html
 ```
 
 The three generated modules contain the data needed at runtime. The browser or isolated worker does not read repository SVG files, JSON files or a filesystem while drawing. The catalog and runtime-layout JSON are symbol build inputs; they are not shape-definition JSON files.
@@ -684,22 +668,24 @@ dist/nP.js
 ### Development pages, tests and notes
 
 ```text
+examples/                            Selected pages from the flat directory
+├── index.html                        Searchable example gallery
+├── schematicAuthoring.html           Drawing-object examples
+├── schematic.html                    Broad nPort rendering examples
+├── canonicalSymbols.html             Canonical symbol gallery
+├── series.html
+├── seriesRouted.html
+├── edgeCoupledFilterShape.html
+├── edgeCoupledFilterRouted.html
+├── groupedNetworks.html
+└── parallelComposition.html
+
 dev/
-├── schematicAuthoring.html/.md       Drawing-object examples
-├── schematic.html/.md                Broad nPort rendering examples
+├── schematicAuthoring.md
+├── schematic.md
 ├── schematicCases.js
 ├── schematicStressCases.js
-├── canonicalSymbols.html             Canonical symbol gallery
-└── shapes/                           Each harness also has a companion .md
-    ├── series.html
-    ├── ladder.html
-    ├── bridgedT.html
-    ├── branchline.html
-    ├── powerDivider.html
-    ├── powerCombiner.html
-    ├── edgeCoupledFilter.html
-    ├── groupedNetworks.html
-    └── parallelComposition.html
+└── shapes/                           Shape companion notes
 
 test/
 ├── schematic-input.test.js           Drawing language, layout and annotations
@@ -756,7 +742,7 @@ The authoring tools read the canonical SVG files directly:
 
 | Output | Source and process |
 | --- | --- |
-| [`dev/canonicalSymbols.html`](../../dev/canonicalSymbols.html) | `symbol-gallery.template.html` fixes gallery order; `generate-symbol-gallery.js` embeds the canonical symbol bodies. |
+| [`examples/canonicalSymbols.html`](../../examples/canonicalSymbols.html) | `symbol-gallery.template.html` fixes gallery order; `generate-symbol-gallery.js` embeds the canonical symbol bodies. |
 | [`docs/public/schematics/`](../../docs/public/schematics/) | Circuit descriptions in `schematics/circuits/*.json` name canonical symbols, ports, nodes, wires, and positions. `compose-schematic.js` embeds the canonical geometry and description into each finished SVG. |
 
 These published SVGs are independent documentation assets. The REPL no longer displays its old static schematic gallery; runnable nPort examples call `nP.schematic(...)` inside their code.
@@ -823,7 +809,7 @@ The REPL calls `nP.schematic(circuit)` in its output iframe, alongside chart and
 
 ## Generic board and specific shape guidance
 
-For a nodal network, `nP.schematic(network)` first runs independent detection. A recognized whole-network shape selects its board; otherwise it selects the **generic board** in `schematicShapeBoards.js` and runs ORI. Supplying `shapes: ['series']`, `['ladder']`, `['bridgedT']`, `['edgeCoupledFilter']`, `['branchline']`, `['powerDivider']` or `['powerCombiner']` selects a more specific board using the same interpreter. The generic route does not try these RF patterns or choose a shape by constructor names.
+For flat unrouted networks the default is the generic board. Supplying `shapes: ['series']`, `['ladder']`, `['bridgedT']`, `['edgeCoupledFilter']`, `['branchline']`, `['powerDivider']` or `['powerCombiner']` selects a more specific board using the same interpreter. The generic route does not try these RF patterns or choose a shape by constructor names.
 
 The generic board declares left-to-right flow, downward branches, rectangular loop arrangement, the 10-unit grid, component spacing, wire escape length, corner size and routing policy. `schematicBoardGraph.js` implements shared graph operations used by ORI for this policy. It contains no transformer-divider, Wilkinson or other RF-circuit matcher.
 
@@ -837,17 +823,17 @@ ORI tries the common annotation search first. If its bounded candidate search fa
 
 The generic route applies to nodal networks, including nested networks drawn as blocks. All node-bounded sections, including series followed by ladder, use ORI's shared board composition. Cascade and signal-path rendering retain their separate series layouts.
 
-The 32 circuits in [`dev/schematic.html`](../../dev/schematic.html) provide default-layout exposure. The individual explicit-shape pages remain under [`dev/shapes/`](../../dev/shapes/). The transformer page [`dev/trf5Port.html`](../../dev/trf5Port.html) can be compared with and without its `powerDivider` hint.
+The 32 circuits in [`examples/schematic.html`](../../examples/schematic.html) provide default-layout exposure. The individual explicit-shape pages are listed in the [example gallery](../../examples/index.html). The transformer page [`examples/trf5Port.html`](../../examples/trf5Port.html) can be compared with and without its `powerDivider` hint.
 
-[`dev/shapes/powerDivider.html`](../../dev/shapes/powerDivider.html) shows the Wilkinson variant using ideal lines, microstrip symbols, and unequal component counts in its arms. All three request `shapes: ['powerDivider']`.
+[`examples/powerDivider.html`](../../examples/powerDivider.html) shows the Wilkinson variant using ideal lines, microstrip symbols, and unequal component counts in its arms. All three request `shapes: ['powerDivider']`.
 
 Its fourth example connects a divider, combiner and LC ladder in one nodal network. Nodes 40 and 41 join the first two regions; node 50 joins the combiner to the ladder. Three guided boards render all seventeen component occurrences together.
 
-[`dev/shapes/powerCombiner.html`](../../dev/shapes/powerCombiner.html) shows transformer and Wilkinson arrangements facing the other way, including microstrip symbols and unequal arm component counts. All four request `shapes: ['powerCombiner']` through the shared reference/reflection operation.
+[`examples/powerCombiner.html`](../../examples/powerCombiner.html) shows transformer and Wilkinson arrangements facing the other way, including microstrip symbols and unequal arm component counts. All four request `shapes: ['powerCombiner']` through the shared reference/reflection operation.
 
-[`dev/shapes/bridgedT.html`](../../dev/shapes/bridgedT.html) shows resistive and multi-component bridges, four-port junctions, repeated bridged sections and microstrip parts. Each network uses one `nodal()` call and requests `shapes: ['bridgedT']`.
+[`examples/bridgedT.html`](../../examples/bridgedT.html) shows resistive and multi-component bridges, four-port junctions, repeated bridged sections and microstrip parts. Each network uses one `nodal()` call and requests `shapes: ['bridgedT']`.
 
-[`dev/shapes/edgeCoupledFilter.html`](../../dev/shapes/edgeCoupledFilter.html) shows ideal/microstrip staircases, a vertical flip, seven-section repetition and alternative terminations. The older top-level edge-coupled noise-analysis harness remains unchanged.
+[`examples/edgeCoupledFilterShape.html`](../../examples/edgeCoupledFilterShape.html) shows ideal/microstrip staircases, a vertical flip, seven-section repetition and alternative terminations. The older top-level edge-coupled noise-analysis harness remains unchanged.
 
 For line-based ladders, a runtime symbol may declare its through and shunt port numbers in `schematics/runtime-symbol-layout.json`. Both `Tee()` and `mtee()` use ports 2 and 3 for the main path and port 1 for the shunt. ORI tests 90-degree rotations and reflections against the actual port coordinates, choosing one that advances the main path rightward and points the shunt downward. Two-port parts such as `Tlin()` and `mlin()` are oriented by their input and output ports. A one-port termination is oriented from its port toward its body, so `Short()`, `Open()`, and the physical microstrip `mvgnd()` can sit at the bottom of a shunt without a constructor-specific angle.
 
@@ -913,9 +899,9 @@ Keep the two-resistor example at the start of this note in mind. Its electrical 
 | Loop without a hint | Low-link analysis identifies a cyclic block | Generic ORI places the region on a rectangular perimeter; a named board supplies more specific engineering intent |
 | Branchline coupler | Junctions and arm chains fit the rows, lanes and external ports declared in the board | ORI matches anchors to board cells and fits the actual arm components between their numbered terminals |
 | Transformer power divider | Five component slots and their numbered-port connections fit the transformer board | ORI places the named roles, aligns the input and bridge centerlines, and routes straight/corner wire boxes |
-| Network drawn without a shape hint | The caller supplies connections without a named board | Try enabled whole-network structural detection, then use the generic board if unmatched; connectivity alone does not imply every RF drawing convention |
+| Unrouted flat network | The caller supplies connections without a named board | Use the generic board directly |
 
-The guided rows describe specific ORI boards. Unhinted networks that do not match an enabled detector use the generic board's graph regions and routing. A topologically valid route can still look unfamiliar. A shape request supplies visual intent when connectivity alone leaves multiple plausible drawings. A conflicting explicit hint reports an error rather than silently choosing the generic board.
+The guided rows describe specific ORI boards. Ordinary flat networks without routes use the generic board's graph regions and routing. A topologically valid route can still look unfamiliar. A shape request supplies visual intent when connectivity alone leaves multiple plausible drawings. A conflicting explicit hint reports an error rather than silently choosing the generic board.
 
 An RF circuit has **components, ports, and electrical nodes**. A supported constructor supplies a component with ordered ports and attaches a `_schematic` record naming its drawing symbol and relevant values. A node number in `nodal()` identifies one electrical connection shared by every listed port with that number. This is a connectivity statement, not a coordinate. Several ports can share one node even if their symbols are drawn far apart.
 
@@ -942,7 +928,7 @@ In layouts that use the annotation search, component labels, external-port label
 
 An explicit `options.shapes` request is checked first. Supported named boards are `series`, `ladder`, `bridgedT`, `edgeCoupledFilter`, `branchline`, `powerDivider` and `powerCombiner`. Node-bounded sections can compose boards with compatible interfaces. The scalar-bounded series/ladder pair uses the same ORI composer as other sections. The `powerDivider` family checks its transformer and Wilkinson descriptions against the component and node connections; `powerCombiner` references that family and reflects its geometry. Each request validates that the actual connections fit; a mismatch throws an error rather than silently selecting another shape.
 
-Without a shape request, a nodal network uses the detected board when one is available, otherwise the generic ORI board. Its graph decomposition and routing sequence is described in section 4 below. The former flow, tree, parallel, junction-path, single-loop and graph fallback builders have been removed. `buildNodalModel()` now has one interpreter route for every nodal drawing.
+Without routes, groups or a shape request, a nodal network uses the generic ORI board. Its graph decomposition and routing sequence is described in section 4 below. The former flow, tree, parallel, junction-path, single-loop and graph fallback builders have been removed. `buildNodalModel()` now has one interpreter route for every nodal drawing.
 
 ### Graph algorithms and routing
 
@@ -1196,7 +1182,7 @@ An explicit ladder hint supplies the familiar horizontal main path with downward
 
 `nP.schematic()` requires drawing metadata and a symbol bundled in `schematicSymbols.js`. Its signal-path form currently accepts a two-port RF component or cascade between a transmitter and an optional receiver. Other signal-flow blocks such as `FFT()` are canonical SVGs but do not yet have runtime layout support. The authoring composer handles broader signal-flow diagrams separately using named signal connections rather than RF node numbers.
 
-The [network-only development harness](../../dev/schematic.html) draws 32 direct and stress circuits through the public API. Its `dev/schematicStressCases.js` cases include loops and other nodal arrangements that exercise the general node router.
+The [network-only development harness](../../examples/schematic.html) draws 32 direct and stress circuits through the public API. Its `dev/schematicStressCases.js` cases include loops and other nodal arrangements that exercise the general node router.
 
 The generic operation is a first general layout rather than a guarantee of familiar RF drafting. It is tested against the existing development networks and their complete per-node wire connectivity. A particular valid network can still exceed its placement, routing or annotation capabilities; such a failure should appear as an inline message and leave subsequent browser JavaScript running.
 

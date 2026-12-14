@@ -2,7 +2,7 @@
 name: develop-schematics
 description: Create or change nP canonical symbols, reusable circuit shapes, static documentation schematics or shared layout/rendering behavior. Use for schematic-system development, not merely writing a user circuit that existing drawing APIs already support.
 ---
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-14 -->
 
 # Develop nP schematic support
 
@@ -88,7 +88,7 @@ Select checks for the path changed:
   remaining visual verification limit.
 
 Rebuild the browser bundle before verifying changed runtime behavior in a
-harness. Keep shape harnesses/notes under `dev/shapes/` and preserve existing
+harness. Keep HTML in `examples/` and shape notes under `dev/shapes/` and preserve existing
 REPL IDs. Run lint and other required source/documentation checks as applicable.
 For public API or grammar changes, update the affected shipped guides and public
 examples through the root workflow. Report the shared rule changed and disclose

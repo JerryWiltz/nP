@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # resistorDC
 
-Open `resistorDC.html` to compare two circuits using the local `../dist/nP.js` bundle.
+Open `examples/resistorDC.html` to compare two circuits using the local `../dist/nP.js` bundle.
 Both have RF port 1 at node 6 and port 2 at node 7. The sweep is 1–1000 MHz,
 with 50-ohm reference impedance and two 1 nF coupling capacitors.
 

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-14 -->
 
 # Local nPort language model
 
@@ -15,15 +15,15 @@ file. nPort performs the electrical analysis and draws the schematic when the
 engineer opens it.
 
 The nP repository is the intended home for the JavaScript trainer, the
-reference-derived dataset, tokenizer, trained checkpoint, and Node.js runtime.
+reference and example dataset, tokenizer, trained checkpoint, and Node.js runtime.
 The included checkpoint should let the engineer use the assistant immediately.
 The target is Node.js on the Chromebook, with JavaScript for the trainer and
 runtime. WebLLM was ruled out.
 
 ## Training source
 
-Train the model **only on the complete nPort API reference published through
-VitePress**. The reference can span several pages. It should specify each
+Use the complete nPort API reference published through VitePress and a
+reviewed selection of runnable HTML from `examples/`. The reference can span several pages. It should specify each
 public API's signatures, argument forms, defaults, units, input constraints,
 return values, and output formats.
 
@@ -31,6 +31,13 @@ For network analysis, cover both `nodal()` and `cascade()`. Show how to request
 each analysis, what works for each port count, and which `network.out()`
 selectors produce tables for `lineTable()`. Include complete runnable nPort
 files paired with the plain-English engineering requests they answer.
+
+Pair the plain-English `<!-- Request: ... -->` in each selected file with its
+complete HTML, removing the request comment from the answer. Check the circuit,
+units, output and rendering against the request and matching nP.js first.
+Keep the index, generated symbol gallery, archived code, debugging fixtures
+and unreviewed pages out of training. Split related variants together, including
+routed and shape versions and any duplicates in the reference.
 
 Use the reference for the matching nPort version. Source code, tests,
 development notes, agent guides, and harnesses can help verify the reference
@@ -50,7 +57,7 @@ results. Check the rendered schematic when the request includes one.
 
 ## Starting estimates
 
-Count tokens from the completed VitePress reference using the selected
+Count tokens from the reference and selected example pairs using the selected
 tokenizer. At the time of the discussion the Chromebook had Node.js 20, an
 Intel Core i3-1215U, and about 2.4 GB of available RAM. Recheck these figures
 before choosing a model.
@@ -70,8 +77,9 @@ Start at the nP repository root and give Codex this prompt when ready:
 
 > Read the root AGENTS.md and llm/README.md. Help me start the nPort model
 > experiment. Verify the complete VitePress API reference against the current
-> nPort release and use that reference as the sole training corpus. Extract
-> its request-and-code examples, count tokens, and choose held-out circuits.
+> nPort release and review the request-and-code pairs in examples/.
+> Combine the two sources, remove duplicates, choose held-out circuit families,
+> and count tokens.
 > Run a short offline training and checkpoint test on this Chromebook.
 > Measure speed and memory before proposing a full run. Use the generated
 > nPort files and their results to judge whether it works.

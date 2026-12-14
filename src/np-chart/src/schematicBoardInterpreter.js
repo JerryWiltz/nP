@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import {layoutAutomaticBoard} from './schematicBoardGraph';
 import {composeSchematicBoards} from './schematicBoardComposition';
 import {schematicBranchFamilies, measuredBranchAlignment} from './schematicBranches';
@@ -1331,7 +1331,7 @@ function boardAdjacency(root, definition, geometry) {
 }
 
 // Structural matching only: no placement, coordinates, annotations or SVG.
-// Detection and layout use the same binding operations and board predicates.
+// Group validation and layout use the same binding operations and board predicates.
 export function matchSchematicBoard(root, definition, geometry, references = []) {
     if (!definition || definition.version !== 1 || references.includes(definition)) return false;
     const visited = references.concat(definition);

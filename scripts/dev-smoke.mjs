@@ -1,18 +1,14 @@
-// Modified: 2026-11-02
+// Modified: 2026-12-14
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 
 const repoRoot = path.resolve(new URL('..', import.meta.url).pathname);
-const devRoot = path.join(repoRoot, 'dev');
-const topLevelFiles = fs.readdirSync(devRoot)
+const examplesRoot = path.join(repoRoot, 'examples');
+const files = fs.readdirSync(examplesRoot)
     .filter((name) => name.endsWith('.html'))
-    .map((name) => path.join(devRoot, name));
-const shapeFiles = fs.readdirSync(path.join(devRoot, 'shapes'))
-    .filter((name) => name.endsWith('.html'))
-    .map((name) => path.join(devRoot, 'shapes', name));
-const files = topLevelFiles.concat(shapeFiles)
+    .map((name) => path.join(examplesRoot, name))
     .sort();
 
 const chartPages = new Set([
@@ -23,7 +19,7 @@ const chartPages = new Set([
     'visualization.html'
 ]);
 
-const browser = await chromium.launch();
+const browser = await (process.argv.includes('--firefox') ? firefox : chromium).launch();
 const results = [];
 
 for (const file of files) {
@@ -49,7 +45,7 @@ for (const file of files) {
         errors.push(`navigation: ${error.message}`);
     }
 
-    results.push({ file: path.relative(devRoot, file), errors });
+    results.push({ file: path.relative(examplesRoot, file), errors });
     await page.close();
 }
 
@@ -69,5 +65,5 @@ for (const result of results) {
 if (failed > 0) {
     process.exitCode = 1;
 } else {
-    console.log(`All ${results.length} development pages passed.`);
+    console.log(`All ${results.length} example pages passed.`);
 }

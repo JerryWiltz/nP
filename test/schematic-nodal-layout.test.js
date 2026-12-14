@@ -1,4 +1,4 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -171,7 +171,7 @@ test('drawing-only loop analysis finds multiple cycles through shared nodes with
 test('a ring stays closed when its component rows and node numbers change', () => {
     const circuit = buildSchematicStressCases(nP)
         .find(item => item.id === 'branch-reordered').circuit;
-    const graph = schematicGraph(circuit);
+    const graph = schematicGraph(circuit, {shapes: ['branchline']});
     assert.equal(graph.layout, 'branchline');
     assert.equal(schematicTopology(circuit).loopAnalysis.cycles.length, 1);
     assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),

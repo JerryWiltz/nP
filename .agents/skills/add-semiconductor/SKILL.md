@@ -2,7 +2,7 @@
 name: add-semiconductor
 description: Add or extend nP semiconductor constructors, equation families, or built-in device model records. Use for library semiconductor implementation work, not for writing circuits with existing components or performing a standalone code audit.
 ---
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-14 -->
 
 # Add a semiconductor to nP
 
@@ -123,7 +123,7 @@ an allowed browser when visual behavior changes; do not open Chromium unasked.
 
 Update the affected model note and sources index, constructor catalog,
 [DC constructor audit](../../../developmentDocs/components/dcConstructorAudit.md)
-and export-coverage tests when applicable. Supply a minimal named-step `dev/`
+and export-coverage tests when applicable. Supply a minimal named-step `examples/`
 example with a companion note for a new constructor or requested demonstration.
 Update public documentation and all applicable shipped guides for changed
 public behavior; follow their [maintenance workflow](../../../nP-agents/AGENTS.md),

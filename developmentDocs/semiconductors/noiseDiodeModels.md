@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # Avalanche noise diode and plot fits
 
 `NoiseDiode()` is a floating two-port: **1 anode, 2 cathode**. It implements
@@ -44,7 +44,7 @@ The assumed cold reference is **not an off-state diode model**. The table's
 source reflection is not the bare floating two-port's S11. `noiseFloor` and NF
 are not standalone-source ENR. To connect this source, ground one terminal
 with `Short()` and use the other through `nodal()`; its full covariance carries
-noise and mismatch through subsequent components. The [browser harness](../../dev/noiseDiode.html)
+noise and mismatch through subsequent components. The [browser harness](../../examples/noiseDiode.html)
 compares the source with a 10 dB pad. Its own `noise-diode.svg` symbol uses conventional avalanche/Zener geometry,
 with an independent symbol identity and unchanged 20-unit pins. It does not
 share `D()` equations.

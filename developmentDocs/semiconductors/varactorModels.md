@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Varactor diode models
 
 `D({model:'SMV1231-079LF',qPoint:{vd:-3}})` selects the Skyworks SC-79 varactor
@@ -133,7 +133,7 @@ packageCapacitance, terminalCapacitance and seriesInductance.
   VCO phase noise. The existing SPICE temperature law is not a fitted C(T)/R(T)
   model. Package elements are lumped; no distributed microwave fit is claimed.
 
-The runnable [example](../../dev/varactor.html) contains an external −3 V bias,
+The runnable [example](../../examples/varactor.html) contains an external −3 V bias,
 C–V curves, RF plots and schematic. General supplied-record instructions are
 in [customModels.md](customModels.md).
 

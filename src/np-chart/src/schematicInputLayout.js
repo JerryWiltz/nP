@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 import {drawingDirections, reverseWireDirections} from '../../schematicDirections';
 import {compareDrawingReferences, drawingError, drawingTerminal} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
@@ -853,12 +853,110 @@ function placePreviewGroups(parsed, state, entries, geometry, board, wireClearan
     return {placements, paths};
 }
 
+// Balance two-terminal parts between turns or junctions on opposing rails.
+// Sliding a part along its own wires leaves the routed footprint unchanged.
+function balanceRailSpans(state, layout, geometry, wireClearance, allowExpansion = true) {
+    let expanded = false;
+    const {paths, placements} = layout;
+    const leads = placements.map(() => []);
+    for (const [route, points] of paths) {
+        if (route.a.free) continue;
+        if (!route.a.hub && (points.length > 2 || route.b.hub)) {
+            leads[route.a.variable].push([points, 0, points[1]]);
+        }
+        if (!route.b.hub && (points.length > 2 || route.a.hub)) {
+            leads[route.b.variable].push([points, points.length - 1, points.at(-2)]);
+        }
+    }
+    const spans = new Map();
+    for (const [index, ends] of leads.entries()) {
+        if (ends.length !== 2 || placements[index].ports.length !== 2) continue;
+        const [a, b] = ends.map(([, , turn]) => turn);
+        const axis = a[0] === b[0] ? 1 : 0;
+        if (a[axis] === b[axis] || a[1 - axis] !== b[1 - axis]) continue;
+        const low = Math.min(a[axis], b[axis]), high = Math.max(a[axis], b[axis]);
+        const center = placements[index].ports.reduce((sum, port) => sum + port.at[axis], 0) / 2;
+        const key = [axis, low, high, center].join(',');
+        if (!spans.has(key)) spans.set(key, {axis, low, high, center, members: new Set()});
+        spans.get(key).members.add(index);
+    }
+    const extensions = new Map();
+    for (const {axis, low, high, center, members} of spans.values()) {
+        const indices = [...members];
+        const error = low + high - 2 * center;
+        if (!error) continue;
+        const sign = Math.sign(error);
+        let travel = Math.abs(error) / 2;
+        if (state.equalities[axis].some(({a, b}) => members.has(a) !== members.has(b))) travel = 0;
+        const across = 1 - axis;
+        for (const index of indices) {
+            if (!travel) break;
+            const box = geometry.bounds(placements[index]);
+            const limit = (other, gap) => {
+                if (other[across] >= box[across + 2] + gap || other[across + 2] <= box[across] - gap) return;
+                const distance = sign > 0 ? other[axis] - box[axis + 2] : box[axis] - other[axis + 2];
+                if (distance >= 0) travel = Math.min(travel, Math.max(0, distance - gap));
+            };
+            placements.forEach((part, i) => {
+                if (!members.has(i)) limit(geometry.bounds(part), Math.max(20, state.boxClearance));
+            });
+            for (const points of paths.values()) {
+                const bounds = routeBounds(points);
+                for (const [run, other] of bounds.entries()) {
+                    if (!leads[index].some(([line, end]) => line === points && run === (end ? bounds.length - 1 : 0))) {
+                        limit(other, Math.max(GRID, wireClearance));
+                    }
+                }
+            }
+            for (const [points, end, turn] of leads[index]) {
+                const distance = sign * (turn[axis] - points[end][axis]);
+                if (distance > 0) travel = Math.min(travel, Math.max(0, distance - WIRE));
+            }
+        }
+        const shift = sign * Math.floor(travel / GRID) * GRID;
+        if (shift) {
+            const move = point => point.map((v, i) => i === axis ? v + shift : v);
+            for (const index of indices) {
+                const part = placements[index];
+                placements[index] = {...part, at: move(part.at),
+                    ports: part.ports.map(port => ({...port, at: move(port.at)}))};
+                for (const [points, end] of leads[index]) points[end] = move(points[end]);
+            }
+        }
+        // A free outside rail can absorb the residual without moving a symbol,
+        // shortening any run, or changing the order of the wire tracks.
+        const residual = error - 2 * shift;
+        if (!allowExpansion || Math.abs(residual) < GRID) continue;
+        const rail = sign > 0 ? low : high;
+        const key = [axis, rail].join(',');
+        if (Math.abs(extensions.get(key)?.residual ?? 0) < Math.abs(residual)) {
+            extensions.set(key, {axis, rail, residual, sign});
+        }
+    }
+    for (const {axis, rail, residual, sign} of extensions.values()) {
+        const points = [...paths.values()].flat();
+        if (points.some(point => sign * (point[axis] - rail) < 0) ||
+            placements.some(part => part.ports.some(port => sign * (port.at[axis] - rail) <= 0))) continue;
+        const onRail = [...paths].filter(([, run]) => run.some(point => point[axis] === rail));
+        if (onRail.some(([route]) => route.a.free || route.node !== onRail[0][0].node)) continue;
+        expanded = true;
+        for (const [, run] of onRail) {
+            for (const [i, point] of run.entries()) {
+                if (point[axis] === rail) run[i] = point.map((v, dimension) => dimension === axis ? v - residual : v);
+            }
+        }
+    }
+    // Other parts sharing a newly extended rail may now have room to slide.
+    if (expanded) balanceRailSpans(state, layout, geometry, wireClearance, false);
+}
+
 function resolveExplicitPreview(parsed, entries, geometry, board, {wireClearance, boxClearance}) {
     const place = draft => {
         const state = buildRoutes(draft, entries);
         state.boxClearance = boxClearance;
         const layout = draft.missing?.size ? placePreviewGroups(draft, state, entries, geometry, board, wireClearance) :
             placeExplicitPaths(draft, state, entries, geometry, board, wireClearance);
+        if (!draft.missing?.size) balanceRailSpans(state, layout, geometry, wireClearance);
         return {...layout, state, missing: draft.missing};
     };
     try {

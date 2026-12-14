@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-14 -->
 # PIN diode: charge storage and selected-region models
 
 ## Charge-storage model (default)
@@ -327,7 +327,7 @@ ownership, independent repeated placements, external forward/reverse bias,
 domain errors and the separate symbol. Simulator-equivalent checks do not
 establish measured noise or large-signal performance. The optional math.js
 audit checks the reused PN current derivatives and explicit RF resistance /
-stored-charge dimensions. The [browser harness](../../dev/pin.html) shows a
+stored-charge dimensions. The [browser harness](../../examples/pin.html) shows a
 series PIN with an external voltage/resistor bias network.
 
 [skyworks]: https://www.skyworksinc.com/-/media/SkyWorks/Documents/Products/1-100/200313B.pdf

@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-13
 // Declarative board settings consumed by the schematic layout interpreter.
 
 function twoTerminalSlot(name, symbols) {
@@ -364,10 +364,10 @@ function onePortLadderBoard() {
 }
 
 export const schematicShapeBoards = {
-    diodeDetector: {...diodeDetectorVariants[0], detect: true, interface: {from: [1], to: []}, alternatives: diodeDetectorVariants.slice(1)},
-    differentialDetector: {...differentialDetectorVariants[0], detect: true, interface: {from: [1], to: []}, alternatives: differentialDetectorVariants.slice(1)},
-    commonSource: {...commonSourceVariants[0], detect: true, interface: {from: [1], to: [2]}, alternatives: commonSourceVariants.slice(1)},
-    commonEmitter: {...commonEmitterVariants[0], detect: true, interface: {from: [1], to: [2]},
+    diodeDetector: {...diodeDetectorVariants[0], interface: {from: [1], to: []}, alternatives: diodeDetectorVariants.slice(1)},
+    differentialDetector: {...differentialDetectorVariants[0], interface: {from: [1], to: []}, alternatives: differentialDetectorVariants.slice(1)},
+    commonSource: {...commonSourceVariants[0], interface: {from: [1], to: [2]}, alternatives: commonSourceVariants.slice(1)},
+    commonEmitter: {...commonEmitterVariants[0], interface: {from: [1], to: [2]},
         alternatives: commonEmitterVariants.slice(1)},
     mesh: {
         name: 'mesh', version: 1, layout: 'mesh', automatic: true, match: {},
@@ -414,7 +414,6 @@ export const schematicShapeBoards = {
     series: {
         name: 'series',
         version: 1,
-        detect: true,
         interface: {from: [1], to: [2]},
         match: {
             externalPortCount: 2,
@@ -439,7 +438,6 @@ export const schematicShapeBoards = {
     ladder: {
         name: 'ladder',
         version: 1,
-        detect: true,
         interface: {from: [1], to: [2]},
         match: {
             externalPortCount: 2,
@@ -477,7 +475,6 @@ export const schematicShapeBoards = {
     edgeCoupledFilter: {
         name: 'edgeCoupledFilter',
         version: 1,
-        detect: true,
         interface: {from: [1], to: [2]},
         match: {
             externalPortCount: 2,
@@ -512,7 +509,6 @@ export const schematicShapeBoards = {
     bridgedT: {
         name: 'bridgedT',
         version: 1,
-        detect: true,
         interface: {from: [1], to: [2]},
         match: {
             externalPortCount: 2,
@@ -557,7 +553,6 @@ export const schematicShapeBoards = {
     branchline: {
         name: 'branchline',
         version: 1,
-        detect: true,
         interface: {from: [1, 4], to: [2, 3]},
         match: {
             externalPortCount: 4,
@@ -603,7 +598,6 @@ export const schematicShapeBoards = {
     powerCombiner: {
         name: 'powerCombiner',
         version: 1,
-        detect: true,
         interface: {from: 'remaining', to: [1]},
         use: 'powerDivider',
         transform: {mirrorX: true}
@@ -613,8 +607,6 @@ export const schematicShapeBoards = {
         layout: 'transformer-power-divider',
         variant: 'transformer',
         version: 1,
-        detect: true,
-        detectionPriority: 10,
         interface: {from: [1], to: 'remaining'},
         match: {
             externalPortCount: 3,

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-14 -->
 # Schematic authoring language
 
 This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers the accepted inputs. [From-to wire sentences](#from-to-wire-sentences) name both ends of an authored wire. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the separate proposal for passing a drawing object to an analyzer.
@@ -52,7 +52,7 @@ The first example is a figure for an S-parameter introduction. An ideal 1 V RMS 
         └────────────────────┘
 ```
 
-The paths start with node 1, the wire from Vin's positive terminal to R1. The numbered marker identifies the whole wire and sits on a straight segment. From Vin's terminal the wire goes up, then turns right into R1. Follow the circuit through the source resistor, DUT, and load to node 4. The final component line follows the return into Vin and closes the loop at node 1. The same example is in [schematicAuthoring.html](../../dev/schematicAuthoring.html).
+The paths start with node 1, the wire from Vin's positive terminal to R1. The numbered marker identifies the whole wire and sits on a straight segment. From Vin's terminal the wire goes up, then turns right into R1. Follow the circuit through the source resistor, DUT, and load to node 4. The final component line follows the return into Vin and closes the loop at node 1. The same example is in [schematicAuthoring.html](../../examples/schematicAuthoring.html).
 
 ```js
 var mySchematic = {
@@ -617,13 +617,13 @@ Do not guess a replacement symbol, change a terminal number, or silently invent 
 
 ## SVG and the returned API
 
-The drawing mode returns the same kind of schematic API object as the nPort route. `drawing.svg` is the mounted SVG DOM element; `drawing.svgText` is the self-contained SVG string. Save SVG downloads that string as `schematic.svg`. The string represents the original rendered geometry independently of the current Fit drawing scale. Failures return `svg: null`, `svgText: null` and an `.error`; successful drawings also return `.graph`, `.topology` and `.detected` (null for drawing input).
+The drawing mode returns the same kind of schematic API object as the nPort route. `drawing.svg` is the mounted SVG DOM element; `drawing.svgText` is the self-contained SVG string. Save SVG downloads that string as `schematic.svg`. The string represents the original rendered geometry independently of the current Fit drawing scale. Failures return `svg: null`, `svgText: null` and an `.error`; successful drawings also return `.graph`, `.topology` and `.detected` (always null for compatibility).
 
 SVG output should preserve vector symbols, wires, dots, text, arrows, and enclosing rectangles. Related elements should be grouped by component/annotation so Inkscape can select and edit them. Embed canonical geometry rather than linking remote artwork or rasterizing the schematic. PNG copying remains a separate output operation.
 
 ## Audit against the current shape examples
 
-The design was checked against 42 normally rendered drawings in nine [shape harnesses](../../dev/shapes/). The optional deliberate crossover-error demonstration in `parallelComposition.html` is separate from those 42 drawings.
+The design was checked against 42 normally rendered drawings in nine [shape harnesses](../../examples/index.html). The optional deliberate crossover-error demonstration in `parallelComposition.html` is separate from those 42 drawings.
 
 | Harness | Drawings | Required language coverage |
 | --- | ---: | --- |

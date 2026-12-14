@@ -1,4 +1,4 @@
-// Modified: 2026-11-08
+// Modified: 2026-12-14
 // Run from the repository root: node scripts/generate-circuit-example-images.mjs [--check]
 // Uses Firefox; never opens Chromium. The Markdown code is the circuit source.
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {firefox} from 'playwright';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const markdownPath = path.join(root, 'docs/circuit-examples.md');
+const markdownPath = path.join(root, 'docs/guide/circuit-examples.md');
 const bundlePath = path.join(root, 'docs/public/nP.js');
 const outputRoot = path.join(root, 'docs/public/circuit-examples');
 const check = process.argv.includes('--check');
@@ -46,7 +46,7 @@ function renderExample({title, code}) {
                 svg.prepend(caption);
             }
             const provenance = document.createElementNS(svg.namespaceURI, 'desc');
-            provenance.textContent = `Generated from the ${title} code block in docs/circuit-examples.md using nP.${name}().`;
+            provenance.textContent = `Generated from the ${title} code block in docs/guide/circuit-examples.md using nP.${name}().`;
             svg.prepend(provenance);
             // Standalone chart/table SVGs otherwise inherit their text color
             // from the surrounding HTML. Keep exports readable in dark themes.

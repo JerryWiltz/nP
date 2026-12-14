@@ -1,5 +1,5 @@
 # nP Node.js code-writing agent
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-13 -->
 
 ## Read this complete file first
 
@@ -294,10 +294,22 @@ result before another `.cas()` call. A completed network may be used as a
 component in a larger network with its declared external port order.
 There is no public `circuit()` constructor and no second DC netlist to write.
 
+Use one `cascade(...stages, options)` call when bias depends on downstream
+loads. Each chained `.cas()` call evaluates its own pair of two-ports.
+In updated standalone builds, `cascade(network, options)` retains an existing
+DC port drive for detection. Specify a new `analysis.dc` port and voltage to
+replace it. Repeat the intended drive explicitly when using older bundles.
+
 Current standalone builds validate connections before automatic DC bias or RF:
 frequency rows and positive finite Ro must match across all components. nodal()
 rejects dangling labels and duplicate output labels. Each output label must
 also occur on at least one component terminal.
+
+Use only `analysis`, `signal` and `inputPort` as top-level network options.
+Keep S matrices square, finite and the same size across frequencies. Match
+noise covariance rows to those frequencies and port counts. If the RF solver
+reports a singular matrix, inspect the indicated frequency for isolated loops
+or parallel ideal shorts. Older bundles may silently return invalid values.
 
 - A nodal component row is `[component, nodeForPort1, nodeForPort2, ...]`.
   Supply exactly one node label per actual port. Labels are finite numbers

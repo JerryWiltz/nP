@@ -3,7 +3,7 @@
   "description": "Guide REPL example connecting-nports: R-L stage with attenuator.",
   "domain": "rf",
   "source": {
-    "file": "docs/connecting-nports.md",
+    "file": "docs/guide/connecting-nports.md",
     "result": "complete",
     "combination": "nP.cascade(stage, attenuator), with stage = nP.nodal(r1, l1)",
     "exampleId": "connecting-nports"

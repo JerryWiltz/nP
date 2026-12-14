@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-26 -->
+<!-- Modified: 2026-12-14 -->
 # Charge-storage PIN diode with external bias
 
-Open [pin.html](pin.html). A 2 V source and two 1 kΩ resistors bias a series
+Open [pin.html](../examples/pin.html). A 2 V source and two 1 kΩ resistors bias a series
 PIN using the generic CHARGE_STORAGE_REFERENCE. nodal() solves its complete
 steady-state model first and rebuilds the storage-dependent RF/noise response.
 No manual operating-region selection is needed. Output RF ports add no DC

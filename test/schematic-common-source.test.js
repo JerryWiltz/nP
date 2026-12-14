@@ -1,4 +1,4 @@
-// Modified: 2026-11-20
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -50,7 +50,7 @@ for (const [name, symbol] of [['NJF', 'njf'], ['PJF', 'pjf'], ['MESFET', 'njf'],
         test(name + ' commonSource ' + source + ', bypass ' + bypass + ', common ' + common, () => {
             nP.global.fList = [1e6];
             const network = jfetNetwork({name, source, bypass, common}), before = JSON.stringify(network);
-            const graph = schematicGraph(network);
+            const graph = schematicGraph(network, {shapes: ['commonSource']});
             assert.equal(graph.shape, 'commonSource');
             assertConnected(graph);
             assert.equal(graph.components.length, network._schematic.components.length);
@@ -73,8 +73,9 @@ test('commonSource preserves renamed nodes, reordered rows, reflection and serie
     nP.global.fList = [1e6];
     for (const options of [{reordered: true}, {name: 'PJF'}, {grouped: true}]) {
         const network = jfetNetwork(options);
+        if (!options.grouped) assert.equal(schematicGraph(network).layout, 'generic');
         for (const flipVertical of [false, true]) {
-            const graph = schematicGraph(network, {flipVertical}); assertConnected(graph);
+            const graph = schematicGraph(network, options.grouped ? {flipVertical} : {shapes: ['commonSource'], flipVertical}); assertConnected(graph);
             if (options.grouped) assert.deepEqual(graph.shapes.map(shape => shape.name), ['commonSource', 'series']);
             else assert.equal(graph.shape, 'commonSource');
         }
@@ -91,7 +92,7 @@ test('parallel-lead route choices tolerate reversed relation traversal without c
         // must still honor the same relative component organization.
         for (const [board, wires] of saved) board.wires = wires.map(wire => wire.from.externalPort || wire.to.externalPort ? wire : {...wire, from: wire.to, to: wire.from});
         for (const source of ['split', 'combined', 'resistor']) for (const bypass of [false, true]) {
-            assertConnected(schematicGraph(jfetNetwork({source, bypass})));
+            assertConnected(schematicGraph(jfetNetwork({source, bypass}), {shapes: ['commonSource']}));
         }
     } finally { for (const [board, wires] of saved) board.wires = wires; }
 });

@@ -4,16 +4,17 @@ import {noiseAnalysis} from './noiseFigure';
 import {connectionModel, intermodAt, waveDbm, oipDbm} from './intermod';
 import {validateSignal, compatibleSignals, signalWithRows} from './signal';
 import {stabilityAt, stabilityRows} from './stability';
+import {outputNoise} from './combining/outputNoise';
 import {cascadeDcModel} from './dcModel';
+import {retainNetworkAnalysis} from './combining/networkAnalysis';
 import {rfConnection, withOperatingPoints} from './operatingPointHandoff';
 import {prepareDcBias, retainDcBias} from './dcBias';
-import {validateNetworkComponents} from './combining/connectionValidation';
+import {validateNetworkComponents, validateNoiseRows} from './combining/connectionValidation';
 import {outputTable, unitColumn} from '../../np-global/src/outputUnits';
 import {isDcSelector} from './dcOutput';
 import {isDetectionSelector} from './rectification';
 
-// Modified: 2026-12-04
-var conjugate = function (value) { return complex(value.getR(), -value.getI()); };
+// Modified: 2026-12-13
 
 function outputHeadings(selectors, options) {
 	if (!options || Array.isArray(options)) throw new TypeError('nPort.out() options must be an object.');
@@ -72,110 +73,66 @@ var derivePassiveNoise = function (nPortObject) {
 // .covariance as a read-only alias for older callers of combined nPorts.
 var normalizeNoise = function (noiseData, spars) {
 	var rows = Array.isArray(noiseData) ? noiseData : noiseData && noiseData.covariance;
-	if (!Array.isArray(rows)) throw new TypeError('nPort noise must contain frequency-aligned covariance rows.');
-	if (spars && rows.length !== spars.length) throw new RangeError('Noise and S-parameter frequency counts differ.');
-	for (var i = 0; i < rows.length; i++) {
-		var portCount = spars ? Math.sqrt(spars[i].length - 1) : rows[i] && rows[i].C && rows[i].C.length;
-		if (!rows[i] || (spars && rows[i].frequency !== spars[i][0]) ||
-			!Array.isArray(rows[i].C) || rows[i].C.length !== portCount ||
-			rows[i].C.some(function (row) {
-				return !Array.isArray(row) || row.length !== portCount ||
-					row.some(function (value) {
-						return !value || typeof value.getR !== 'function' || typeof value.getI !== 'function';
-					});
-			})) {
-			throw new RangeError('Noise covariance must match the S-parameter frequency and port count.');
-		}
-	}
+	validateNoiseRows(rows, spars);
 	if (!Object.prototype.hasOwnProperty.call(rows, 'covariance')) {
 		Object.defineProperty(rows, 'covariance', {value: rows});
 	}
 	return rows;
 };
 
-function cascadeRf(n2, description) { // cascade two 2-ports along with method chaining since it returns an nPort
-		var freqCount, one = complex(1,0),
-			sparsA = this.getspars(),
-			sparsB = n2.getspars(),
-			s11, s12, s21, s22, s11a, s12a, s21a, s22a, s11b, s12b, s21b, s22b, sparsArray = [];
-		for (freqCount = 0; freqCount < this.spars.length; freqCount++) {
-			s11a = sparsA[freqCount][1]; s12a = sparsA[freqCount][2]; s21a = sparsA[freqCount][3]; s22a = sparsA[freqCount][4];			
-			s11b = sparsB[freqCount][1]; s12b = sparsB[freqCount][2]; s21b = sparsB[freqCount][3]; s22b = sparsB[freqCount][4];
-
-			s11 = s11a.add (( s12a.mul(s11b).mul(s21a) ).div( (one.sub( s22a.mul(s11b) ) ) ) );
-			s12 =           ( s12a.mul(s12b)           ).div( (one.sub( s22a.mul(s11b) ) ) )  ;
-			s22 = s22b.add (( s21b.mul(s22a).mul(s12b) ).div( (one.sub( s22a.mul(s11b) ) ) ) );
-			s21 =           ( s21a.mul(s21b)           ).div( (one.sub( s22a.mul(s11b) ) ) )  ;
-			sparsArray[freqCount] =	[sparsA[freqCount][0],s11, s12, s21, s22];
-		};
-		var noiseCovariance = [];
-		var noiseA = this.noise;
-		var noiseB = n2.noise;
-		var signalA = this.signal;
-		var signalB = n2.signal;
-		var signalTemplate = compatibleSignals(signalA, signalB);
-		var signalRows = signalTemplate ? [] : undefined;
-		for (freqCount = 0; freqCount < this.spars.length; freqCount++) {
-			var a12 = sparsA[freqCount][2], a22 = sparsA[freqCount][4];
-			var b11 = sparsB[freqCount][1], b21 = sparsB[freqCount][3];
-			var denominator = one.sub(a22.mul(b11));
-			var transferA = [
-				[one, a12.mul(b11).div(denominator)],
-				[complex(0, 0), b21.div(denominator)]
-			];
-			var transferB = [
-				[a12.div(denominator), complex(0, 0)],
-				[b21.mul(a22).div(denominator), one]
-			];
-			var covarianceA = noiseA && noiseA[freqCount] ? noiseA[freqCount].C : [[complex(0, 0), complex(0, 0)], [complex(0, 0), complex(0, 0)]];
-			var covarianceB = noiseB && noiseB[freqCount] ? noiseB[freqCount].C : [[complex(0, 0), complex(0, 0)], [complex(0, 0), complex(0, 0)]];
-			var outputCovariance = [];
-			for (var outputRow = 0; outputRow < 2; outputRow++) {
-				outputCovariance[outputRow] = [];
-				for (var outputCol = 0; outputCol < 2; outputCol++) {
-					var covariance = complex(0, 0);
-					for (var sourceRow = 0; sourceRow < 2; sourceRow++) {
-						for (var sourceCol = 0; sourceCol < 2; sourceCol++) {
-							covariance = covariance
-								.add(transferA[outputRow][sourceRow].mul(covarianceA[sourceRow][sourceCol]).mul(conjugate(transferA[outputCol][sourceCol])))
-								.add(transferB[outputRow][sourceRow].mul(covarianceB[sourceRow][sourceCol]).mul(conjugate(transferB[outputCol][sourceCol])));
-						}
-					}
-					outputCovariance[outputRow][outputCol] = covariance;
-				}
-			}
-			noiseCovariance[freqCount] = {frequency: sparsA[freqCount][0], C: outputCovariance};
-			if (signalRows) {
-				var wavesA = signalA ? signalA.rows[freqCount].waves : [complex(0, 0), complex(0, 0)];
-				var wavesB = signalB ? signalB.rows[freqCount].waves : [complex(0, 0), complex(0, 0)];
-				var outputWaves = [];
-				for (var wavePort = 0; wavePort < 2; wavePort++) {
-					outputWaves[wavePort] = complex(0, 0);
-					for (var sourcePort = 0; sourcePort < 2; sourcePort++) {
-						outputWaves[wavePort] = outputWaves[wavePort]
-							.add(transferA[wavePort][sourcePort].mul(wavesA[sourcePort]))
-							.add(transferB[wavePort][sourcePort].mul(wavesB[sourcePort]));
-					}
-				}
-				signalRows[freqCount] = {frequency: sparsA[freqCount][0], waves: outputWaves};
-			}
+// Direct two-port equations. The same transfer rows propagate terminal
+// noise and attached signals, in left-then-right terminal order.
+function cascadeRf(description, components) {
+	const [left, right] = components;
+	const one = complex(1, 0), zero = complex(0, 0);
+	const spars = [], noise = [], signalRows = [];
+	const template = compatibleSignals(left.signal, right.signal);
+	for (const [index, [frequency, a11, a12, a21, a22]] of left.spars.entries()) {
+		const [, b11, b12, b21, b22] = right.spars[index];
+		const denominator = one.sub(a22.mul(b11));
+		if (denominator.x === 0 && denominator.y === 0) {
+			throw new RangeError('Singular cascade at ' + frequency + ' Hz: 1 - S22(A) * S11(B) is zero.');
 		}
-		var casOut = new nPort();
-		casOut.setspars(sparsArray);
-		casOut.setglobal(this.global);
-		casOut.noise = noiseCovariance;
-		if (signalRows) casOut.signal = signalWithRows(signalTemplate, signalRows);
-		casOut._displayFrequencies = this._displayFrequencies || n2._displayFrequencies;
-		casOut._intermod = connectionModel([this, n2], [4, 2, 1, 5, 0, 3]);
-		casOut._schematic = {kind: 'cascade', left: this._schematic, right: n2._schematic};
-		casOut._dcModel = description || cascadeDcModel(this, n2, this.global);
-		casOut._rfModel = rfConnection([this, n2], rebuildCascade);
-		return casOut;
+		const transfer = [
+			[one, a12.mul(b11).div(denominator), a12.div(denominator), zero],
+			[zero, b21.div(denominator), b21.mul(a22).div(denominator), one]
+		];
+		const row = [a11.add(transfer[0][1].mul(a21)), transfer[0][2].mul(b12),
+			transfer[1][1].mul(a21), b22.add(transfer[1][2].mul(b12))];
+		if (row.some(value => !Number.isFinite(value.x) || !Number.isFinite(value.y))) {
+			throw new RangeError('Nonfinite cascade S-parameters at ' + frequency + ' Hz.');
+		}
+		spars.push([frequency, ...row]);
+		noise.push({frequency, C: outputNoise(components, index, transfer)});
+		if (template) {
+			const input = components.flatMap(part => part.signal?.rows[index].waves ?? [zero, zero]);
+			const waves = transfer.map(weights => weights.reduce((sum, weight, port) =>
+				sum.add(weight.mul(input[port])), zero));
+			signalRows.push({frequency, waves});
+		}
+	}
+	const network = new nPort();
+	network.setspars(spars);
+	network.setglobal(left.global);
+	network.noise = noise;
+	if (template) network.signal = signalWithRows(template, signalRows);
+	network._displayFrequencies = left._displayFrequencies || right._displayFrequencies;
+	network._intermod = connectionModel(components, [4, 2, 1, 5, 0, 3]);
+	network._schematic = {kind: 'cascade', left: left._schematic, right: right._schematic};
+	network._dcModel = description;
+	network._rfModel = rfConnection(components, cascadeRf.bind(null, description));
+	return network;
 }
 
-export function rebuildCascade(components) {
-	validateNetworkComponents(components, 'cas()');
-	return cascadeRf.call(components[0], components[1]);
+// Preserve the existing left-associated placement paths. Solve bias only on
+// the complete circuit, before any intermediate RF products are evaluated.
+export function cascadeStages(parts, portVoltage) {
+	const models = [parts[0]];
+	for (const part of parts.slice(1)) models.push(cascadeDcModel(models.at(-1), part, parts[0].global));
+	const prepared = prepareDcBias(models.at(-1), parts, portVoltage);
+	const stages = prepared?.components ?? parts;
+	const network = stages.reduce((left, right, index) => cascadeRf(models[index], [left, right]));
+	return {network: retainDcBias(network, prepared), state: prepared?.state};
 }
 
 nPort.prototype = {
@@ -207,10 +164,11 @@ nPort.prototype = {
 	set signal(signalData) { this._signal = validateSignal(signalData, this.spars); },
 	cas: function cas(n2) {
 		validateNetworkComponents([this, n2], 'cas()');
-		var description = cascadeDcModel(this, n2, this.global);
-		var prepared = prepareDcBias(description, [this, n2]);
-		var components = prepared ? prepared.components : [this, n2];
-		return retainDcBias(cascadeRf.call(components[0], components[1], description), prepared);
+		if (this.spars[0].length !== 5 || n2.spars[0].length !== 5) {
+			throw new RangeError('cas() needs two two-port stages. Use cascade() for a final one-port termination.');
+		}
+		const {network, state} = cascadeStages([this, n2]);
+		return retainNetworkAnalysis(network, {}, state);
 	},
 	out : function out (...selectors) {
 		var options = selectors.length && typeof selectors[selectors.length - 1] === 'object' ?

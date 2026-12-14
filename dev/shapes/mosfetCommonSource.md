@@ -1,7 +1,7 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # Divider-biased MOSFET common-source amplifier
 
-`mosfetCommonSource.html` loads the local browser bundle, solves external DC,
+`examples/mosfetCommonSource.html` loads the local browser bundle, solves external DC,
 plots 50 Ω S11/S21 from 1 to 100 MHz, then draws the actual network. The model
 is NMOS DMN55D0UT with body tied to its external source. At 300.15 K and 12 V,
 100 kΩ/47 kΩ gate divider, 2.2 kΩ drain load and 1 kΩ source resistance:

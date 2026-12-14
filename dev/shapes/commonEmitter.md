@@ -1,13 +1,12 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Divider-biased common-emitter amplifier
 
-Open `commonEmitter.html` through a local server after `npm run build`.
+Open `examples/commonEmitter.html` through a local server after `npm run build`.
 The network follows the supplied `npn2.jpg` drawing, with demonstration values:
 12 V, 100 kΩ/22 kΩ base divider, 2.2 kΩ collector resistor, 1 kΩ emitter
 resistor, and four 10 nF capacitors. Nodes 1 and 5 are the two RF ports.
 
-`nodal()` determines bias before RF. `schematic(amplifier)` independently
-detects `commonEmitter`; it uses the network's original components and nodes.
+`nodal()` determines bias before RF. `schematic(amplifier, {shapes: ['commonEmitter']})` requests the amplifier layout; it uses the network's original components and nodes.
 The diagram shows the supply bypass (`c2`) separately from emitter bypass (`c3`).
 The voltage source and its Short termination sit to the right of the supply
 bypass. The upper rail is node 16 and has separate taps for the collector

@@ -1,5 +1,5 @@
 # nP website code-writing agent
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-13 -->
 
 ## Read this complete file first
 
@@ -272,10 +272,22 @@ result before another `.cas()` call. A completed network may be used as a
 component in a larger network with its declared external port order.
 There is no public `circuit()` constructor and no second DC netlist to write.
 
+Use one `cascade(...stages, options)` call when bias depends on downstream
+loads. Each chained `.cas()` call evaluates its own pair of two-ports.
+In updated standalone builds, `cascade(network, options)` retains an existing
+DC port drive for detection. Specify a new `analysis.dc` port and voltage to
+replace it. Repeat the intended drive explicitly when using older bundles.
+
 Current standalone builds validate connections before automatic DC bias or RF:
 frequency rows and positive finite Ro must match across all components. nodal()
 rejects dangling labels and duplicate output labels. Each output label must
 also occur on at least one component terminal.
+
+Use only `analysis`, `signal` and `inputPort` as top-level network options.
+Keep S matrices square, finite and the same size across frequencies. Match
+noise covariance rows to those frequencies and port counts. If the RF solver
+reports a singular matrix, inspect the indicated frequency for isolated loops
+or parallel ideal shorts. Older bundles may silently return invalid values.
 
 - A nodal component row is `[component, nodeForPort1, nodeForPort2, ...]`.
   Supply exactly one node label per actual port. Labels are finite numbers
@@ -1114,6 +1126,16 @@ parasitics; obtain data when needed.
 
 ## Schematic-description object and grammar
 
+In browser bundles supporting annotation options, supply a named array to
+`nP.schematic(network, { annotations })` for a nodal network or
+`nP.schematic(description, { annotations })` for a drawing object. Records
+can label nodes, point arrows toward terminals, enclose parts in rectangles,
+or mark measurement ports. In builds with group enclosures, a rectangle accepts
+`around: ['R1', 'R2', 'R3']` to enclose all three parts together. Repeated
+arrows can share a node and side on separate rows. Match existing port numbers to their electrical
+nodes. New measurement numbers add labels without changing the network.
+Drawing-object annotations also remain available inside the description.
+
 A plain drawing object contains `paths` and optional `annotations`
 (records). Name it before `var drawing = nP.schematic(description,{mount:drawingMount})`.
 In bundles supporting comma-form paths, use
@@ -1313,7 +1335,7 @@ No gate/drain breakdown, self-heating or trapping is modeled.
 
 Drawing descriptions can use '1 right J1=NJF[1,2,3] 1 2 3' or PJF without
 running a numerical constructor. MESFET has reference and NE760 records in updated bundles; HEMT supports ATF35143_DIE and ATF35143 models in updated bundles.
-Updated renderers detect commonSource or accept {shapes:['commonSource']}.
+Request the FET layout with {shapes:['commonSource']}.
 It covers self-bias with gate resistor to reference, drain load, V supply,
 AC-coupled ports and source resistance with separate R/C, combined sePaRC,
 or no bypass; supply bypass is optional. Both polarities retain G/D/S roles.
@@ -1463,16 +1485,14 @@ behavior. HBT captions select no new numerical behavior. Confirm even the reused
 in the supplied renderer; the drawing grammar never invokes constructors.
 
 A drawing returns `.svg` (DOM), `.svgText` (self-contained SVG), `.graph`,
-`.topology`, `.detected` (null for descriptions), `.error`. Save SVG is built in.
+`.topology`, `.detected` (always null in current bundles), `.error`. Save SVG is built in.
 Invalid input may return an error and null SVG without throwing. Do not alter
 the circuit to force a picture or present a partial drawing as success.
 
 Shapes: series, ladder, mesh, bridgedT, edgeCoupledFilter, branchline, powerDivider,
-powerCombiner, commonEmitter, commonSource, generic fallback. Shapes affect
-drawing geometry. Current renderers retry the generic layout if an automatically
-detected board cannot draw the circuit. An explicit shape request reports its
-own layout error.
-In a renderer with current ladder detection, a tee-led branch may connect
+powerCombiner, commonEmitter, commonSource, generic. Flat unrouted networks use generic layout unless the engineer supplies
+a shape or names groups. Explicit shape mismatches report an error.
+In the ladder shape, a tee-led branch may connect
 directly to a one-port termination such as `Short()` without a two-port shunt
 component. Current ladder boards also recognize a one-port main path that ends
 at a one-port termination and has at least one terminated tee branch. The
@@ -1482,7 +1502,7 @@ loops contains all the multi-terminal junctions, with at least three junctions.
 To request it, use
 `nP.schematic(network, {shapes: ['mesh'], mount})`. External leads route after
 internal connections.
-Current bundles detect commonEmitter automatically or accept
+Request the BJT layout with
 `var drawing = nP.schematic(network, {shapes: ['commonEmitter'], mount: drawingMount});`.
 It covers one NPN/PNP, a two-resistor base divider, a collector load,
 a grounded supply and two coupling capacitors. Current renderers recognize
@@ -1606,8 +1626,7 @@ NF or large-signal behavior. Existing nominal-temperature limitations apply.
 
 ### Detector shapes and measured schematic labels (newer renderer)
 
-Current standalone browser renderers detect diodeDetector and differentialDetector,
-or accept `nP.schematic(network,{shapes:['diodeDetector']})` and the corresponding
+Request `nP.schematic(network,{shapes:['diodeDetector']})` and the corresponding
 differentialDetector name. They have one RF input; the DC measurement uses
 internal nodes and does not need another RF port.
 

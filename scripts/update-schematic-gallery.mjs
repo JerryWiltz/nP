@@ -1,50 +1,47 @@
-// Modified: 2026-12-04
-import {lstatSync, readdirSync, readFileSync, writeFileSync} from 'node:fs';
-import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+// Modified: 2026-12-14
+import {readdirSync, readFileSync, writeFileSync} from 'node:fs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const galleryPath = path.join(root, 'dev', 'schematicGallery.html');
-const testsPath = path.join(root, 'engineeringTest');
-const gallery = readFileSync(galleryPath, 'utf8');
-const start = '    <!-- engineering-test-links:start -->\n';
-const end = '    <!-- engineering-test-links:end -->';
-const first = gallery.indexOf(start);
-const last = gallery.indexOf(end, first + start.length);
+const root = new URL('../examples/', import.meta.url);
+const index = new URL('index.html', root);
+const gallery = readFileSync(index, 'utf8');
 
-if (first === -1 || last === -1) {
-    throw new Error('Schematic gallery is missing its engineering test markers.');
+function escapeHtml(value) {
+    return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-const before = gallery.slice(0, first);
-const after = gallery.slice(last + end.length);
-const links = /<a\b[^>]*\shref=["']\.\.\/engineeringTest\/([^"'?#]+)[^"']*["']/gi;
-const listed = new Set(Array.from((before + after).matchAll(links), ([, url]) => decodeURIComponent(url)));
-const pages = readdirSync(testsPath, {recursive: true})
-    .filter(file => /\.html?$/i.test(file))
-    .filter(file => {
-        const name = path.join(testsPath, file);
-        return lstatSync(name).isFile() && /\bnP\.schematic\s*\(/.test(readFileSync(name, 'utf8'));
-    })
-    .map(file => file.split(path.sep).join('/'))
-    .filter(file => !listed.has(file))
-    .sort();
+function replaceList(html, key, content) {
+    const start = '    <!-- ' + key + ':start -->\n';
+    const end = '    <!-- ' + key + ':end -->';
+    const first = html.indexOf(start);
+    const last = html.indexOf(end, first + start.length);
+    if (first < 0 || last < 0) throw new Error('Missing gallery markers for ' + key);
+    return html.slice(0, first + start.length) + content + html.slice(last);
+}
 
-const entries = pages.map(file => {
-    const url = file.split('/').map(encodeURIComponent).join('/');
-    const label = file.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    return `        <li><a href="../engineeringTest/${url}">${label}</a></li>`;
-});
-const section = entries.length ? [
+const pages = readdirSync(root, {withFileTypes: true})
+    .filter(entry => entry.isFile() && /\.html?$/i.test(entry.name) && entry.name !== 'index.html')
+    .map(entry => entry.name)
+    .sort((a, b) => a.localeCompare(b, 'en', {numeric: true}));
+const manual = replaceList(replaceList(gallery, 'examples', ''), 'additional-schematics', '');
+const listed = new Set([...manual.matchAll(/href="([^"#]+\.html?)(?:#[^"]*)?"/gi)].map(match => match[1]));
+const entries = [], extra = [];
+for (const file of pages) {
+    const url = encodeURIComponent(file);
+    const html = readFileSync(new URL(url, root), 'utf8');
+    const title = html.match(/<title>([^<]+)<\/title>/i)?.[1].trim() || file;
+    const request = html.match(/<!--\s*Request:\s*([\s\S]*?)-->/)?.[1] || '';
+    const terms = new Set([...html.matchAll(/\bnP\.(\w+)|['"](s\d\d\w*|NF\w*|IP\w*)['"]/gi)].map(m => m[1] || m[2]));
+    const search = escapeHtml([...terms, request].join(' ').replace(/\s+/g, ' '));
+    entries.push(`      <li data-search="${search}"><a href="${url}">${escapeHtml(title)}</a> <small>${escapeHtml(file)}</small></li>`);
+    if (!listed.has(url) && /\bnP\.schematic\s*\(/.test(html)) {
+        extra.push(`        <li><a href="${url}">${escapeHtml(file)}</a></li>`);
+    }
+}
+const section = extra.length ? [
     '    <section id="additional-engineering-tests">',
-    '      <h2>Additional engineering tests</h2>',
-    '      <ul>',
-    ...entries,
-    '      </ul>',
-    '    </section>',
-    ''
+    '      <h2>Additional schematics</h2>',
+    '      <ul>', ...extra, '      </ul>', '    </section>', ''
 ].join('\n') : '';
-
-const updated = before + start + section + end + after;
-if (updated !== gallery) writeFileSync(galleryPath, updated);
-console.log(`Additional engineering test pages in the gallery: ${pages.length}`);
+const updated = replaceList(replaceList(gallery, 'examples', entries.join('\n') + '\n'), 'additional-schematics', section);
+if (updated !== gallery) writeFileSync(index, updated);
+console.log(`Indexed ${pages.length} examples and ${extra.length} additional schematics.`);

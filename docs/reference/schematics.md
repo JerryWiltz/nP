@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-13 -->
 
 <script setup>
 import { onMounted, ref } from 'vue'
@@ -51,7 +51,7 @@ This function draws an SVG in the browser and returns the drawing and its geomet
 | --- | --- |
 | A drawing object with `paths` and optional `annotations` | Draws the symbols and routes you describe. A drawing object needs no frequency grid or electrical analysis. |
 | An nPort from `nodal()` with route sentences or approach hints | Uses the network's electrical connections and your drawing directions. |
-| An nPort from `nodal()` with ordinary component rows or shape groups | Uses detected shapes, explicit shape guidance, or automatic layout. |
+| An nPort from `nodal()` with ordinary component rows or shape groups | Uses explicit shapes, named groups or generic layout, in that order. |
 | An nPort from `cascade()` or chained `.cas()` | Draws stages in order. Detail and block views control how completed stages appear. |
 | A single drawable nPort | Draws the component and its exposed ports. |
 | `{transmitter, circuit, receiver}` | Draws a signal path around a two-port cascade. The transmitter is a `mod()` result, and the optional receiver is a `demod()` result. |
@@ -167,13 +167,15 @@ These names select artwork in `paths`. A multiport symbol's node list follows it
 
 ## Annotations
 
-Use these objects in the drawing's `annotations` array. They add labels, arrows, and outlines to the SVG.
+Pass the same array to `nP.schematic(drawing, { annotations })` or `nP.schematic(network, { annotations })` for a network built with `nodal()`. The renderer also accepts annotations inside a drawing object and combines them with the options array.
+
+A port annotation can set the side and reference of an existing port on its assigned node. A new number marks a measurement port on an internal wire. For example, on a closed network with `['out']`, `{type: 'port', number: 1, node: 2, reference: 4}` marks the voltage between nodes 2 and 4. The electrical port count and analysis stay the same.
 
 | Type | Required fields after `type` | Optional fields |
 | --- | --- | --- |
 | `label` | `node`, `label` text | `position: 'above'`, `'below'`, `'left'`, or `'right'`. Default is automatic. |
-| `arrow` | `node`, `toward` as a component or terminal on that node, and `label` text | The same `position` choices. The arrow follows the wire toward the selected terminal. |
-| `rectangle` | `around` as a component designator | `style: 'solid'`, `'dotted'`, or `'dashed'`. Default is solid. `padding` defaults to 20 drawing units and accepts positive multiples of 10. `extendTo: {node: 4, segment: 'bottom'}` extends the lower edge to the bottom horizontal wire of that node. |
+| `arrow` | `node`, `toward` as a component or terminal on that node, and `label` text | The same `position` choices. The arrow follows the wire toward the selected terminal. Repeated arrows on the same side of a node can occupy separate rows. |
+| `rectangle` | `around` as a component designator or an array of designators to enclose together | `style: 'solid'`, `'dotted'`, or `'dashed'`. Default is solid. `padding` defaults to 20 drawing units and accepts positive multiples of 10. `extendTo: {node: 4, segment: 'bottom'}` extends the lower edge to the bottom horizontal wire of that node. |
 | `port` | `number` as a unique positive integer and `node` | `reference` as a different known node. `side: 'left'`, `'right'`, `'top'`, or `'bottom'` sets the label side. Default is based on the wire geometry. |
 
 ## Options
@@ -190,7 +192,7 @@ Use these objects in the drawing's `annotations` array. They add labels, arrows,
 | `significantDigits` | `3` | Formats numeric component captions. Use an integer from 1 through 15. |
 | `wireClearance` | `0` | Sets a minimum gap in drawing units between parallel runs of an explicitly routed open series chain. Use a finite nonnegative number. `0` uses ordinary spacing. |
 | `boxClearance` | `0` | Sets a minimum gap in drawing units between symbol bodies in drawing objects and routed nodal drawings. Use a finite nonnegative number. `0` uses ordinary spacing. |
-| `shapes` | Automatic | Chooses a whole-network shape or a list of shape sections for an unrouted network. |
+| `shapes` | Named groups or generic layout | Chooses a whole-network shape or a list of shape sections for an unrouted network. |
 | `junctions` | Automatic | Sets port 1 direction using entries such as `{component: tee, port1: 'south'}`. The component must identify one multiport occurrence. Accepts `north`, `east`, `south`, and `west`. |
 | `axes` | Automatic | Sets a straight two-terminal part's axis using entries such as `{component: r1, axis: 'vertical'}`. The original component object must identify one occurrence. Accepts `horizontal` and `vertical`. |
 | `flipVertical` | `false` | Reflects a board-based layout vertically. |
@@ -210,7 +212,7 @@ Pass a single name such as `{shapes: ['ladder']}`. For composed layouts, use an 
 | --- | --- |
 | `series`, `ladder` | A series run or a main run with shunt branches. |
 | `bridgedT`, `branchline`, `edgeCoupledFilter` | A bridged path, a branchline network, or an edge-coupled line arrangement. |
-| `powerDivider`, `powerCombiner` | Split or combine paths. Automatic detection uses the divider arrangement where both names match the same standalone topology. |
+| `powerDivider`, `powerCombiner` | Choose the split or combine view of the same connections. |
 | `commonEmitter`, `commonSource` | Supported transistor amplifier layouts. |
 | `diodeDetector`, `differentialDetector` | Supported loaded diode and detector/reference pair layouts. |
 | `mesh`, `generic` | Loop-oriented mesh or generic automatic layout. |
@@ -227,7 +229,7 @@ In cascade **detail** view, complete nodal stages can retain their internal rout
 | `svgText` | Self-contained SVG markup suitable for saving or editing. |
 | `graph` | Layout, placements, wires, external ports, labels, viewport, and board boxes where available. A partial route can appear in `graph.unresolvedRoutes` as `{node, terminals}`. A dashed wire is marked `provisional: true` in `graph.wires`. |
 | `topology` | The component and connection summary for the selected input. |
-| `detected` | Independently detected shape options or `null`. The option can be passed back to `schematic()`. |
+| `detected` | Always `null`. Retained for compatibility. |
 | `error` | `null` for a complete drawing or a usable partial preview. A rendering failure returns an `Error` and null `svg`, `svgText`, `graph`, and `topology`. The page displays an inline message. |
 
 **Fit drawing** scales the display to the available width. **Actual size** restores natural scale. **Copy as png** uses the browser clipboard when available. **Save SVG** exports `svgText`. A drawing or its export does not change the network's computed electrical results.
@@ -304,4 +306,4 @@ Save as `shunt-branch.html` alongside `nP.js`. Expect the capacitor below the ju
 </html>
 ```
 
-The REPL has runnable examples for [drawing annotations](../repl.md#example-schematic-authoring), [shape detection](../repl.md#example-schematic-shape-detection), and [grouped layouts with dot options](../repl.md#example-schematic-groups-and-dots).
+The REPL has runnable examples for [drawing annotations](../repl.md#example-schematic-authoring), [choosing a layout](../repl.md#example-schematic-shape-detection), and [grouped layouts with dot options](../repl.md#example-schematic-groups-and-dots).

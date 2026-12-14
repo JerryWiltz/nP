@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Bridged-T schematic guidance
 
-Open `bridgedT.html` for five networks using the same shape request:
+Open `examples/bridgedT.html` for five networks using the same shape request:
 
 ```js
 nP.schematic(network, {
@@ -29,6 +29,6 @@ The shared connection operation reserves upper tracks from actual component boun
 The same operations can draw connections below and shunts above by changing the data directions; a test exercises that arrangement under another board name. `interface: {from: [1], to: [2]}` also makes the board available to the shared node-bounded composition operation. The same board can be selected explicitly or detected from an unhinted complete network.
 
 
-## Blind detection
+## Layout selection
 
-The whole-network examples now omit shape hints and log `drawing.detected`. ORI uses the independently detected board; the equivalent explicit call remains valid. Any example composing several bounded sections keeps its explicit section list, because automatic composition detection is not enabled.
+The unrouted examples request `{shapes: ['bridgedT']}`. Route sentences specify their own layout.

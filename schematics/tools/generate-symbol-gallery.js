@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Modified: 2026-10-27
+// Modified: 2026-12-14
 'use strict';
 
 const fs = require('fs');
@@ -8,7 +8,7 @@ const {parseSymbol, resolveSchematicPaths} = require('./symbol-library');
 
 const {symbolRoot, repositoryRoot} = resolveSchematicPaths(__dirname);
 const templatePath = path.join(repositoryRoot, 'schematics/symbol-gallery.template.html');
-const galleryPath = path.join(repositoryRoot, 'dev/canonicalSymbols.html');
+const galleryPath = path.join(repositoryRoot, 'examples/canonicalSymbols.html');
 
 function gallerySources(template) {
   return [...template.matchAll(/\{\{SYMBOL:([a-z0-9-]+\.svg)\}\}/g)]

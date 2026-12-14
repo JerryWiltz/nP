@@ -1,11 +1,11 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
 
-test('network-only layout follows the ladder connectivity and places three shunts', () => {
+test('explicit ladder layout follows the ladder connectivity and places three shunts', () => {
     const tee1 = nP.Tee(), tee2 = nP.Tee(), tee3 = nP.Tee();
     const short = nP.Short(), open = nP.Open();
     const circuit = nP.nodal(
@@ -22,7 +22,7 @@ test('network-only layout follows the ladder connectivity and places three shunt
         [short, 8],
         ['out', 1, 11]
     );
-    const graph = schematicGraph(circuit);
+    const graph = schematicGraph(circuit, {shapes: ['ladder']});
     const topology = schematicTopology(circuit);
     assert.equal(graph.kind, 'rf-nodal');
     assert.equal(graph.shape, 'ladder');
@@ -192,7 +192,7 @@ test('node boundaries guide series then ladder in one reordered nodal network', 
     ]}), /section boundaries/);
 });
 
-test('automatic ladder detection accepts a direct termination beside a populated branch', () => {
+test('the ladder shape accepts a direct termination beside a populated branch', () => {
     function build(nodes, reverseRows) {
         const [a, b, c, d, e, f, g, h] = nodes;
         const rows = [
@@ -213,7 +213,7 @@ test('automatic ladder detection accepts a direct termination beside a populated
         [[41, 19, 87, 53, 12, 74, 30, 66], true]
     ]) {
         const circuit = build(nodes, reverseRows);
-        const graph = schematicGraph(circuit);
+        const graph = schematicGraph(circuit, {shapes: ['ladder']});
         assert.equal(graph.shape, 'ladder');
         assert.equal(graph.layout, 'ladder');
         assert.deepEqual(graph.externalPorts.map(port => port.node), [nodes[2], nodes[7]]);
@@ -237,7 +237,7 @@ test('automatic ladder detection accepts a direct termination beside a populated
     assert.deepEqual(guided.components.map(part => part.symbol), ['tee', 'resistor', 'short']);
 });
 
-test('one-port ladder detection arranges a biased resistor string with its short termination', () => {
+test('the one-port ladder shape arranges a biased resistor string with its short termination', () => {
     function build(nodes, reverseRows) {
         const [supply, series, input, supplyReturn, midpoint, load] = nodes;
         const rows = [
@@ -257,23 +257,22 @@ test('one-port ladder detection arranges a biased resistor string with its short
         [[41, 19, 87, 53, 12, 74], true]
     ]) {
         const circuit = build(nodes, reverseRows);
-        for (const options of [{}, {shapes: ['ladder']}]) {
-            const graph = schematicGraph(circuit, options);
-            assert.equal(graph.shape, 'ladder');
-            assert.equal(graph.pattern, 'one-port');
-            assert.equal(graph.layout, 'ladder');
-            assert.deepEqual(graph.crossings, []);
-            assert.deepEqual(graph.externalPorts.map(port => port.node), [nodes[2]]);
-            assert.deepEqual(graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
-                circuit._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
-            const resistors = graph.components.filter(part => part.symbol === 'resistor');
-            assert.equal(resistors.length, 2);
-            const resistorCenters = resistors.map(part => part.ports.reduce((sum, port) =>
-                sum + port.at[0], 0) / part.ports.length).sort((a, b) => a - b);
-            assert.ok(resistorCenters[0] < resistorCenters[1]);
-            assert.equal(new DOMParser().parseFromString(schematicSvg(circuit, options), 'image/svg+xml')
-                .getElementsByTagName('parsererror').length, 0);
-        }
+        const options = {shapes: ['ladder']};
+        const graph = schematicGraph(circuit, options);
+        assert.equal(graph.shape, 'ladder');
+        assert.equal(graph.pattern, 'one-port');
+        assert.equal(graph.layout, 'ladder');
+        assert.deepEqual(graph.crossings, []);
+        assert.deepEqual(graph.externalPorts.map(port => port.node), [nodes[2]]);
+        assert.deepEqual(graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
+            circuit._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
+        const resistors = graph.components.filter(part => part.symbol === 'resistor');
+        assert.equal(resistors.length, 2);
+        const resistorCenters = resistors.map(part => part.ports.reduce((sum, port) =>
+            sum + port.at[0], 0) / part.ports.length).sort((a, b) => a - b);
+        assert.ok(resistorCenters[0] < resistorCenters[1]);
+        assert.equal(new DOMParser().parseFromString(schematicSvg(circuit, options), 'image/svg+xml')
+            .getElementsByTagName('parsererror').length, 0);
     }
 });
 

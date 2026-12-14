@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-13
 // General graph operations for ORI's automatic board. No RF circuit patterns.
 import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
 import {separateComponents, compactComponents} from './schematicPlacementConstraints';
@@ -558,8 +558,12 @@ function alignAutomaticRuns(root, placements, graph, board, geometry, regions) {
     for (const terminals of graph.byNode.values()) for (const a of terminals) for (const b of terminals) {
         if (membership.get(a.index).level >= membership.get(b.index).level) continue;
         const [from, to] = flow[axis] > 0 ? [a.index, b.index] : [b.index, a.index];
+        // Region depth describes connectivity. Preserve turns and returns in the separated drawing.
+        const distance = separated[to].at[axis] - separated[from].at[axis];
+        if (distance <= 0) continue;
+        const gap = bounds[from][axis + 2] - bounds[to][axis] + board.clearance;
         state.minima[axis].push({a: from, b: to,
-            gap: Math.ceil((bounds[from][axis + 2] - bounds[to][axis] + board.clearance) / board.grid) * board.grid});
+            gap: Math.min(distance, Math.ceil(gap / board.grid) * board.grid)});
     }
     return compactComponents(state, entries, geometry, separated, board.origin, board.grid);
 }

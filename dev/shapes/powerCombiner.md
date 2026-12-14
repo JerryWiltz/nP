@@ -1,7 +1,7 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-14 -->
 # Power-combiner schematic guidance
 
-Open `powerCombiner.html` to compare four combiner networks:
+Open `examples/powerCombiner.html` to compare four combiner networks:
 
 - The transformer arrangement built from `trf()`, `trfAuto()`, and an isolation resistor across shared nodes.
 - An ideal two-way Wilkinson with quarter-wave lines at 2 GHz.
@@ -36,15 +36,15 @@ The reflected geometry uses the same component and wire boxes, terminal spacing,
 
 Both ideal examples retain matched ports, isolated input ports and reciprocal paths of magnitude 1/√2 between either input and the common port. This is the individual S-parameter path magnitude; coherent combining depends on both applied input signals and their phases.
 
-This shape covers the existing three-port transformer and single-stage Wilkinson arrangements. The combined example in `powerDivider.html` puts divider and combiner stages in one nodal network with shared isolation nodes. The generic splitter/combiner example in `../trf5Port.html` is retained as its separate baseline.
+This shape covers the existing three-port transformer and single-stage Wilkinson arrangements. The combined example in `examples/powerDivider.html` puts divider and combiner stages in one nodal network with shared isolation nodes. The generic splitter/combiner example in `../trf5Port.html` is retained as its separate baseline.
 
 
-## Blind detection
+## Layout selection
 
-Every drawing logs its independent `drawing.detected` result. The passive divider and combiner have the same topology and port numbering, so detection defaults to `{shapes: ['powerDivider']}`. The explicit combiner guidance still controls the reflected layout; it does not enter detection.
+The unrouted examples request `{shapes: ['powerCombiner']}`. Route sentences specify their own layout.
 
 ## Junction-only networks
 
-The final three drawings use `Tee()` with two `Tlin()` arms, `mtee()` with two `mlin()` arms, and `Tee4()` with three `Tlin()` arms. They use the same family name and need no isolation resistor. These are not matched or isolated divider designs. The divider page uses blind detection; the combiner page requests the reflected view.
+The final three drawings use `Tee()` with two `Tlin()` arms, `mtee()` with two `mlin()` arms, and `Tee4()` with three `Tlin()` arms. They use the same family name and need no isolation resistor. These are not matched or isolated divider designs. The divider page requests the divider view; the combiner page requests the reflected view.
 
 ORI reads common/branch roles from symbol metadata, traces all arms, measures their bounds and places balanced output tracks. The same operation supports `Tee5()` and future line-junction families declaring these roles. Arm chains may contain straight two-port components or upstream two-port network blocks; multiple-junction trees remain outside this variant. Each wire/corner box retains its electrical node, and the complete connection receives one numbered marker.

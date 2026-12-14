@@ -1,4 +1,4 @@
-// Modified: 2026-11-17
+// Modified: 2026-12-13
 import {complex} from '../../np-math/src/complex';
 
 function analogMode(mode) {
@@ -130,7 +130,7 @@ export function signalWithRows(template, rows) {
 	};
 }
 
-function copySignalData(value) {
+export function copySignalData(value) {
 	if (Array.isArray(value)) return value.map(copySignalData);
 	if (value && typeof value === 'object') {
 		if (typeof value.getR === 'function' && typeof value.getI === 'function') return complex(value.getR(), value.getI());

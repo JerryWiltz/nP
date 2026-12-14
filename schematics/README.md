@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-14 -->
 
 # Schematics
 
@@ -10,7 +10,7 @@ Every symbol terminal and interconnect wire point uses the shared 10-unit grid. 
 ## Contents
 
 - `symbol-catalog.json` maps every drawable public RF and digital API to a canonical SVG. It records alternate symbols where a component has more than one visual orientation. Its separate `sourceSymbols` mapping reserves the six source drawing names without declaring executable constructors. The `deviceSymbols` mapping similarly registers device artwork before its numerical constructor is implemented.
-- `symbol-gallery.template.html` fixes the vertical gallery order and placement. `tools/generate-symbol-gallery.js` inserts current canonical geometry into it and writes `dev/canonicalSymbols.html`.
+- `symbol-gallery.template.html` fixes the vertical gallery order and placement. `tools/generate-symbol-gallery.js` inserts current canonical geometry into it and writes `examples/canonicalSymbols.html`.
 - `runtime-symbol-layout.json` supplies body bounds, lead segments, and flow directions for the runtime subset. `tools/generate-runtime-symbols.js` reads each corresponding canonical SVG and generates `src/np-chart/src/schematicSymbols.js` with its exact geometry and port coordinates.
 - `symbols/` contains every canonical SVG at one level. The catalog identifies which constructors use each symbol and lists signal-flow symbols in `signalSymbols`. A digital block's numbered connectors describe diagram flow, not electrical nPort ports.
 - `shapes/previews/` contains printable visual references. Runtime shape boards such as `series`, `ladder`, and `branchline` live in `src/np-chart/src/schematicShapeBoards.js` and are read by `schematicBoardInterpreter.js` in that same directory.
@@ -60,13 +60,13 @@ The numerical constructors `V()` and `paV()` are listed under `constructors` in 
 
 The floating sources have terminal 1 above terminal 2. The shunt source has port 1 on the left and port 2 on the right. Voltage polarity is positive at terminal 1; current arrows point from terminal 2 toward terminal 1. The controlled-source captions identify their control relationship; the model will separately identify the sensed voltage or current. Reference captions are stripped when canonical body geometry is embedded in a circuit; instance labels and annotations will supply actual values and control names.
 
-Open `dev/canonicalSymbols.html#sources` to inspect the family. `V()` and `paV()` carry DC voltage-source descriptors and their declared incremental S/noise models. `I` and the controlled sources have no numerical behavior yet. Drawing syntax such as `Vin=V` continues to select geometry directly without executing a constructor; see [Schematic authoring language](../developmentDocs/schematics/schematicLanguage.md) and `dev/schematicAuthoring.html`. Future numerical sources must provide DC models and preserve canonical terminal orientation without embedding SVG geometry in their implementation.
+Open `examples/canonicalSymbols.html#sources` to inspect the family. `V()` and `paV()` carry DC voltage-source descriptors and their declared incremental S/noise models. `I` and the controlled sources have no numerical behavior yet. Drawing syntax such as `Vin=V` continues to select geometry directly without executing a constructor; see [Schematic authoring language](../developmentDocs/schematics/schematicLanguage.md) and `examples/schematicAuthoring.html`. Future numerical sources must provide DC models and preserve canonical terminal orientation without embedding SVG geometry in their implementation.
 
 ## Device artwork
 
 `constructors.NPN` maps both `nP.NPN()` and the drawing name `NPN` to [symbols/npn.svg](symbols/npn.svg). It is a three-terminal bipolar symbol: 1 base, 2 collector, 3 emitter, with an outward emitter arrow. Its ports and visible pins use the same grid and dimensions as the rest of the library.
 
-Open [the device-artwork gallery section](../dev/canonicalSymbols.html#devices) to inspect it. Drawing input can select the artwork without constructing a transistor:
+Open [the device-artwork gallery section](../examples/canonicalSymbols.html#devices) to inspect it. Drawing input can select the artwork without constructing a transistor:
 
 ```js
 var transistorSchematic = {
@@ -81,7 +81,7 @@ var transistorDrawing = nP.schematic(transistorSchematic);
 
 Run `npm run schematics:build` from the repository root after changing the documentation drawing specifications in `tools/generate-linear-schematics.js`, `tools/generate-nodal-schematics.js`, or `tools/generate-vna-receivers.js`. It writes the 13 published drawings' JSON descriptions and self-contained SVGs. The three authoring fixtures (`series-resistor`, `two-series-resistors`, and `waveform-fft`) remain editable directly and use the individual compose command above.
 
-Run `npm run schematics:check` to recompose all 16 drawings from their JSON and current canonical symbols, validate the SVGs, and verify that live documentation image references resolve. The Guide's Wilkinson, Pi attenuator, C-L-C, and edge-coupled drawings are linked from `docs/circuit-examples.md`. REPL examples generate drawings at runtime with `nP.schematic()`; they do not use a static SVG map or inventory.
+Run `npm run schematics:check` to recompose all 16 drawings from their JSON and current canonical symbols, validate the SVGs, and verify that live documentation image references resolve. The Guide's Wilkinson, Pi attenuator, C-L-C, and edge-coupled drawings are linked from `docs/guide/circuit-examples.md`. REPL examples generate drawings at runtime with `nP.schematic()`; they do not use a static SVG map or inventory.
 
 The validator cannot infer whether the chosen topology matches an engineering sketch or nP code. Compare all three, then inspect the rendered SVG for text and stroke collisions before using it in a note. The tools do not open a browser.
 

@@ -1,11 +1,8 @@
-// Modified: 2026-11-19
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic';
-import {detectSchematicShapes} from '../src/np-chart/src/schematicShapeDetector';
-import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
-import {symbolForSchematicEntry} from '../src/np-chart/src/nodalBlockSymbol';
 
 function amplifier({emitter = 'split', supplyBypass = true, collectorCommon = 'output', railOrder = 'collectorFirst', pnp = false, reordered = false, grouped = false} = {}) {
     const g = nP.global();
@@ -51,10 +48,6 @@ function amplifier({emitter = 'split', supplyBypass = true, collectorCommon = 'o
     return nP.nodal(...rows, ['out', ...(reordered ? [110, 138] : [1, 5])]);
 }
 
-const detectionGeometry = {symbol: symbolForSchematicEntry,
-    placement() { throw new Error('Detection must not place symbols.'); },
-    bounds() { throw new Error('Detection must not calculate layout.'); }};
-
 function assertConnected(graph) {
     for (const node of graph.nodes) {
         const ends = graph.components.flatMap(part => part.ports).concat(graph.externalPorts)
@@ -96,17 +89,14 @@ function assertConnected(graph) {
 
 for (const emitter of ['split', 'combined', 'resistor']) for (const supplyBypass of [true, false]) {
     for (const collectorCommon of ['output', 'supply']) for (const railOrder of supplyBypass ? ['collectorFirst', 'sourceFirst'] : ['sourceFirst']) {
-        test(`commonEmitter detects ${emitter}, supply bypass ${supplyBypass}, collector common ${collectorCommon}, ${railOrder}`, () => {
+        test(`commonEmitter places ${emitter}, supply bypass ${supplyBypass}, collector common ${collectorCommon}, ${railOrder}`, () => {
             const network = amplifier({emitter, supplyBypass, collectorCommon, railOrder});
             const before = JSON.stringify(network);
             assert.equal(network.operatingPoint.converged, true);
             const point = network.operatingPoint.components.find(part => part.qPoint).qPoint;
             assert.ok(Math.abs(point.ic - 0.0013077639633126996) < 1e-12);
-            assert.deepEqual(detectSchematicShapes(network, schematicShapeBoards, detectionGeometry), {shapes: ['commonEmitter']});
-            const graph = schematicGraph(network);
-            const guided = schematicGraph(network, {shapes: ['commonEmitter']});
+            const graph = schematicGraph(network, {shapes: ['commonEmitter']});
             assert.equal(graph.shape, 'commonEmitter');
-            assert.deepEqual(graph, guided);
             assert.equal(graph.components.length, network._schematic.components.length);
             graph.components.forEach((part, index) => {
                 assert.deepEqual(part.ports.map(port => port.node), network._schematic.components[index].nodes);
@@ -170,17 +160,17 @@ test('the two ideal supply-tee groupings retain the same DC bias and RF/noise re
 
 test('commonEmitter preserves renamed nodes, row order and reused templates', () => {
     const network = amplifier({reordered: true});
-    const graph = schematicGraph(network);
+    const graph = schematicGraph(network, {shapes: ['commonEmitter']});
     assert.equal(graph.shape, 'commonEmitter');
     assertConnected(graph);
     assert.deepEqual(graph.externalPorts.map(port => port.node), [110, 138]);
     assert.equal(schematicTopology(network).connections.flatMap(connection => connection.externalPorts).length, 2);
-    assert.match(schematicSvg(network), /<svg/);
+    assert.match(schematicSvg(network, {shapes: ['commonEmitter']}), /<svg/);
 });
 
 test('commonEmitter draws PNP polarity and supports whole-board reflection', () => {
     const network = amplifier({pnp: true});
-    const graph = schematicGraph(network);
+    const graph = schematicGraph(network, {shapes: ['commonEmitter']});
     assert.equal(graph.shape, 'commonEmitter');
     assert.equal(graph.components.filter(part => part.symbol === 'pnp').length, 1);
     const reflected = schematicGraph(network, {shapes: ['commonEmitter'], flipVertical: true});
@@ -204,7 +194,6 @@ test('commonEmitter matching rejects changed device terminals, source polarity a
         if (change === 'terminals') root.components.find(entry => entry.part.symbol === 'npn').nodes.reverse();
         if (change === 'source') root.components.find(entry => entry.part.symbol === 'voltage-source').nodes.reverse();
         if (change === 'extra') root.components.push({part: nP.R(10)._schematic, nodes: [1000, 1001]});
-        assert.equal(detectSchematicShapes({_schematic: root}, {commonEmitter: schematicShapeBoards.commonEmitter}, detectionGeometry), null);
         assert.throws(() => schematicGraph({_schematic: root}, {shapes: ['commonEmitter']}), /does not match/i);
     }
 });

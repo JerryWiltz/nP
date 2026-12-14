@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-14 -->
 # Weak-signal RF detection
 
 Measurement tables support the common [output-unit map](outputUnits.md):
@@ -189,6 +189,6 @@ retain the deck options, averaging windows and simulator version. The source
 card's TNOM is 27 °C. See `schottky-detector-reference.js` for executed cases
 and tolerances; these references are simulator outputs, not values from nP.
 
-The browser harness [schottkyDetector](../../dev/schottkyDetector.html) plots
+The browser harness [schottkyDetector](../../examples/schottkyDetector.html) plots
 single-diode and differential DC changes over available power. It makes no
 claim about a packaged detector's measured sensitivity.

@@ -3,7 +3,7 @@
   "description": "Guide REPL example diodes-and-active-components: Amplifier stage.",
   "domain": "rf",
   "source": {
-    "file": "docs/diodes-and-active-components.md",
+    "file": "docs/guide/diodes-and-active-components.md",
     "result": "amp2",
     "combination": "nP.cascade(amp2)",
     "exampleId": "diodes-and-active-components"

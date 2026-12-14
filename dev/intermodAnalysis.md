@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-14 -->
 # Gupta matrices and intermodulation analysis
 
 This note uses a six-variable attenuator-amplifier network to develop nP's
@@ -14,7 +14,7 @@ the network. A linear S-matrix alone cannot create them. Full harmonic
 balance and time-domain/FFT analysis are other approaches, retained in
 Appendices A and B rather than in the one-pass development.
 
-The [`intermodAnalysis.html`](intermodAnalysis.html) harness sweeps the first tone from 1 to 2 GHz with 1 MHz spacing to the second tone. Section 7.1 below uses a single 1.0/1.1 GHz pair to make the generated frequencies easy to enumerate.
+The [`examples/intermodAnalysis.html`](../examples/intermodAnalysis.html) harness sweeps the first tone from 1 to 2 GHz with 1 MHz spacing to the second tone. Section 7.1 below uses a single 1.0/1.1 GHz pair to make the generated frequencies easy to enumerate.
 
 ## 1–3. Shared connection-scattering derivation
 

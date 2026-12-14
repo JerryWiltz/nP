@@ -1,12 +1,9 @@
-// Modified: 2026-11-13
+// Modified: 2026-12-13
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {schematicGraph, schematicTopology} from '../src/np-chart/src/schematic';
 import {schematicSymbols} from '../src/np-chart/src/schematicSymbols';
-import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
-import {detectSchematicShapes} from '../src/np-chart/src/schematicShapeDetector';
-import {symbolForSchematicEntry} from '../src/np-chart/src/nodalBlockSymbol';
 
 function junctionNetwork(tee, extended = false) {
     const count = Math.sqrt(tee.spars[0].length - 1);
@@ -51,12 +48,10 @@ function assertWired(graph) {
 }
 
 for (const constructor of [nP.Tee, nP.mtee, nP.Tee4, nP.Tee5]) {
-    test(`${constructor.name}: automatic junction divider and reflected combiner preserve wiring`, () => {
+    test(`${constructor.name}: explicit junction divider and reflected combiner preserve wiring`, () => {
         const circuit = junctionNetwork(constructor(), true);
         const original = JSON.stringify(circuit._schematic);
-        const detected = detectSchematicShapes(circuit, schematicShapeBoards, {symbol: symbolForSchematicEntry});
-        assert.deepEqual(detected, {shapes: ['powerDivider']});
-        const divider = schematicGraph(circuit);
+        const divider = schematicGraph(circuit, {shapes: ['powerDivider']});
         const combiner = schematicGraph(circuit, {shapes: ['powerCombiner']});
         assert.equal(divider.pattern, 'junction');
         assert.equal(combiner.pattern, 'junction');
@@ -83,8 +78,8 @@ test('junction recognition follows metadata rather than a constructor or symbol-
     tee._schematic = {...tee._schematic, constructor: 'futureJunction', symbol: name};
     try {
         const circuit = junctionNetwork(tee);
-        assert.equal(schematicGraph(circuit).pattern, 'junction');
-        assertWired(schematicGraph(circuit));
+        assert.equal(schematicGraph(circuit, {shapes: ['powerDivider']}).pattern, 'junction');
+        assertWired(schematicGraph(circuit, {shapes: ['powerDivider']}));
     } finally {
         delete schematicSymbols[name];
     }
@@ -92,7 +87,7 @@ test('junction recognition follows metadata rather than a constructor or symbol-
 
 test('bare junctions and upstream two-port network blocks need no isolation resistor', () => {
     const bare = nP.nodal([nP.Tee(), 1, 2, 3], ['out', 1, 2, 3]);
-    assertWired(schematicGraph(bare));
+    assertWired(schematicGraph(bare, {shapes: ['powerDivider']}));
     const block = nP.nodal([nP.R(50), 1, 2], ['out', 1, 2]);
     const circuit = nP.nodal(
         [nP.R(1), 1, 9],
@@ -101,7 +96,7 @@ test('bare junctions and upstream two-port network blocks need no isolation resi
         [block, 3, 5],
         ['out', 1, 4, 5]
     );
-    const graph = schematicGraph(circuit);
+    const graph = schematicGraph(circuit, {shapes: ['powerDivider']});
     assert.equal(graph.pattern, 'junction');
     assert.equal(graph.components.filter(part => part.symbol === 'nodal').length, 2);
     assertWired(graph);
@@ -122,16 +117,15 @@ test('variable junction interfaces compose with grouped series arms and a combin
     assertWired(graph);
 });
 
-test('unclaimed parts and turning arms are not falsely detected as the straight fan board', () => {
+test('unclaimed parts and turning arms are rejected by the straight fan board', () => {
     const turning = nP.nodal(
         [nP.Tee(), 1, 2, 3],
         [nP.mbend(), 2, 4],
         [nP.R(50), 3, 5],
         ['out', 1, 4, 5]
     );
-    assert.equal(detectSchematicShapes(turning, schematicShapeBoards, {symbol: symbolForSchematicEntry}), null);
     assert.throws(() => schematicGraph(turning, {shapes: ['powerDivider']}), /does not match/);
     const unrelated = junctionNetwork(nP.Tee());
     unrelated._schematic.components.push({part: nP.R(50)._schematic, nodes: [100, 101]});
-    assert.equal(detectSchematicShapes(unrelated, schematicShapeBoards, {symbol: symbolForSchematicEntry}), null);
+    assert.throws(() => schematicGraph(unrelated, {shapes: ['powerDivider']}), /does not match/);
 });

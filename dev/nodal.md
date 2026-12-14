@@ -1,7 +1,7 @@
-<!-- Modified: 2026-10-27 -->
+<!-- Modified: 2026-12-14 -->
 # Nodal Connection Development
 
-This analysis compares series and parallel nodal connections of the same two-port component. It is converted from `dev/nodal.html`.
+This analysis compares series and parallel nodal connections of the same two-port component. It is converted from `examples/nodal.html`.
 
 ```npjs
 var g = nP.global;

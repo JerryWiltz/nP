@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-27 -->
+<!-- Modified: 2026-12-14 -->
 # JFET models
 
 `NJF(options)` and `PJF(options)` return floating three-terminal nPorts in **gate,
@@ -125,6 +125,6 @@ The `commonSource` board supports self-bias with a gate return resistor,
 drain load, AC-coupled ports, source resistance with optional split or combined
 bypass, and optional supply bypass. Both polarities share terminal roles.
 Divider-biased three-terminal FET stages also share the general divider-amplifier board. Common gate/drain, independent-body amplifier boards and multiple-device boards remain future work.
-See [commonSource.html](../../dev/shapes/commonSource.html). The shape declares
+See [commonSource.html](../../examples/commonSource.html). The shape declares
 organization; the shared relational engine chooses U-turn side from constraints
 and measured geometry, with no corrective offsets or stretched leads.

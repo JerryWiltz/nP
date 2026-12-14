@@ -3,7 +3,7 @@
   "description": "Guide REPL example circuit-examples: Pi attenuator.",
   "domain": "rf",
   "source": {
-    "file": "docs/circuit-examples.md",
+    "file": "docs/guide/circuit-examples.md",
     "result": "attenuator",
     "combination": "nP.nodal(..., ['out', 1, 7])",
     "exampleId": "circuit-examples"
