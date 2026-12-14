@@ -68,7 +68,10 @@
   "overrides": {
     "vite": "6.4.5",
     "postcss": "8.5.25",
-    "nanoid": "3.3.18"
+    "nanoid": "3.3.18",
+    "markdown-it-mathjax3": {
+      "css-what": "8.1.0"
+    }
   },
   "description": "JavaScript RF and microwave n-port analysis with S-parameters, microstrip models, and SVG visualization",
   "repository": {
