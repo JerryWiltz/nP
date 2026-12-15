@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>DC current through a one-port resistor network</title>
+    <script src="../dist/nP.js"></script>
+</head>
+<body>
+    <script>
+        nP.global.fList = [1e9];
+
+        var source = nP.V(75);
+        var r1 = nP.R(75 / 2);
+        var r2 = nP.R(75 / 2);
+        var sourceGround = nP.Short();
+        var loadShort = nP.Short();
+
+        var network = nP.nodal(
+            ['V1', source, 3, 4, 'junction 3 down V1.1'],
+            ['S1', sourceGround, 4, 'S1.1 up V1.2'],
+            ['R1', r1, 3, 5, 'R1.1 left port 1'],
+            ['R2', r2, 5, 6, 'R2.1 left R1.2'],
+            ['S2', loadShort, 6, 'S2.1 left R2.2'],
+            ['out', 3],
+            {analysis: {dc: true}}
+        );
+
+        var ladderDrawing = nP.schematic(network, {containerId: 'one-port-supply'});
+
+        var current = network.out('i1', {component: r1, label: 'R1'});
+        nP.lineTable({inputTable: [current], metricPrefix: 'none'});
+
+        var onePortMagnitude = network.out('s11mag', {units: {frequency: 'GHz'}});
+        nP.lineTable({inputTable: [onePortMagnitude], title: 'One-port resistor network |S11|', metricPrefix: 'none'});
+    </script>
+
+    <h2 id="series-two-port">Two resistors as an ordinary series two-port</h2>
+
+    <script>
+        var r3 = nP.R(75 / 2);
+        var r4 = nP.R(75 / 2);
+        var seriesNetwork = nP.nodal(
+            ['R1', r3, 1, 2, 'R1.1 left port 1'],
+            ['R2', r4, 2, 3, 'R2.1 left R1.2'],
+            ['out', 1, 3]
+        );
+
+        var seriesDrawing = nP.schematic(seriesNetwork);
+
+        var seriesMagnitudes = seriesNetwork.out('s11mag', 's21mag', {units: {frequency: 'GHz'}});
+        nP.lineTable({inputTable: [seriesMagnitudes], title: 'Series resistors |S11| and |S21|', metricPrefix: 'none'});
+    </script>
+</body>
+</html>

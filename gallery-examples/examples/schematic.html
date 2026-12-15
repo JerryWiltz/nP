@@ -1,0 +1,479 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schematic development</title>
+  <script src="../dist/nP.js"></script>
+  <style>
+    a:any-link { color: #13558d; }
+    body {
+      margin: 0;
+      padding: 24px;
+      color: #202020;
+      background: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    section {
+      margin: 24px 0;
+      padding: 16px 0;
+      border-top: 1px solid #ccc;
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0 0 12px;
+    }
+
+    h2 {
+      font-size: 18px;
+    }
+
+    pre {
+      overflow-x: auto;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Schematic development</h1>
+  <p>Open <strong>Paths</strong> to see each drawing’s component rows, wire routes, and external port order.</p>
+  <p><a href="#series-then-ladder">Series path and ladder</a> ·
+    <a href="#branch-series-top">Branchline with a resistor</a> ·
+    <a href="#branchline-two-cell">Two-cell branchline</a> ·
+    <a href="#branchline-microstrip">Microstrip branchline</a> ·
+    <a href="#ring-with-chord">Ring with a cross bridge</a></p>
+  <div id="cases"></div>
+  <script>
+    var examples = [
+      {
+        id: 'parallel-resistors',
+        title: 'Two parallel resistors',
+        paths: [
+          'R1, R(50 Ω) 1 2, R1.1 left port 1, R1.2 right port 2',
+          'R2, R(100 Ω) 1 2, R2.1 left corner up junction 1, R2.2 right corner up junction 2',
+          ['out', 1, 2]
+        ]
+      },
+
+      {
+        id: 'three-port-divider',
+        title: 'Three-port tee divider',
+        paths: [
+          'T1, Tee 1 2 3, T1.2 up corner right TL1.1',
+          'TL1, Tlin(50 Ω, 25 mm) 2 4, TL1.2 right port 2',
+          'TL2, Tlin(75 Ω, 25 mm) 3 5, TL2.1 left corner up T1.3',
+          ['out', 1, 4, 5]
+        ]
+      },
+
+      {
+        id: 'two-branch-loop',
+        title: 'Two-resistor loop',
+        paths: [
+          'R1, R(50 Ω) 1 4, R1.1 left port 1, R1.2 right port 2',
+          'R2, R(100 Ω) 1 4, R2.1 left corner up junction 1, R2.2 right corner up junction 4',
+          ['out', 1, 4]
+        ]
+      },
+
+      {
+        id: 'series-resistors',
+        title: 'Two resistors in series',
+        paths: [
+          'R1, R(25 Ω) 1 2, R1.1 left port 1',
+          'R2, R(75 Ω) 2 3, R2.1 left R1.2',
+          ['out', 1, 3]
+        ]
+      },
+
+      {
+        id: 'series-then-ladder',
+        title: 'Series path feeding a ladder',
+        paths: [
+          'R1, R(50 Ω) 1 27, R1.1 left port 1',
+          'R2, R(75 Ω) 27 4, R2.1 left R1.2, R2.2 right TL1.1',
+          'TL1, Tlin(50 Ω, 10 mm) 4 11',
+          'C1, C(1 pF) 4 7, junction 4 down C1.1',
+          'S1, Short 7, S1.1 up C1.2',
+          ['out', 1, 11]
+        ]
+      },
+
+      {
+        id: 'rc-low-pass',
+        title: 'RC low-pass with a shunt branch',
+        paths: [
+          'R1, R(50 Ω) 1 2, R1.1 left port 1, R1.2 right port 2',
+          'C1, C(1 pF) 2 5, junction 2 down C1.1',
+          'S1, Short 5, S1.1 up C1.2',
+          ['out', 1, 2]
+        ]
+      },
+
+      {
+        id: 'pi-filter',
+        title: 'C-L-C pi filter',
+        paths: [
+          'L1, L(5 nH) 1 7, L1.1 left port 1, L1.2 right port 2',
+          'C1, C(1 pF) 1 4, junction 1 down C1.1',
+          'S1, Short 4, S1.1 up C1.2',
+          'C2, C(1 pF) 7 8, junction 7 down C2.1',
+          'S2, Short 8, S2.1 up C2.2',
+          ['out', 1, 7]
+        ]
+      },
+
+      {
+        id: 'rlc-cascade',
+        title: 'R-L-C cascade',
+        paths: [
+          'R1, R(25 Ω) 1 2, R1.2 right L1.1',
+          'L1, L(5 nH) 2 3, L1.2 right C1.1',
+          'C1, C(1 pF) 3 4, C1.2 right port 2',
+          ['out', 1, 4]
+        ]
+      },
+
+      {
+        id: 'bend-path',
+        title: 'Path with a microstrip bend',
+        paths: [
+          'R1, R(50 Ω) 1 2, R1.2 right B1.1',
+          'B1, mbend 2 3, B1.2 down L1.1',
+          'L1, L(5 nH) 3 4, L1.2 down port 2',
+          ['out', 1, 4]
+        ]
+      },
+
+      {
+        id: 'three-lanes',
+        title: 'Three distinct parallel lanes',
+        paths: [
+          'R1, R(50 Ω) 1 8, junction 1 down corner right R1.1, R1.2 right corner up junction 8, junction 1 left port 1, junction 8 right port 2',
+          'L1, L(5 nH) 1 8, junction 1 right L1.1, L1.2 right junction 8',
+          'C1, C(1 pF) 1 8, junction 1 up corner right C1.1, C1.2 right corner down junction 8',
+          ['out', 1, 8],
+        ]
+      },
+
+      {
+        id: 'four-lanes',
+        title: 'Four distinct parallel lanes',
+        paths: [
+          'R2, R(50 Ω) 1 10, R2.1 left port 1, R2.2 right port 2',
+          'R1, R(25 Ω) 1 10, junction 1 up corner right R1.1, R1.2 right corner down junction 10',
+          'L1, L(5 nH) 1 10, junction 1 down corner right L1.1, L1.2 right corner up junction 10',
+          'C1, C(1 pF) 1 10, junction 1 down corner right C1.1, C1.2 right corner up junction 10',
+          ['out', 1, 10],
+          ['R1', 'R2', 'L1', 'C1', 'alignX']
+        ]
+      },
+
+      {
+        id: 'wilkinson-divider',
+        title: 'Wilkinson power divider',
+        paths: [
+          'T1, Tee 1 2 3, T1.2 up corner right TL1.1, T1.3 down corner right TL2.1',
+          'TL1, Tlin(70.7 Ω, 25 mm) 2 7, TL1.2 right port 2',
+          'TL2, Tlin(70.7 Ω, 25 mm) 3 9, TL2.2 right port 3',
+          'R1, R(100 Ω) 7 9, junction 7 down R1.1, junction 9 up R1.2',
+          ['out', 1, 7, 9],
+        ]
+      },
+
+      {
+        id: 'coupled-line',
+        title: 'Four-port coupled line',
+        paths: [
+          'CL1, Tclin(100 / 30 Ω, 37.3 mm) 1 2 3 4, CL1.1 left port 1',
+          ['out', 1, 2, 3, 4]
+        ]
+      },
+
+      {
+        id: 'coupler-fixture',
+        title: 'Coupler with two terminations',
+        paths: [
+          'CL1, Coupler180 1 2 3 4, CL1.1 left port 1',
+          'R1, R(50 Ω) 2 5, R1.1 left CL1.2',
+          'LD1, Load 3, LD1.1 left CL1.3',
+          'LD2, Load 4, LD2.1 right CL1.4',
+          ['out', 1, 5]
+        ]
+      },
+
+      {
+        id: 'rc-high-pass',
+        title: 'RC high-pass with a shunt branch',
+        paths: [
+          'C1, C(1 pF) 1 2, C1.1 left port 1, C1.2 right port 2',
+          'R1, R(50 Ω) 2 5, junction 2 down R1.1',
+          'S1, Short 5, S1.1 up R1.2',
+          ['out', 1, 2],
+        ]
+      },
+
+      {
+        id: 'rl-shunt',
+        title: 'Series R with a shunt inductor',
+        paths: [
+          'R1, R(50 Ω) 1 2, R1.1 left port 1, R1.2 right port 2',
+          'L1, L(5 nH) 2 5, junction 2 down L1.1',
+          'S1, Short 5, S1.1 up L1.2',
+          ['out', 1, 2],
+        ]
+      },
+
+      {
+        id: 'two-shunt-ladder',
+        title: 'Two-shunt L-C ladder',
+        paths: [
+          'R1, R(20 Ω) 1 2, R1.2 right L1.1',
+          'L1, L(5 nH) 2 6, L1.2 right R2.1',
+          'R2, R(20 Ω) 6 10',
+          'C1, C(1 pF) 2 5, junction 2 down C1.1',
+          'S1, Short 5, S1.1 up C1.2',
+          'C2, C(2 pF) 6 9, junction 6 down C2.1',
+          'S2, Short 9, S2.1 up C2.2',
+          ['out', 1, 10]
+        ]
+      },
+
+      {
+        id: 't-attenuator',
+        title: 'Resistive T attenuator',
+        paths: [
+          'R1, R(25 Ω) 1 2, R1.1 left port 1, R1.2 right R3.1',
+          'R3, R(25 Ω) 2 6',
+          'R2, R(100 Ω) 2 5, junction 2 down R2.1',
+          'S1, Short 5, S1.1 up R2.2',
+          ['out', 1, 6],
+        ]
+      },
+
+      {
+        id: 'pi-attenuator',
+        title: 'Resistive pi attenuator',
+        paths: [
+          'R2, R(25 Ω) 1 7, R2.1 left port 1, R2.2 right port 2',
+          'R1, R(100 Ω) 1 4, junction 1 down R1.1',
+          'S1, Short 4, S1.1 up R1.2',
+          'R3, R(100 Ω) 7 8, junction 7 down R3.1',
+          'S2, Short 8, S2.1 up R3.2',
+          ['out', 1, 7],
+        ]
+      },
+
+      {
+        id: 'four-port-star',
+        title: 'Four-port resistor star',
+        paths: [
+          'X1, Tee4 1 2 3 4, X1.2 up corner right R1.1',
+          'R1, R(25 Ω) 2 5, R1.2 right port 2',
+          'R2, R(50 Ω) 3 6, R2.1 left X1.3',
+          'R3, R(75 Ω) 4 7, R3.1 left corner up X1.4',
+          ['out', 1, 5, 6, 7]
+        ]
+      },
+
+      {
+        id: 'five-port-star',
+        title: 'Five-port resistor star',
+        paths: [
+          'X1, Tee5 1 2 3 4 5, X1.2 up corner right R1.1',
+          'R1, R(25 Ω) 2 6, R1.2 right port 2',
+          'R2, R(50 Ω) 3 7, R2.1 left X1.3',
+          'R3, R(75 Ω) 4 8, R3.1 left X1.4',
+          'R4, R(100 Ω) 5 9, R4.1 left corner up X1.5',
+          ['out', 1, 6, 7, 8, 9]
+        ]
+      },
+
+      {
+        id: 'two-coupler-fixture',
+        title: 'Two couplers and four loads',
+        paths: [
+          'CL1, Coupler180 1 2 3 4, CL1.1 left port 1',
+          'CL2, Coupler180 2 5 6 7, CL2.1 left CL1.2, CL2.1 mirror',
+          'LD1, Load 3, LD1.1 up corner left CL1.3',
+          'LD2, Load 4, LD2.1 up corner right CL1.4',
+          'LD3, Load 6, LD3.1 down corner left CL2.3',
+          'LD4, Load 7, LD4.1 down corner right CL2.4',
+          ['out', 1, 5]
+        ]
+      },
+
+      {
+        id: 'unequal-line-star',
+        title: 'Unequal transmission-line star',
+        paths: [
+          'T1, Tee 1 2 3, T1.3 down corner right TL2.1',
+          'TL1, Tlin(35 Ω, 20 mm) 2 4, TL1.1 left corner down T1.2',
+          'TL2, Tlin(50 Ω, 40 mm) 3 5, TL2.2 right port 2',
+          'TL3, Tlin(75 Ω, 60 mm) 4 6, TL3.1 left TL1.2',
+          ['out', 1, 5, 6]
+        ]
+      },
+
+      {
+        id: 'branch-series-top',
+        title: 'Branch ring with a series resistor',
+        paths: [
+          'TL1, Tlin(35.35 Ω, 25 mm) 1 13, junction 1 right TL1.1, TL1.2 right R1.1, junction 1 left port 1',
+          'R1, R(10 Ω) 13 4, R1.2 right junction 4, junction 4 right port 2',
+          'TL2, Tlin(50 Ω, 25 mm) 1 9, junction 1 down TL2.1, TL2.2 down junction 9, junction 9 left port 4',
+          'TL3, Tlin(50 Ω, 25 mm) 4 12, junction 4 down TL3.1, TL3.2 down junction 12, junction 12 right port 3',
+          'TL4, Tlin(35.35 Ω, 25 mm) 9 12, junction 9 right TL4.1, TL4.2 right junction 12',
+          ['out', 1, 4, 12, 9],
+        ]
+      },
+
+      {
+        id: 'branch-series-opposite',
+        title: 'Branch ring with opposite resistors',
+        paths: [
+          'TL1, Tlin(35.35 Ω, 25 mm) 1 13, junction 1 right TL1.1, TL1.2 right R1.1, junction 1 left port 1',
+          'R1, R(10 Ω) 13 4, R1.2 right junction 4, junction 4 right port 2',
+          'TL2, Tlin(50 Ω, 25 mm) 1 9, junction 1 down TL2.1, TL2.2 down junction 9, junction 9 left port 4',
+          'TL3, Tlin(50 Ω, 25 mm) 4 12, junction 4 down TL3.1, TL3.2 down junction 12, junction 12 right port 3',
+          'TL4, Tlin(35.35 Ω, 25 mm) 9 14, junction 9 right TL4.1, TL4.2 right R2.1',
+          'R2, R(15 Ω) 14 12, R2.2 right junction 12',
+          ['out', 1, 4, 12, 9],
+        ]
+      },
+
+      {
+        id: 'rat-race-series',
+        title: 'Rat-race with a series resistor',
+        paths: [
+          'TL1, Tlin(70.7 Ω, 25 mm) 1 13, junction 1 up TL1.1, TL1.2 up corner right R1.1, junction 1 left port 1',
+          'R1, R(10 Ω) 13 4, R1.2 right corner down junction 4, junction 4 right port 2',
+          'TL2, Tlin(70.7 Ω, 25 mm) 4 7, junction 4 down TL2.1, TL2.2 down junction 7, junction 7 right port 4',
+          'TL3, Tlin(70.7 Ω, 25 mm) 7 10, junction 7 down corner left TL3.1, TL3.2 left corner up junction 10',
+          'TL4, Tlin(70.7 Ω, 75 mm) 10 1, junction 10 up TL4.1, TL4.2 up junction 1, junction 10 left port 3',
+          ['out', 1, 4, 10, 7],
+        ]
+      },
+
+      {
+        id: 'three-shunt-ladder',
+        title: 'Three-shunt ladder',
+        paths: [
+          'R1, R(20 Ω) 1 2, R1.1 left port 1, R1.2 right L1.1',
+          'L1, L(5 nH) 2 6, L1.2 right R2.1',
+          'R2, R(30 Ω) 6 10, R2.2 right R3.1',
+          'R3, R(20 Ω) 10 14',
+          'C1, C(1 pF) 2 5, junction 2 down C1.1',
+          'S1, Short 5, S1.1 up C1.2',
+          'L2, L(4 nH) 6 9, junction 6 down L2.1',
+          'S2, Short 9, S2.1 up L2.2',
+          'C2, C(2 pF) 10 13, junction 10 down C2.1',
+          'S3, Short 13, S3.1 up C2.2',
+          ['out', 1, 14]
+        ]
+      },
+
+      {
+        id: 'two-stage-divider',
+        title: 'Two-stage power divider',
+        paths: [
+          'T1, Tee 1 2 3, T1.3 down corner right T3.3',
+          'T2, Tee 4 2 5, T2.2 left corner down T1.2',
+          'T3, Tee 6 7 3, T3.1 up R1.2',
+          'R1, R(100 Ω) 4 6, R1.1 up T2.1',
+          'TL1, Tlin(70.7 Ω, 25 mm) 5 8, TL1.1 left T2.3, TL1.2 right TL3.1',
+          'TL2, Tlin(70.7 Ω, 25 mm) 7 9, TL2.1 left T3.2, TL2.2 right TL4.1',
+          'R2, R(100 Ω) 8 9, junction 8 down R2.1, junction 9 up R2.2',
+          'TL3, Tlin(70.7 Ω, 25 mm) 8 14',
+          'TL4, Tlin(70.7 Ω, 25 mm) 9 15',
+          ['out', 1, 14, 15],
+          ['T1', 'R1', 'R2', 'alignY'],
+        ]
+      },
+
+      {
+        id: 'ring-with-chord',
+        title: 'Ring with a cross bridge',
+        paths: [
+          'TL1, Tlin(50 Ω, 25 mm) 1 4, junction 1 up corner right TL1.1, TL1.2 right junction 4, junction 1 left port 1, junction 4 right port 2',
+          'TL2, Tlin(50 Ω, 25 mm) 4 7, junction 4 down TL2.1, TL2.2 down junction 7',
+          'TL3, Tlin(50 Ω, 25 mm) 7 10, junction 7 down corner left TL3.1, TL3.2 left junction 10, junction 7 right port 3, junction 10 left port 4',
+          'TL4, Tlin(50 Ω, 25 mm) 10 1, junction 10 up TL4.1, TL4.2 up junction 1',
+          'R1, R(75 Ω) 1 7, junction 1 right R1.1, R1.2 right junction 7',
+          ['out', 1, 4, 7, 10],
+        ]
+      },
+
+      {
+        id: 'branch-reordered',
+        title: 'Branch ring with reordered connections',
+        paths: [
+          'TL4, Tlin(35.35 Ω, 25 mm) 101 113, junction 101 right TL4.1, TL4.2 right R1.1, junction 101 left port 1',
+          'R1, R(10 Ω) 113 104, R1.2 right junction 104, junction 104 right port 2',
+          'TL2, Tlin(50 Ω, 25 mm) 104 112, junction 104 down TL2.1, TL2.2 down junction 112, junction 112 right port 3',
+          'TL3, Tlin(50 Ω, 25 mm) 101 109, junction 101 down TL3.1, TL3.2 down junction 109, junction 109 left port 4',
+          'TL1, Tlin(35.35 Ω, 25 mm) 109 112, junction 109 right TL1.1, TL1.2 right junction 112',
+          ['out', 101, 104, 112, 109],
+        ]
+      },
+
+      {
+        id: 'branchline-two-cell',
+        title: 'Two-cell branchline',
+        paths: [
+          'TL1, Tlin(50 Ω, 25 mm) 1 14, junction 1 right TL1.1, TL1.2 right TL2.1, junction 1 left port 1',
+          'TL2, Tlin(50 Ω, 25 mm) 14 2, TL2.2 right junction 2, junction 2 right port 2',
+          'TL3, Tlin(50 Ω, 25 mm) 1 4, junction 1 down TL3.1, TL3.2 down junction 4, junction 4 left port 4',
+          'TL4, Tlin(50 Ω, 25 mm) 4 24, junction 4 right TL4.1, TL4.2 right TL5.1',
+          'TL5, Tlin(50 Ω, 25 mm) 24 3, TL5.2 right junction 3, junction 3 right port 3',
+          'TL6, Tlin(50 Ω, 25 mm) 14 24, junction 14 down TL6.1, TL6.2 down junction 24',
+          'TL7, Tlin(50 Ω, 25 mm) 2 3, junction 2 down TL7.1, TL7.2 down junction 3',
+          ['out', 1, 2, 3, 4],
+        ]
+      },
+
+      {
+        id: 'branchline-microstrip',
+        title: 'Microstrip branchline',
+        paths: [
+          'T1, mtee 5 1 2, T1.1 down TL2.1',
+          'TL1, mlin 2 3, TL1.1 left T1.3',
+          'T2, mtee 6 3 4, T2.2 left TL1.2',
+          'TL2, mlin 5 7, TL2.2 down T3.1',
+          'T3, mtee 7 10 9, T3.2 right TL3.1',
+          'TL3, mlin 10 11, TL3.2 right T4.3',
+          'T4, mtee 8 12 11, T4.1 up TL4.2',
+          'TL4, mlin 6 8, TL4.1 up T2.1',
+          ['out', 1, 4, 12, 9]
+        ]
+      }
+    ];
+
+    var collection = document.getElementById('cases');
+    for (var item of examples) {
+      var section = document.createElement('section');
+      var heading = document.createElement('h2');
+      var details = document.createElement('details');
+      var summary = document.createElement('summary');
+      var listing = document.createElement('pre');
+      var mount = document.createElement('div');
+      section.id = item.id;
+      heading.textContent = item.title;
+      summary.textContent = 'Paths';
+      listing.textContent = '[\n  ' + item.paths.map(row => JSON.stringify(row)).join(',\n  ') + '\n]';
+      details.append(summary, listing);
+      section.append(heading, details, mount);
+      collection.appendChild(section);
+
+      var description = {paths: item.paths};
+      nP.schematic(description, {mount: mount});
+    }
+  </script>
+</body>
+
+</html>

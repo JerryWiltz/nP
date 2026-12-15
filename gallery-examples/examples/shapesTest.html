@@ -1,0 +1,359 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Schematic shapes</title>
+    <script src="../dist/nP.js"></script>
+</head>
+<body>
+    <section id="series">
+        <h2>Series</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="series-paths"></pre>
+        </details>
+    </section>
+    <section id="ladder">
+        <h2>Ladder</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="ladder-paths"></pre>
+        </details>
+    </section>
+    <section id="mesh">
+        <h2>Mesh</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="mesh-paths"></pre>
+        </details>
+    </section>
+    <section id="bridgedT">
+        <h2>Bridged-T</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="bridgedT-paths"></pre>
+        </details>
+    </section>
+    <section id="branchline">
+        <h2>Branchline</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="branchline-paths"></pre>
+        </details>
+    </section>
+    <section id="edgeCoupledFilter">
+        <h2>Edge-coupled filter</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="edgeCoupledFilter-paths"></pre>
+        </details>
+    </section>
+    <section id="powerDivider">
+        <h2>Power divider</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="powerDivider-paths"></pre>
+        </details>
+    </section>
+    <section id="powerCombiner">
+        <h2>Power combiner</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="powerCombiner-paths"></pre>
+        </details>
+    </section>
+    <section id="commonEmitter">
+        <h2>Common emitter</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="commonEmitter-paths"></pre>
+        </details>
+    </section>
+    <section id="commonSource">
+        <h2>Common source</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="commonSource-paths"></pre>
+        </details>
+    </section>
+    <section id="diodeDetector">
+        <h2>Diode detector</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="diodeDetector-paths"></pre>
+        </details>
+    </section>
+    <section id="differentialDetector">
+        <h2>Differential detector</h2>
+        <details>
+            <summary>Paths</summary>
+            <pre id="differentialDetector-paths"></pre>
+        </details>
+    </section>
+
+    <script>
+        var seriesPaths = [
+            'R1, R(50 Ω) 1 2, R1.1 left port 1',
+            'R2, R(75 Ω) 2 3, R2.1 left R1.2'
+        ];
+        var seriesDescription = {
+            paths: seriesPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 3, side: 'right'}
+            ]
+        };
+        document.getElementById('series-paths').textContent = JSON.stringify(seriesPaths, null, 2);
+        var seriesDrawing = nP.schematic(seriesDescription, {mount: '#series'});
+
+        var ladderPaths = [
+            'R1, R(50 Ω) 1 3, R1.1 left port 1, R1.2 right R2.1',
+            'R2, R(75 Ω) 3 11, R2.2 right port 2',
+            'R3, R(100 Ω) 1 5, junction 1 down R3.1',
+            'S1, Short 5, S1.1 up R3.2',
+            'RL1, sePaRL(100 Ω, 5 nH) 3 8, junction 3 down RL1.1',
+            'S2, Short 8, S2.1 up RL1.2',
+            'TL1, Tlin(50 Ω, 10 mm) 11 12, junction 11 down TL1.1',
+            'O1, Open 12, O1.1 up TL1.2',
+            ['S1.1', 'S2.1', 'O1.1', 'alignY'],
+        ];
+        var ladderDescription = {
+            paths: ladderPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 11, side: 'right'}
+            ]
+        };
+        document.getElementById('ladder-paths').textContent = JSON.stringify(ladderPaths, null, 2);
+        var ladderDrawing = nP.schematic(ladderDescription, {mount: '#ladder'});
+
+        var meshPaths = [
+            // Top edge and upper-right corner
+            'R1, R(5670 Ω) 4 22, R1.1 left port 1, R1.2 right corner down junction 22',
+            // Left edge and lower-left corner
+            'V1, V(59.76 V) 4 5, junction 4 down V1.1, V1.2 down V2.1',
+            'V2, V(42.1 V) 5 7, V2.2 down V3.1',
+            'V3, V(38.9 V) 7 0, V3.2 down corner right junction 0',
+            // Horizontal dividers
+            'R2, R(842 Ω) 5 12, junction 5 right R2.1, R2.2 right R4.1',
+            'R4, R(5732 Ω) 12 22, R4.2 right junction 22',
+            'R3, R(1017 Ω) 7 16, junction 7 right R3.1, R3.2 right junction 16',
+            'R6, R(837 Ω) 16 26, R6.1 left junction 16, junction 26 left R6.2',
+            // Right edge and lower-right corner
+            'R7, R(986 Ω) 22 26, R7.1 up junction 22, R7.2 down R8.1',
+            'R8, R(949 Ω) 26 0, R8.2 down corner left junction 0',
+            // Center column and ground
+            'R5, R(4821 Ω) 12 16, junction 12 down R5.1, R5.2 down junction 16',
+            'R9, R(3492 Ω) 16 0, R9.1 up junction 16, R9.2 down junction 0',
+            'S1, Short 0, S1.1 up junction 0',
+        ];
+        var meshDescription = {
+            paths: meshPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 4, side: 'left'}
+            ]
+        };
+        document.getElementById('mesh-paths').textContent = JSON.stringify(meshPaths, null, 2);
+        var meshDrawing = nP.schematic(meshDescription, {mount: '#mesh'});
+
+        var bridgedTPaths = [
+            'R1, R(50 Ω) 1 3, R1.1 left port 1, R1.2 right R2.1',
+            'R2, R(50 Ω) 3 6, R2.2 right port 2',
+            'R3, R(100 Ω) 1 6, junction 1 up corner right R3.1, R3.2 right corner down junction 6',
+            'R4, R(50 Ω) 3 13, junction 3 down R4.1',
+            'S1, Short 13, S1.1 up R4.2',
+        ];
+        var bridgedTDescription = {
+            paths: bridgedTPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 6, side: 'right'}
+            ]
+        };
+        document.getElementById('bridgedT-paths').textContent = JSON.stringify(bridgedTPaths, null, 2);
+        var bridgedTDrawing = nP.schematic(bridgedTDescription, {mount: '#bridgedT'});
+
+        var branchlinePaths = [
+            'TL1, Tlin(35.35 Ω, 25 mm) 1 13, junction 1 right TL1.1, TL1.2 right R1.1, junction 1 left port 1',
+            'R1, R(10 Ω) 13 4, R1.2 right junction 4, junction 4 right port 2',
+            'TL2, Tlin(50 Ω, 25 mm) 1 9, junction 1 down TL2.1, TL2.2 down junction 9',
+            'TL3, Tlin(50 Ω, 25 mm) 4 12, junction 4 down TL3.1, TL3.2 down junction 12',
+            'TL4, Tlin(35.35 Ω, 25 mm) 9 14, junction 9 right TL4.1, TL4.2 right R2.1, junction 9 left port 4',
+            'R2, R(15 Ω) 14 12, R2.2 right junction 12, junction 12 right port 3',
+        ];
+        var branchlineDescription = {
+            paths: branchlinePaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 4, side: 'right'},
+                {type: 'port', number: 3, node: 12, side: 'right'},
+                {type: 'port', number: 4, node: 9, side: 'left'}
+            ]
+        };
+        document.getElementById('branchline-paths').textContent = JSON.stringify(branchlinePaths, null, 2);
+        var branchlineDrawing = nP.schematic(branchlineDescription, {mount: '#branchline'});
+
+        var edgeCoupledFilterPaths = [
+            'CL1, Tclin(79.667 / 37.834 Ω, 0.491 in) 1 2 3 4, CL1.1 left port 1',
+            'CL2, Tclin(60.866 / 42.505 Ω, 0.491 in) 3 5 6 7, CL2.1 left CL1.3',
+            'CL3, Tclin(79.667 / 37.834 Ω, 0.491 in) 6 8 9 10, CL3.1 left CL2.3',
+            'O1, Open 2, O1.1 down corner left CL1.2',
+            'O2, Open 4, O2.1 up corner right CL1.4',
+            'O3, Open 5, O3.1 down corner left CL2.2',
+            'O4, Open 7, O4.1 up corner right CL2.4',
+            'O5, Open 8, O5.1 down corner left CL3.2',
+            'O6, Open 10, O6.1 up corner right CL3.4'
+        ];
+        var edgeCoupledFilterDescription = {
+            paths: edgeCoupledFilterPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 9, side: 'right'}
+            ]
+        };
+        document.getElementById('edgeCoupledFilter-paths').textContent = JSON.stringify(edgeCoupledFilterPaths, null, 2);
+        var edgeCoupledFilterDrawing = nP.schematic(edgeCoupledFilterDescription, {mount: '#edgeCoupledFilter'});
+
+        var powerDividerPaths = [
+            'T1, Tee 1 10 11, T1.2 up corner right TL1.1, T1.3 down corner right TL2.1',
+            'TL1, Tlin(70.71 Ω, λ/4) 10 2, TL1.2 right port 2',
+            'TL2, Tlin(70.71 Ω, λ/4) 11 3, TL2.2 right port 3',
+            'R1, R(100 Ω) 2 3, junction 2 down R1.1, junction 3 up R1.2',
+        ];
+        var powerDividerDescription = {
+            paths: powerDividerPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'port', number: 2, node: 2, side: 'right'},
+                {type: 'port', number: 3, node: 3, side: 'right'}
+            ]
+        };
+        document.getElementById('powerDivider-paths').textContent = JSON.stringify(powerDividerPaths, null, 2);
+        var powerDividerDrawing = nP.schematic(powerDividerDescription, {mount: '#powerDivider'});
+
+        var powerCombinerPaths = [
+            'T1, Tee 1 11 10, T1.3 up corner left TL1.1, T1.2 down corner left TL2.1',
+            'TL1, Tlin(70.71 Ω, λ/4) 10 2, TL1.2 left port 2',
+            'TL2, Tlin(70.71 Ω, λ/4) 11 3, TL2.2 left port 3',
+            'R1, R(100 Ω) 2 3, junction 2 down R1.1, junction 3 up R1.2',
+        ];
+        var powerCombinerDescription = {
+            paths: powerCombinerPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'right'},
+                {type: 'port', number: 2, node: 2, side: 'left'},
+                {type: 'port', number: 3, node: 3, side: 'left'}
+            ]
+        };
+        document.getElementById('powerCombiner-paths').textContent = JSON.stringify(powerCombinerPaths, null, 2);
+        var powerCombinerDrawing = nP.schematic(powerCombinerDescription, {mount: '#powerCombiner'});
+
+        var commonEmitterPaths = [
+            'C1, C(10 nF) 1 2, C1.2 right Q1.1',
+            'Q1, NPN(2N3904) 2 20 11, Q1.2 up R3.2, Q1.3 down R4.1',
+            'R1, R(100 kΩ) 2 6, junction 2 up R1.1, R1.2 up junction 6',
+            'R2, R(22 kΩ) 2 10, junction 2 down R2.1, R2.2 down S1.1',
+            'S1, Short 10',
+            'V1, V(12 V) 6 17, V1.2 right corner down S2.1',
+            'S2, Short 17',
+            'C2, C(10 nF) 6 22, C2.1 right V1.1, C2.2 left corner down S3.1',
+            'S3, Short 22',
+            'R3, R(2.2 kΩ) 6 20, R3.1 up junction 6',
+            'C4, C(10 nF) 20 5, junction 20 right C4.1, C4.2 right port 2',
+            'R4, R(1 kΩ) 11 13, R4.2 down S4.1',
+            'S4, Short 13',
+            'C3, C(10 nF) 11 15, junction 11 right corner down C3.1, C3.2 down S5.1',
+            'S5, Short 15',
+            ['out', 1, 5],
+            ['S4', 'S5', 'alignY']
+        ];
+        var commonEmitterDescription = {
+            paths: commonEmitterPaths
+        };
+        document.getElementById('commonEmitter-paths').textContent = JSON.stringify(commonEmitterPaths, null, 2);
+        var commonEmitterDrawing = nP.schematic(commonEmitterDescription, {mount: '#commonEmitter'});
+
+        var commonSourcePaths = [
+            'C1, C(10 nF) 100 1, C1.2 right Q1.1',
+            'R1, R(1 MΩ) 1 4, junction 1 down R1.1, R1.2 down S1.1',
+            'S1, Short 4',
+            'Q1, NJF(MMBF5457LT1) 1 5 6, Q1.2 up R2.2, Q1.3 down R3.1',
+            'R2, R(2.2 kΩ) 9 5, R2.1 up junction 9',
+            'V1, V(12 V) 9 10, V1.1 left C2.1, V1.2 right corner down S2.1',
+            'S2, Short 10',
+            'C4, C(10 nF) 5 101, junction 5 right C4.1, C4.2 right port 2',
+            'C2, C(10 nF) 9 17, C2.2 left corner down S3.1',
+            'S3, Short 17',
+            'R3, R(2.2 kΩ) 6 12, R3.2 down S4.1',
+            'S4, Short 12',
+            'C3, C(10 nF) 6 14, junction 6 right corner down C3.1, C3.2 down S5.1',
+            'S5, Short 14',
+            ['out', 100, 101],
+            ['S4', 'S5', 'alignY']
+        ];
+        var commonSourceDescription = {
+            paths: commonSourcePaths
+        };
+        document.getElementById('commonSource-paths').textContent = JSON.stringify(commonSourcePaths, null, 2);
+        var commonSourceDrawing = nP.schematic(commonSourceDescription, {mount: '#commonSource'});
+
+        var diodeDetectorPaths = [
+            'C1, C(1 nF) 1 2, C1.1 left port 1, C1.2 right D1.1',
+            'L1, L(1 µH) 2 4, junction 2 down L1.1',
+            'S1, Short 4, S1.1 up L1.2',
+            'D1, Schottky(SMS7630) 2 7, D1.2 right C2.1',
+            'R1, R(10 kΩ) 7 8, junction 7 down R1.1',
+            'S2, Short 8, S2.1 up R1.2',
+            'C2, C(100 pF) 7 10, C2.2 right corner down S3.1',
+            'S3, Short 10',
+            'alignY S2.1 S3.1',
+        ];
+        var diodeDetectorDescription = {
+            paths: diodeDetectorPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'label', node: 7, label: 'Detector'}
+            ]
+        };
+        document.getElementById('diodeDetector-paths').textContent = JSON.stringify(diodeDetectorPaths, null, 2);
+        var diodeDetectorDrawing = nP.schematic(diodeDetectorDescription, {mount: '#diodeDetector'});
+
+        var differentialDetectorPaths = [
+            'V1, V(1 V) 3 4, V1.1 right R2.1, V1.2 left corner down S1.1',
+            'S1, Short 4',
+            'C6, C(10 nF) 3 7, junction 3 up C6.1, C6.2 up S2.1',
+            'S2, Short 7',
+            'R2, R(10 kΩ) 3 8, R2.2 right L3.1',
+            'L2, L(1 µH) 8 2, junction 8 down L2.1, L2.2 down junction 2',
+            'L3, L(1 µH) 8 12, L3.2 right D2.1',
+            'C3, C(1 nF) 1 2, C3.1 left port 1, C3.2 right D1.1',
+            'D1, Schottky(SMS7630) 2 15, D1.2 right C4.1',
+            'D2, Schottky(SMS7630) 12 20, D2.2 right C5.1',
+            'R3, R(1 kΩ) 15 16, junction 15 down R3.1, R3.2 down S3.1',
+            'S3, Short 16',
+            'C4, C(100 pF) 15 18, C4.2 right corner down S4.1',
+            'S4, Short 18',
+            'R4, R(1 kΩ) 20 21, junction 20 up R4.1, R4.2 up S5.1',
+            'S5, Short 21',
+            'C5, C(100 pF) 20 23, C5.2 right corner up S6.1',
+            'S6, Short 23',
+        ];
+        var differentialDetectorDescription = {
+            paths: differentialDetectorPaths,
+            annotations: [
+                {type: 'port', number: 1, node: 1, side: 'left'},
+                {type: 'label', node: 15, label: 'Detector'},
+                {type: 'label', node: 20, label: 'Reference'}
+            ]
+        };
+        document.getElementById('differentialDetector-paths').textContent = JSON.stringify(differentialDetectorPaths, null, 2);
+        var differentialDetectorDrawing = nP.schematic(differentialDetectorDescription, {
+            mount: '#differentialDetector',
+            boxClearance: 80
+        });
+
+    </script>
+</body>
+</html>

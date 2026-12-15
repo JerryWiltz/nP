@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schematic authoring language</title>
+  <script src="../dist/nP.js"></script>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; margin: 2rem; color: #202020; }
+    section { margin: 2rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Schematic authoring</h1>
+  <p>Drawing descriptions use canonical symbols without constructing or simulating an nPort.</p>
+  <section>
+    <h2>Figure 1: source, DUT and load</h2>
+    <div id="figure-one"></div>
+  </section>
+  <section>
+    <h2>Open-ended series network, with distinct node and port numbers</h2>
+    <div id="open-series"></div>
+  </section>
+  <section>
+    <h2>Wire junction with a terminated shunt</h2>
+    <div id="ladder"></div>
+  </section>
+  <section>
+    <h2>Four-terminal coupled section</h2>
+    <div id="coupled"></div>
+  </section>
+  <section>
+    <h2>The same section with its two lines exchanged</h2>
+    <div id="mirrored"></div>
+  </section>
+  <section>
+    <h2>Rectangular network with one component in each arm</h2>
+    <div id="ring"></div>
+  </section>
+  <script>
+    // Figure 1: source, DUT and load
+    var mySchematic = {
+      paths: [
+        'R1, R(50 ohm) 1 2, R1.1 left corner down Vin.1',
+        'R5, R(75 ohm) 2 3, R5.1 left R1.2',
+        'R6, R(50 ohm) 3 4, R6.1 up corner left R5.2',
+        'Vin, V(1 Vrms) 1 4, Vin.2 down corner right corner up R6.2'
+      ],
+      annotations: [
+        {
+          type: 'rectangle',
+          around: 'R5',
+          extendTo: {node: 4, segment: 'bottom'},
+          style: 'dotted',
+          padding: 20
+        },
+        {type: 'label', node: 2, label: 'V1', position: 'above'},
+        {type: 'label', node: 3, label: 'V2', position: 'above'},
+        {type: 'arrow', node: 2, toward: 'R5', label: 'I1', position: 'below'},
+        {type: 'arrow', node: 3, toward: 'R5', label: 'I2', position: 'below'},
+        {type: 'port', number: 1, node: 2, reference: 4, side: 'left'},
+        {type: 'port', number: 2, node: 3, reference: 4, side: 'right'}
+      ]
+    };
+    var mySchematicSVG = nP.schematic(mySchematic, {
+      mount: '#figure-one'
+    });
+
+    // Open-ended series network
+    var seriesSchematic = {
+      paths: [
+        'R1, R(50 ohm) 45 37, R1.1 left port 1',
+        'R2, R(75 ohm) 37 1, R2.1 left R1.2',
+        ['out', 45, 1]
+      ]
+    };
+    var seriesDrawing = nP.schematic(seriesSchematic, {
+      mount: '#open-series'
+    });
+
+    // Wire junction with a terminated shunt
+    var ladderSchematic = {
+      paths: [
+        'C1, C(10 pF) 10 11, junction 10 left port 1, junction 10 right port 2, junction 10 down C1.1',
+        'S1, Short 11, S1.1 up C1.2'
+      ],
+      annotations: [
+        {type: 'port', number: 1, node: 10},
+        {type: 'port', number: 2, node: 10}
+      ]
+    };
+    var ladderDrawing = nP.schematic(ladderSchematic, {
+      mount: '#ladder'
+    });
+
+    // Four-terminal coupled section
+    var coupledSchematic = {
+      paths: [
+        'CL1, Tclin 1 10 2 11, CL1.1 left port 1',
+        'O1, Open 10, O1.1 left CL1.2',
+        'O2, Open 11, O2.1 right CL1.4'
+      ],
+      annotations: [
+        {type: 'port', number: 1, node: 1, side: 'left'},
+        {type: 'port', number: 2, node: 2, side: 'right'}
+      ]
+    };
+    var coupledDrawing = nP.schematic(coupledSchematic, {
+      mount: '#coupled'
+    });
+
+    // Exchange the two coupled lines through the terminal assignments
+    var mirroredSchematic = {
+      paths: [
+        'CL1, Tclin 11 2 10 1, CL1.2 right open, CL1.4 left open',
+        'O1, Open 10, O1.1 left CL1.3',
+        'O2, Open 11, O2.1 right CL1.1'
+      ]
+    };
+    var mirroredDrawing = nP.schematic(mirroredSchematic, {
+      mount: '#mirrored'
+    });
+
+    // Rectangular network
+    var ringSchematic = {
+      paths: [
+        'R1, R 1 2, R1.2 right corner down R2.1',
+        'R2, R 2 3, R2.2 down corner left R3.1',
+        'R3, R 3 4, R3.2 left corner up R4.1',
+        'R4, R 4 1, R4.2 up corner right R1.1'
+      ]
+    };
+    var ringDrawing = nP.schematic(ringSchematic, {
+      mount: '#ring'
+    });
+  </script>
+</body>
+</html>

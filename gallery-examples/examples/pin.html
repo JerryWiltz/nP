@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>PIN diode with external forward bias</title>
+    <script src="../dist/nP.js"></script>
+</head>
+<body>
+    <script>
+        nP.global.fList = nP.global.fGen(1e6, 3e9, 101);
+
+        var d1 = nP.PIN();
+        var r1 = nP.R(1000);
+        var r2 = nP.R(1000);
+        var v1 = nP.V(2);
+        var short1 = nP.Short();
+        var short2 = nP.Short();
+
+        var network = nP.nodal(
+            ['PIN1', d1, 1, 4, 'PIN1.1 left port 1', 'PIN1.2 right port 2'],
+            ['R1', r1, 1, 12, 'junction 1 down R1.1'],
+            ['V1', v1, 12, 13, 'V1.1 up R1.2'],
+            ['SHORT1', short1, 13, 'SHORT1.1 up V1.2'],
+            ['R2', r2, 4, 14, 'junction 4 down R2.1'],
+            ['SHORT2', short2, 14, 'SHORT2.1 up R2.2'],
+            ['out', 1, 4]
+        );
+        var bias = network.out('vd', 'idmA', 'bulkResistance', {component: d1, label: 'D1'});
+        var response = network.out('s11dB', 's21dB');
+
+        nP.log('Charge-storage reference: external DC bias solved before dynamic RF/noise. Generic numerical data; no calibrated manufacturer part or network transient solver.');
+        nP.lineTable({inputTable: bias, metricPrefix: 'none'});
+        nP.schematic(network);
+        nP.lineChart({inputTable: [response], title: 'Externally biased series PIN diode'});
+    </script>
+</body>
+</html>
