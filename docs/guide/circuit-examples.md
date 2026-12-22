@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 <!-- Regenerate illustrations: node scripts/generate-circuit-example-images.mjs -->
 # Circuit examples
 
@@ -181,7 +181,7 @@ nP.lineChart({
 
 ## Pi attenuator
 
-Two shunt resistors surround a series resistor. Node 1 joins the input port, the first shunt resistor, and the series resistor. Node 7 joins the output port, the second shunt resistor, and the series resistor. Each shunt resistor ends in `Short()`.
+Two shunt resistors surround a series resistor. Node 1 joins the input port, the first shunt resistor, and the series resistor. Node 7 joins the output port, the second shunt resistor, and the series resistor. Each shunt resistor ends in `Ground()`.
 
 [Open in REPL](./repl.md#example-pi-attenuator)
 
@@ -193,7 +193,7 @@ nP.global.fList = [2e9];
 var inputShunt = nP.R(292.4);
 var seriesR = nP.R(17.6);
 var outputShunt = nP.R(292.4);
-var ground = nP.Short();
+var ground = nP.Ground();
 
 var attenuator = nP.nodal(
     [inputShunt, 1, 4],
@@ -214,7 +214,7 @@ nP.lineTable({
 
 This illustrates how a circuit of three separate resistors can be measured as a single two-port. The [Connecting nPorts](./connecting-nports.md) page explains the connection labels.
 
-![Current nP schematic of the pi attenuator, including its two short terminations](/circuit-examples/pi-attenuator-schematic.svg)
+![Current nP schematic of the pi attenuator with two ground symbols](/circuit-examples/pi-attenuator-schematic.svg)
 
 ![Pi attenuator input match and transmission calculated at 2 GHz](/circuit-examples/pi-attenuator-response.svg)
 

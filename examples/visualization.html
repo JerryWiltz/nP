@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 <html>
 
 <head>
@@ -45,13 +45,13 @@
         nP.global.fList = nP.global.fGen(100e6, 1000e6, 51);
 
         var tee = nP.Tee();
-        var short = nP.Short();
+        var ground = nP.Ground();
         var highPass = nP.nodal(
             [nP.C(3.05e-12), 1, 5],
             [nP.C(23.55e-12), 5, 4],
             [nP.R(0.6), 5, 6],
             [nP.L(56.4e-9), 6, 7],
-            [short, 7],
+            [ground, 7],
             ['out', 1, 4]
         );
         var lowPass = nP.nodal(
@@ -60,7 +60,7 @@
             [nP.R(0.1), 7, 5],
             [nP.L(33.5e-9), 5, 6],
             [nP.C(7.15e-12), 7, 8],
-            [short, 8],
+            [ground, 8],
             ['out', 1, 6]
         );
         var diplexer = nP.nodal(

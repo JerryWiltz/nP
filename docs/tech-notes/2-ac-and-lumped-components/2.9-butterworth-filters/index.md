@@ -1,11 +1,11 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 # Butterworth low-pass, band-pass, and high-pass filter synthesis
 
-Look at the π attenuator in Figure 2-1. Replace the two shunt resistors with capacitors and the series resistor with an inductor. We now have the low-pass filter from the book’s Listings 2.7 through 2.9.
+What if we want a flat passband without the ripple we saw in the [Chebyshev filter](./tech-notes-chebyshev-filters.md)? Keep the same ladder and change the component values. The Butterworth approximation gives us a maximally flat response at DC. For the same order and passband edge loss, the price we pay is a more gradual transition into the stopband.
 
-![Two 1 pF shunt capacitors and a series 5 nH inductor](./figures/fig2-9.svg)
+![Two 1 pF shunt capacitors and a series 5 nH inductor](./figures/fig2-11.svg)
 
-*Figure 2-9. The book’s three-element low-pass filter. Each short connects the bottom of its capacitor to the reference conductor.*
+*Figure 2-11. A series inductor between two shunt capacitors. Both capacitors return to ground.*
 
 ## Where is the cutoff?
 
@@ -17,13 +17,13 @@ $$
 C_1=C_3=\frac{1}{R_0\omega_c},\qquad L_2=\frac{2R_0}{\omega_c}.
 $$
 
-Set $R_0=50$ ohms and $C_1=1$ pF. We get $\omega_c=20\times10^9$ radians per second. Divide by $2\pi$ and the cutoff is **3.1831 GHz**. The inductor works out to 5 nH, exactly the value in the listing.
+Set $R_0=50$ ohms and $C_1=1$ pF. We get $\omega_c=20\times10^9$ radians per second. Divide by $2\pi$ and the cutoff is **3.1831 GHz**. The inductor works out to 5 nH, just as shown in Figure 2-11.
 
 ## Check one frequency with the impedance matrix
 
 Let’s use the same three clockwise loop currents we used for the [attenuator](./tech-notes-three-resistor-attenuator.md). The two capacitors have equal impedance. Each one is shared by adjacent loops, so its impedance enters the diagonal twice and the adjoining terms with a minus sign.
 
-This is the method in Listing 2.8. Start with a 1 volt generator. The last loop current flows through the load. Multiply by 50 ohms to get the load voltage and divide by the incident voltage of 0.5 volt to get $S_{21}$.
+Start with a 1 volt generator. The last loop current flows through the load. Multiply by 50 ohms to get the load voltage and divide by the incident voltage of 0.5 volt to get $S_{21}$.
 
 ```js
 var omega = 2 * Math.PI * 2e9;
@@ -54,13 +54,13 @@ nP.global.fList = nP.global.fGen(0.1e9, 10e9, 100);
 var c1 = nP.C(1e-12);
 var l2 = nP.L(5e-9);
 var c3 = nP.C(1e-12);
-var ground = nP.Short();
+var ground = nP.Ground();
 var filter = nP.nodal(
     ['C1', c1, 1, 3],
     ['L2', l2, 1, 2],
     ['C3', c3, 2, 4],
-    ['S1', ground, 3],
-    ['S2', ground, 4],
+    ['G1', ground, 3],
+    ['G2', ground, 4],
     ['out', 1, 2]
 );
 var response = filter.out('s11dB', 's21dB');
@@ -80,4 +80,4 @@ For a band-pass filter choose the lower and upper angular frequencies $\omega_1$
 | Shunt | $R_0 B/(g\omega_0^2)$ | $g/(R_0 B)$ |
 | Series | $g R_0/B$ | $B/(g R_0\omega_0^2)$ |
 
-At the center frequency the parallel arms look open and the series arm looks shorted. The next note changes the coefficients while keeping the same ladder.
+At the center frequency the parallel arms look open and the series arm looks shorted.

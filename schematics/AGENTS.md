@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-19 -->
+<!-- Modified: 2026-12-18 -->
 
 # Schematic authoring rules
 
@@ -8,7 +8,7 @@ Read and follow `schematics/svg-style-guide.md` for exact SVG dimensions, snappi
 ## Sources of truth
 
 - Current nP source defines constructor names, parameters, and public port order. The schematic description defines a circuit's components, values, nodes, and connections. The canonical SVG library defines symbol geometry. Resolve any disagreement before publishing a drawing.
-- `shapes/previews/*.svg` are visual references only. Reusable shape descriptions live in `src/np-chart/src/schematicShapeBoards.js` and are read by `schematicBoardInterpreter.js`; do not add a parallel JSON shape-definition system.
+- `shapes/previews/*.svg` are visual references only. Use component rows or paths with route sentences. Keep automatic wiring independent of group names and circuit presets.
 - When given a hand-drawn symbol, use the image to determine its shape and connections. Check the constructor's public port order in source and resolve ambiguities before drawing. Redraw it with the canonical SVG rules; do not trace the image's pixels.
 - Keep every drawable public RF or digital API in `symbol-catalog.json`. Two APIs may map to one symbol when their visible topology is identical. Keep distinct topologies as distinct symbols. `mbend()` has left and right visual variants.
 - Register source artwork without executable source constructors under the catalog's `sourceSymbols` mapping. These names select canonical drawings; they do not claim public nPort APIs or S-parameter models. Source captions use `Terminal 1`/`Terminal 2` for electrical terminals rather than RF port labels.

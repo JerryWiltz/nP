@@ -1,7 +1,9 @@
-// Modified: 2026-12-14
+// Modified: 2026-12-20
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {assertElectricalDrawing, assertNetworkDrawing} from './fixtures/schematic-connectivity';
+import {schematicGraph} from '../src/np-chart/src/schematic';
 import vm from 'node:vm';
 import * as nP from '../src/index.js';
 function element(tagName) {
@@ -34,104 +36,81 @@ function resistorPath(count) {
 }
 
 for (const count of [1, 2, 13]) {
-    test(`generic and explicit series layouts preserve ${count} reversed resistor rows`, () => {
+    test(`automatic layout preserves ${count} reversed resistor rows`, () => {
         const circuit = resistorPath(count), before = JSON.stringify(circuit._schematic);
         withDocument(() => {
-            for (const shape of ['generic', 'series']) {
-                const result = nP.schematic(circuit, shape === 'generic' ? {} : {shapes: [shape]});
-                assert.equal(result.error, null);
-                assert.equal(result.detected, null);
-                assert.equal(result.graph.layout, shape);
-                assert.equal(result.graph.components.length, count);
-                assert.deepEqual(result.graph.externalPorts.map(port => port.node), [45, 45 + 3 * count]);
+            const result = nP.schematic(circuit);
+            assert.equal(result.error, null);
+            assert.deepEqual(Object.keys(result).sort(), ['error', 'graph', 'svg', 'svgText']);
+            assert.equal(result.graph.layout, 'nodal-paths');
+            assert.equal(result.graph.components.length, count);
+            assert.deepEqual(result.graph.externalPorts.map(port => port.node), [45, 45 + 3 * count]);
+            for (const shapes of [['series'], [{name: 'series', from: 45, to: 45 + 3 * count}]]) {
+                assert.match(nP.schematic(circuit, {shapes}).error.message, /retired.*route sentences/);
             }
-            assert.match(nP.schematic(circuit, {shapes: ['ladder']}).error.message, /does not match/);
         });
         assert.equal(JSON.stringify(circuit._schematic), before);
     });
 }
 
-test('cascade detail expands a nodal stage while outer nodal networks retain the block', () => {
+test('cascade and outer nodal networks both retain a completed nodal block', () => {
     const r = nP.R(50), inner = resistorPath(2);
     const cascade = r.cas(inner).cas(nP.mbend());
     const outer = nP.nodal([inner, 1, 2], [r, 2, 3], ['out', 1, 3]);
     withDocument(() => {
-        for (const [circuit, blocks] of [[cascade, 0], [outer, 1]]) {
+        for (const circuit of [cascade, outer]) {
             const drawing = nP.schematic(circuit);
             assert.equal(drawing.error, null);
-            assert.equal(drawing.detected, null);
-            assert.equal(drawing.graph.components.filter(part => part.symbol === 'nodal').length, blocks);
+            assert.deepEqual(Object.keys(drawing).sort(), ['error', 'graph', 'svg', 'svgText']);
+            assert.equal(drawing.graph.components.filter(part => part.symbol === 'nodal').length, 1);
         }
     });
 });
 
 function harnessNetworks(name) {
     const cases = [];
-    const api = {...nP, schematic(circuit, options = {}) { cases.push({circuit, options}); return {detected: null}; },
+    const api = {...nP, schematic(circuit, options = {}) { cases.push({circuit, options}); return {}; },
         log() {}, lineTable() {}, lineChart() {}};
     const file = name === 'edgeCoupledFilter' ? 'edgeCoupledFilterShape' : name;
     const html = readFileSync(new URL(`../examples/${file}.html`, import.meta.url), 'utf8');
-    vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {nP: api});
+    vm.runInNewContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], {nP: api, document: {getElementById: element, querySelector: element}});
     return cases;
 }
 
-test('shared-node transistor boards keep their matched shape and real terminals after row and node changes', () => {
-    for (const name of ['commonEmitter', 'commonSource', 'mosfetCommonSource']) {
-        const {circuit} = harnessNetworks(name)[0], root = circuit._schematic;
-        const shape = name === 'commonEmitter' ? name : 'commonSource';
-        const rename = node => `node-${node}`;
-        const alternate = {...circuit, _schematic: {...root,
-            components: root.components.slice().reverse().map(entry => ({...entry, nodes: entry.nodes.map(rename)})),
-            externalNodes: root.externalNodes.map(rename)}};
-        withDocument(() => {
-            for (const input of [circuit, alternate]) {
-                const drawing = nP.schematic(input, {shapes: [shape]});
-                assert.equal(drawing.error, null, name);
-                assert.equal(drawing.detected, null);
-                assert.equal(drawing.graph.layout, shape);
-                assert.deepEqual(drawing.graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
-                    input._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
-                assert.ok(drawing.graph.components.every(part => !['tee', 'tee4'].includes(part.symbol)));
-                assert.ok(drawing.graph.board.boxes.some(box => box.kind === 'junction'));
-            }
-        });
+test('mirroring coupled sections reverses the staircase and preserves the RF response', () => {
+    const cases = harnessNetworks('edgeCoupledFilter');
+    const [down, up] = ['#ideal-filter', '#flipped-filter'].map(mount =>
+        cases.find(item => item.options.mount === mount).circuit);
+    assert.deepEqual(up.spars, down.spars);
+    for (const [circuit, sign] of [[down, 1], [up, -1]]) {
+        const graph = assertNetworkDrawing(circuit);
+        const points = ['CL1', 'CL2', 'CL3'].map(id => graph.components.find(part => part.id === id).ports[0].at);
+        for (let i = 1; i < points.length; i++) {
+            assert.ok(points[i][0] > points[i - 1][0]);
+            assert.equal(Math.sign(points[i][1] - points[i - 1][1]), sign);
+        }
+        assert.throws(() => assertNetworkDrawing(circuit, {flipVertical: true}), /retired flipVertical/);
     }
 });
 
-for (const name of ['ladder', 'bridgedT', 'branchline', 'edgeCoupledFilter', 'powerDivider', 'powerCombiner']) {
-    test(`${name} examples retain terminal connectivity with explicit shapes or route sentences`, () => {
+for (const name of ['branchline', 'bridgedT', 'commonEmitter', 'commonSource', 'edgeCoupledFilter',
+    'hemtCommonSource', 'hemtDieCommonSource', 'ladder', 'mesfetCommonSource', 'mesfetNe760',
+    'mosfetCommonSource', 'npnBias', 'parallelComposition', 'powerCombiner', 'powerDivider',
+    'series', 'groupedNetworks', 'groupedNetworksRouted']) {
+    test(name + ' example preserves every routed terminal without a preset', () => {
         const cases = harnessNetworks(name);
         assert.ok(cases.length);
         for (const {circuit, options} of cases) {
-            const root = circuit._schematic, before = JSON.stringify(root);
-            const {mount, ...layout} = options;
-            const routed = root.components.some(entry => entry.wireSentences || entry.approach);
-            withDocument(() => {
-                const drawing = nP.schematic(circuit, layout);
-                assert.equal(drawing.error, null, mount);
-                assert.equal(drawing.detected, null);
-                if (routed) {
-                    assert.equal(drawing.graph.layout, 'nodal-paths');
-                    assert.match(nP.schematic(circuit, {shapes: [name]}).error.message, /Nodal drawing rows/);
-                } else {
-                    assert.deepEqual(Array.from(layout.shapes), [name]);
-                    assert.equal(drawing.graph.shape, name);
-                }
-                assert.deepEqual(drawing.graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
-                    root.components.map(entry => JSON.stringify(entry.nodes)).sort());
-            });
-            assert.equal(JSON.stringify(root), before);
+            assert.equal(options.shapes, undefined);
+            const graph = circuit.paths ? schematicGraph(circuit, options) : assertNetworkDrawing(circuit, options);
+            if (circuit.paths) {
+                assert.equal(graph.layout, 'drawing-input');
+                assert.equal(graph.unresolvedRoutes, undefined);
+                const output = circuit.paths.find(row => Array.isArray(row) && row[0] === 'out');
+                assert.deepEqual(graph.externalPorts.map(port => port.node), Array.from(output).slice(1));
+                assertElectricalDrawing(graph);
+            } else assert.equal(graph.layout, 'nodal-paths');
+            assert.equal(graph.wires.some(wire => wire.provisional), false);
         }
     });
 }
-
-test('explicit divider and combiner views use the same electrical topology', () => {
-    const {circuit} = harnessNetworks('powerCombiner').find(item => item.options.mount === '#microstrip-combiner');
-    withDocument(() => {
-        for (const name of ['powerDivider', 'powerCombiner']) {
-            const drawing = nP.schematic(circuit, {shapes: [name]});
-            assert.equal(drawing.error, null);
-            assert.equal(drawing.graph.shape, name);
-        }
-    });
-});

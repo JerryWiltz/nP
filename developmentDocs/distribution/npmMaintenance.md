@@ -1,8 +1,8 @@
-<!-- Modified: 2026-11-09 -->
+<!-- Modified: 2026-12-21 -->
 # npm package maintenance
 
 `@jerrywiltz/np` is already published. The current source release version is
-`0.49.0`; confirm registry publication with `npm view @jerrywiltz/np version`.
+`0.50.0`; confirm registry publication with `npm view @jerrywiltz/np version`.
 This note records maintenance and release checks for the package.
 
 ## Published surface
@@ -49,8 +49,7 @@ the plugin repository's `vendor/nP.esm.js`, where the plugin build incorporates
 it into `main.js`. Rebuilding nP does not update an existing plugin checkout.
 Record the nP version used by each plugin release.
 
-The restricted entry also exports `schematicSvg()`, `schematicGraph()`, and
-`schematicTopology()` for isolated calculations. They return SVG text or ordinary
+The restricted entry also exports `schematicSvg()` and `schematicGraph()` for isolated calculations. They return SVG text or ordinary
 data without mounting a drawing. Host-side chart and `schematic()` exports remain
 DOM-capable; the bundle is not a sandbox and is not entirely DOM-free. See
 [the plugin bundle audit](pluginBundleAudit.md) for the 0.49.0 exports, worker

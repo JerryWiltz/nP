@@ -1,9 +1,9 @@
-// Modified: 2026-11-24
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic';
 import {drawingNetwork} from './fixtures/schematic-topology';
 import {placeBoardNodeMarkers} from '../src/np-chart/src/schematicNodeMarkers';
 
@@ -83,25 +83,25 @@ function composedBranches() {
 
 test('a generic multi-corner connection has one numbered marker across all wire boxes', () => {
     nP.global.fList = [2e9];
-    const graph = assertNodeMarkers(genericDivider(), {shapes: ['generic']});
+    const graph = assertNodeMarkers(genericDivider());
     const boxes = graph.board.boxes.filter(box => box.node === 2);
     assert.ok(boxes.filter(box => box.kind === 'cornerWire').length >= 2);
     assert.ok(boxes.filter(box => box.kind === 'wire').length >= 3);
 });
 
-test('guided and reflected boards keep marker ownership at the electrical node', () => {
+test('automatic layouts keep marker ownership at the electrical node', () => {
     nP.global.fList = [2e9];
     const circuit = guidedDivider();
-    for (const flipVertical of [false, true]) {
-        const graph = assertNodeMarkers(circuit, {shapes: ['powerDivider'], flipVertical});
+    for (const boxClearance of [0, 60]) {
+        const graph = assertNodeMarkers(circuit, {boxClearance});
         assert.ok(graph.board.boxes.some(box => box.kind === 'cornerWire'));
     }
 });
 
-test('composed sections retain one marker for each shared node', () => {
+test('grouped components retain one marker for each shared node', () => {
     nP.global.fList = [2e9];
     const graph = assertNodeMarkers(composedBranches());
-    assert.equal(graph.board.sections.length, 2);
+    assert.equal(graph.layout, 'nodal-paths');
     assert.ok(graph.board.boxes.some(box => box.kind === 'cornerWire'));
 });
 
@@ -117,7 +117,7 @@ test('corners introduce no junction dots while true branches retain them', () =>
         const options = {dots: {ports: false, nodes: false, terminals: false}};
         assert.equal(markerCircles(schematicSvg(circuit, options), 'junction').length,
             (graph.junctions || []).length);
-        assert.deepEqual(schematicTopology(circuit, options), schematicTopology(circuit));
+        assert.deepEqual(schematicGraph(circuit, options), graph);
     }
 });
 

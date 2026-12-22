@@ -1,4 +1,4 @@
-// Modified: 2026-12-14
+// Modified: 2026-12-21
 import { techNoteRewrites, techNoteSidebar } from './techNotes.js'
 import { examples } from './theme/replExamples.js'
 import { publishSchematicGallery, schematicGallery } from './schematicGallery.js'
@@ -38,22 +38,31 @@ const config = {
         logo: { src: '/nPortLogo.svg', alt: 'nP home' },
         siteTitle: false,
         nav: [
-            { text: "What's new", link: '/whats-new-0-50-0' },
+            { text: "What's new", link: '/whats-new-0-50-0', activeMatch: '^/whats-new-' },
             { text: 'Guide', link: '/agentic-nport' },
             { text: 'Reference', link: '/reference/', activeMatch: '^/reference(?:/|$)' },
             { text: 'Schematic gallery', link: '/schematic-gallery' },
-            { text: 'REPL', link: '/repl.html', activeMatch: '^$' },
+            { text: 'REPL', link: '/repl.html', activeMatch: '^/repl(?:[.]html)?$' },
             { text: 'Tech Notes', link: '/tech-notes-series-resistor', activeMatch: '^/tech-notes(?!-nport-overview)' },
             { text: 'npm', link: 'https://www.npmjs.com/package/@jerrywiltz/np' },
             { text: 'Obsidian', link: 'https://community.obsidian.md/plugins/np-rf-analysis' },
             { text: 'GitHub', link: 'https://github.com/JerryWiltz/nP' }
         ],
         sidebar: {
+          '/whats-new-': [
+            {
+                text: "What's new",
+                items: [
+                    { text: '0.50.0', link: '/whats-new-0-50-0' },
+                    { text: '0.49.0', link: '/whats-new-0-49-0' }
+                ]
+            }
+          ],
           '/reference/': [
             {
                 text: 'Networks',
                 items: [
-                    { text: 'Overview', link: '/reference/' },
+                    { text: 'nPort API Reference', link: '/reference/' },
                     { text: 'Networks and analyses', link: '/reference/networks' },
                     { text: 'nPort result objects', link: '/reference/nport-results' },
                     { text: 'Network output', link: '/reference/network-output' },
@@ -117,7 +126,7 @@ const config = {
                 text: 'Getting started',
                 items: [
                     { text: 'Agentic nPort', link: '/agentic-nport' },
-                    { text: 'Hello nPort', link: '/hello-nport' },
+                    { text: 'Hello, nPort!', link: '/hello-nport' },
                     { text: 'Introduction', link: '/introduction' },
                     { text: 'Symbol library', link: '/canonical-symbols' },
                     { text: 'nPort overview', link: '/tech-notes-nport-overview' },
@@ -154,22 +163,14 @@ const config = {
                     { text: 'DC bias analysis', link: '/dc-bias-analysis' },
                     { text: 'Noise', link: '/noise' },
                     { text: 'Intermodulation', link: '/intermodulation' },
-                    { text: 'Time-domain signals', link: '/digital-signals' }
+                    { text: 'Digital signals', link: '/digital-signals' },
+                    { text: 'Math', link: '/math' }
                 ]
             },
             {
                 text: 'Examples',
                 items: [
-                    { text: 'Circuit examples', link: '/circuit-examples' },
-                    { text: 'Schematic gallery', link: '/schematic-gallery' }
-                ]
-            },
-            {
-                text: 'Reference and updates',
-                items: [
-                    { text: 'Math', link: '/math' },
-                    { text: "What's new in 0.50.0", link: '/whats-new-0-50-0' },
-                    { text: "What's new in 0.49.0", link: '/whats-new-0-49-0' }
+                    { text: 'Circuit examples', link: '/circuit-examples' }
                 ]
             }
           ]

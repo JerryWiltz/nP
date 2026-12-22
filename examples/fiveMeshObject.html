@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 
 <head>
@@ -33,13 +33,14 @@
                 // Center column and ground
                 'R5, R(4821 Ω) 12 16, junction 12 down R5.1, R5.2 down junction 16',
                 'R9, R(3492 Ω) 16 0, R9.1 up junction 16, R9.2 down junction 0',
-                'S1, Short 0, S1.1 up junction 0',
-            ],
-            annotations: [
-                { type: 'port', number: 1, node: 4, side: 'left' }
+                'G1, Ground 0, G1.1 up junction 0',
+                ['out', 4],
             ]
         };
-        var drawing = nP.schematic(description);
+        var descriptionAnnotations = [
+            { type: 'port', number: 1, node: 4, side: 'left' }
+        ];
+        var drawing = nP.schematic(description, {annotations: descriptionAnnotations});
 
         nP.global.fList = [1e9];
 
@@ -56,7 +57,7 @@
         var v2 = nP.V(42.1);
         var v3 = nP.V(38.9);
 
-        var ground = nP.Short();
+        var ground = nP.Ground();
 
         var network = nP.nodal(
             [r1, 4, 22],

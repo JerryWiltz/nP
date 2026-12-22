@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-21 -->
 # Schematic authoring language
 
 This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers the accepted inputs. [From-to wire sentences](#from-to-wire-sentences) name both ends of an authored wire. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the separate proposal for passing a drawing object to an analyzer.
@@ -62,9 +62,12 @@ var mySchematic = {
     '3 right corner down R6=R(50 ohm) 4',
     '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4',
 
+    ['out'],
     'alignY Vin.1 R6.1'
-  ],
+  ]
+};
 
+var options = {
   annotations: [
     {
       type: 'rectangle',
@@ -85,7 +88,7 @@ var mySchematic = {
   ]
 };
 
-var mySchematicSVG = nP.schematic(mySchematic);
+var mySchematicSVG = nP.schematic(mySchematic, options);
 ```
 
 Vin's terminal 1 is positive and connects to node 1. Its terminal 2 connects to node 4. V1 and V2 are voltage labels at nodes 2 and 3 relative to node 4; they are not additional source components. Vin denotes the ideal source voltage before R1, rather than the voltage at the DUT input.
@@ -98,8 +101,20 @@ Suggested caption: **Figure 1. A 75-ohm series resistor measured between a 50-oh
 
 | Property | Required? | Contents |
 | --- | --- | --- |
-| `paths` | Yes | Component/path strings, optional alignment instructions and one optional `out` row |
-| `annotations` | No | An array of labels, arrows, enclosing rectangles, and port descriptions |
+| `paths` | Yes | Component strings or named groups of strings, optional crossover, alignment, move, mirror and rotation rows and exactly one required `out` row |
+| `options.annotations` | No | An array of labels, arrows, enclosing rectangles, and port descriptions |
+
+A named group such as `{pair: ['R1, R 1 2', 'R2, R 2 3']}` occupies one entry in `paths`. Use component rows in the same wrapper in `nodal()`. A group may contain both components and child groups. Keep one `out` and all drawing operations at the top level. Each component enters analysis once. Groups are listed parent first. A child records its immediate parent's zero-based index in `parent`. Parent membership includes descendants. Use unique group names for operations. Layout applies child operations before transforming the parent. Each entry in `result.graph.groups` records the name, component IDs, internal nodes, zero-based internal wire indices and external terminal references. A shared node touching any outside terminal or port lies on the group boundary. The renderer solves `localLayout` for each group before placing the full drawing. It cuts boundary nodes into distinct terminals, keeps original node labels and internal alignments, and omits external leads. Local geometry includes `bounds`, `components`, `wires` and `terminals`. Check `unresolvedNodes` and `error` before using the geometry. Grouping alone does not change the displayed layout or analysis.
+
+A final `[name, dx, dy, 'move']` row translates the named group relative to its original full-drawing position. Place it after `out`, crossovers and alignments and before analysis options. Use a unique name and multiples of 10 SVG units (positive right and down). Multiple offsets add. The displacement solver fixes the group's component and internal wire offsets, propagates shared-axis constraints and adjusts external wire lengths. Existing corners retain their orientation. Conflicting pinned offsets produce a drawing error. Annotations follow placement. Inspect `group.move` for the net displacement and the full graph for final positions.
+
+Use a unique group name in `alignX` or `alignY` to align its center. After alignments, `['filter', 'horizontal', 'mirror']` exchanges top and bottom, while `vertical` exchanges left and right. Use `['filter', 'CL1.1', 'CL3.3', 0, 'rotate']` to aim CL3.3 directly right of CL1.1. Specify the final direction in signed multiples of 5° counterclockwise from the right. The engine computes the turn at full precision. The local drawing turns as a unit, with a separate extension to the grid for each off-grid connection. Only the extension changes angle if needed to stay within 40 SVG units. Labels stay upright.
+
+Paths and nodal require components, `out`, then optional crossovers, alignments and group operations in that order. Both can route to measurement ports declared in `annotations` on a closed drawing. Unknown schematic options produce an error. Paths, nodal and cascade share wire markers, a grid-rounded 40-unit margin, `graph.nodeNumbers`, label bounds and wire endpoints (`from`, `to`). Cascade retains stage connections and construction metadata.
+
+For a rotated multiport group, you can omit the outside connections of tapped output rails when each rail has one remaining terminal inside and one outside. Keep the junction sentences. The layout prefers left-to-right flow where the leads permit it. If the rotated group blocks a horizontal exit or the runs crowd together, the solver can use the rotated lead directions. An explicit route fixes the direction and can leave a dashed drawing if the connections cannot fit.
+
+For parallel straight connections between groups, the transformed bounds of the adjoining groups and projecting port leads set the minimum separation between exits. No extra center alignment is required. Map the spacing constraint into the group's local axes before reflection or a multiple of 90 degrees. Preserve a centered junction while widening the arms. Branch compaction must respect this minimum separation. An obliquely rotated group keeps its internal dimensions. Distributed ground symbols belong to their connected loads during layout. The original electrical ground label is restored after indexing each group's wires.
 
 Use a named description object, followed by a separate call and assignment, as in the worked example. `mySchematicSVG` names the returned schematic API object; that variable name does not make the result a raw SVG string.
 
@@ -107,7 +122,7 @@ The two basic signatures are:
 
 ```js
 // Drawing-input route
-var mySchematicSVG = nP.schematic(mySchematic);
+var mySchematicSVG = nP.schematic(mySchematic, options);
 
 // Existing nPort-input route
 var networkDrawing = nP.schematic(network, options);
@@ -117,14 +132,14 @@ Drawing input requires no `global.fList`, `tList`, source waveform, nPort constr
 
 | Input to `nP.schematic()` | Layout source |
 | --- | --- |
-| Drawing object with `paths` and optional `annotations` | The author supplies the wiring and direction statements. |
+| Drawing object with `paths` and optional second argument `{annotations}` | The author supplies the wiring and direction statements. |
 | `nodal()` network with direction or alignment hints | The renderer reads the existing connections and hints and uses the same path layout engine. |
 | `nodal()` network without hints | The renderer uses shape groups, an explicit shape option, or automatic layout. |
 | `cascade()` network | Two-port stages run from left to right in cascade order. |
 
 In a hinted nodal network, route strings follow the component's node list. A [from-to sentence](#from-to-wire-sentences) names both terminals. An approach such as `T1.2 right corner down` identifies the entry terminal and its one turn. Both `paths` and hinted nodal networks accept alignment rows with the verb last. In these rows, a designator by itself refers to the symbol center and a designator with a terminal number refers to that terminal. In `nodal()`, place alignments after the `out` row.
 
-The nPort route reads the network's actual connection metadata. A two-port nodal stage in a cascade retains its hints in detail view and appears as a block in block view. Named nodal rows preserve the supplied designators. Repeated designators in cascade detail receive a stage prefix at later occurrences.
+The nPort route reads the network's actual connection metadata. Both cascade views draw each nodal stage as a block. Draw the nodal network separately to see its designators, node numbers and route sentences.
 
 The inputs share the drawing graph and SVG facilities. The authoring parser and layout work on data. Browser mounting and toolbar actions happen after the drawing is built.
 
@@ -140,7 +155,7 @@ paths: [
 ]
 ```
 
-The commas separate the designator, the symbol with its terminal nodes, and the approach hint. The nodes follow terminal order. Name the entry terminal in the hint when it differs from terminal 1. Parentheses on a symbol name supply display text. The `out` row gives port numbers in node-list order. Open end wires determine which side the port labels appear on. Use port annotations in place of the `out` row to choose a port number, side, or reference node explicitly.
+The commas separate the designator, the symbol with its terminal nodes, and the approach hint. The nodes follow terminal order. Name the entry terminal in the hint when it differs from terminal 1. Parentheses on a symbol name supply display text. The `out` row gives port numbers in node-list order. Open end wires determine which side the port labels appear on. Keep the required `out` row and use port annotations to choose a port number, side, or reference node explicitly.
 
 The original route-first sentences can still put one component on a line:
 
@@ -259,7 +274,7 @@ For the initial form, place this component-specific option at the end of its com
 
 ## Joins, branches, and open ends
 
-Electrical connections use numeric node identities. Repeating a node number joins the corresponding terminals, even when their physical coordinates differ. A source or final return to the starting node is not required.
+Electrical connections use numbers or case-sensitive names. Repeating a node label joins the corresponding terminals, even when their physical coordinates differ. A source or final return to the starting node is not required.
 
 For example, this tee introduces a terminated downward branch:
 
@@ -466,10 +481,12 @@ All six internal wires have a sentence on one of the five component rows. The se
 
 ### Route checks and port leads
 
+- In a from-to drawing, infer an omitted destination only when exactly one other terminal or port shares the node. Keep the completed directions and draw the wire dashed while a turn or terminal reference is unfinished. An explicit complete sentence takes priority over an unfinished reverse sentence. Preserve approach semantics for drawings made entirely of approach hints.
+
 - Resolve both terminal names after reading every row. Write the sentence on the starting terminal's component row. Both terminals must share one node. A sentence pointing to incompatible electrical endpoints reports an error.
 - Infer straight continuations from already oriented leads when directions and geometry permit. With no route sentence in a drawing object, the first port can start a straight layout. Show a partial preview when an internal route is unresolved. Report the node and terminals, for example “Next wire: L1.2 to X2.3 (node 6).”
-- Treat equivalent reversed sentences as one wire. `L1.2 right X2.3` and `X2.3 left L1.2` agree. If same-node sentences disagree or specify directions that cannot be drawn, try a provisional route and draw it dashed.
-- Each `corner` joins two perpendicular straight segments. The renderer chooses segment lengths and keeps each wire end clear of other nodes. For a provisional wire, first try the recognized direction words in order, using extra bends where needed while respecting the actual terminal directions. If those legs cannot fit, use a safe provisional route. Different wires may cross through the interiors of both straight segments. Leave a route unresolved if it cannot be drawn safely.
+- Treat equivalent reversed sentences as one wire. `L1.2 right X2.3` and `X2.3 left L1.2` agree. If same-node sentences disagree or specify directions that cannot be drawn, try a dashed route.
+- Each `corner` joins two perpendicular straight segments. The renderer chooses segment lengths and keeps each wire end clear of other nodes. For a dashed wire, first try the recognized direction words in order, using extra bends where needed while respecting the actual terminal directions. If those legs cannot fit, use a safe dashed route. Different wires may cross through the interiors of both straight segments. Leave a route unresolved if it cannot be drawn safely.
 - `out` defines the external port numbers and nodes and supplies straight port leads by default. A lead with a turn needs a sentence on the component row, such as `X2.3 up corner right port 2` in the three-way Wilkinson. The port number in the sentence refers to the existing `out` entry.
 - To reflect a component, add a field such as `'CL2.1 mirror'` on the CL2 row. The numbered terminal sets the reflection axis. Use the same alignment and crossover rows as in drawings with approach hints.
 - Use one routing grammar throughout a drawing. A `nodal()` call with no layout fields uses automatic layout. In a drawing object, `R1.1 left open` gives a wire an unlabeled free end. Use an `Open` symbol for a termination in an analyzed network. Put a Tee symbol at a junction in a from-to drawing. Drawing objects with bare junctions can use the approach grammar. A port annotation on an existing wire remains an annotation.
@@ -480,13 +497,12 @@ Remove the approach hints. Start with one route on each symbol row, with that sy
 
 ## Proposed shared schematic and analysis input
 
-The proposed object has three fields. Define the electrical components first.
+The proposed object has two fields. Keep annotations in the separate drawing options. Define the electrical components first.
 
 | Field | Contents |
 | --- | --- |
 | `components` | Required. Named nPort objects created by the constructors. Several placements can reuse the same object. |
 | `paths` | Required. Sentences that place components, wire their terminals, place external ports, and constrain the drawing. |
-| `annotations` | Optional. Node labels, explanatory arrows, and enclosing rectangles. |
 
 In a sentence such as `11 right R1=r1 6`, `R1` is the schematic designator and `r1` is the name in `components`. The constructor supplies the electrical model and symbol. The paths supply the connections once, for both drawing and analysis. A two-terminal part defaults to entry terminal 1 and exit terminal 2.
 
@@ -526,8 +542,10 @@ var drawing = {
         'alignX T1.1 R2.1',
         'alignY R1.2 T1.2',
         'portOrder 67 45 3'
-    ],
+    ]
+};
 
+var options = {
     annotations: [
         {type: 'label', node: 11, label: 'Input', position: 'above'},
         {type: 'arrow', node: 10, toward: 'R2.2', label: 'Branch current', position: 'left'},
@@ -558,7 +576,7 @@ The annotation fields carry over from the current drawing syntax:
 
 For a rectangle, `style` is `solid`, `dotted`, or `dashed`. Use a positive multiple of 10 drawing units for `padding`. To extend the enclosure to the bottom wire of a node, supply its `node` and set `segment` to `bottom` in `extendTo`.
 
-The intended calls are `nP.schematic(drawing)` and `nP.nodal(drawing)`. The latter would turn the paths into component rows in public terminal order and an `out` row in solver port order. The current analyzer already accepts that electrical information in the original 2018-style call:
+The intended calls are `nP.schematic(drawing, options)` and `nP.nodal(drawing)`. The latter would turn the paths into component rows in public terminal order and an `out` row in solver port order. The current analyzer already accepts that electrical information in the original 2018-style call:
 
 ```js
 var network = nP.nodal(
@@ -617,7 +635,7 @@ Do not guess a replacement symbol, change a terminal number, or silently invent 
 
 ## SVG and the returned API
 
-The drawing mode returns the same kind of schematic API object as the nPort route. `drawing.svg` is the mounted SVG DOM element; `drawing.svgText` is the self-contained SVG string. Save SVG downloads that string as `schematic.svg`. The string represents the original rendered geometry independently of the current Fit drawing scale. Failures return `svg: null`, `svgText: null` and an `.error`; successful drawings also return `.graph`, `.topology` and `.detected` (always null for compatibility).
+The drawing mode returns the same kind of schematic API object as the nPort route. `drawing.svg` is the mounted SVG DOM element; `drawing.svgText` is the self-contained SVG string. Save SVG downloads that string as `schematic.svg`. The string represents the original rendered geometry independently of the current Fit drawing scale. The result contains `svg`, `svgText`, `graph` and `error`. On failure the first three fields are null and `error` describes the problem.
 
 SVG output should preserve vector symbols, wires, dots, text, arrows, and enclosing rectangles. Related elements should be grouped by component/annotation so Inkscape can select and edit them. Embed canonical geometry rather than linking remote artwork or rasterizing the schematic. PNG copying remains a separate output operation.
 
@@ -641,14 +659,14 @@ The object can contain the information these cases need. This is a coverage/desi
 
 ## Implementation and current limits
 
-`schematicInputParser.js` parses data without executing constructor functions or caption text. Instance names start with a letter or underscore and may contain letters, numbers, underscores and hyphens. Symbol names are case-sensitive catalog names, resolved through generated `schematicDrawingSymbols.js`. Spaces within grouped values and terminal lists are retained. Numeric nodes must be safe integers; node 0 has no implicit ground meaning. An approach node must identify exactly one terminal on its component. Duplicate declarations, incomplete terminal maps and unknown references are rejected. Captions are XML-escaped when rendered; `ohm`/`ohms`, `Vrms` and space-delimited `*` have display-only substitutions. There is no expression evaluator or arbitrary SVG input.
+`schematicInputParser.js` parses data without executing constructor functions or caption text. Instance names start with a letter or underscore and may contain letters, numbers, underscores and hyphens. Symbol names are case-sensitive catalog names, resolved through generated `schematicDrawingSymbols.js`. Spaces within grouped values and terminal lists are retained. Numeric nodes must be safe integers. Node 0 has no implicit ground meaning. Use plain names such as `bias` or double-quoted names such as `"RF out"` and `"2"` in path strings. Use the matching JavaScript string in array rows and annotations. `['out']` declares no external ports. An approach node must identify exactly one terminal on its component. Duplicate declarations, incomplete terminal maps and unknown references are rejected. Captions are XML-escaped when rendered; `ohm`/`ohms`, `Vrms` and space-delimited `*` have display-only substitutions. There is no expression evaluator or arbitrary SVG input.
 
 The authoring registry includes symbols with bundled runtime geometry. The canonical-only `lpfGen`, `PN`, `waveform`, `bitErrorRate`, `FFT` and `invFFT` drawings still need runtime bounds/lead descriptors before they can be selected by this input mode. Their existing numerical APIs are unchanged. Adding those descriptors is a symbol-data extension, not a new drawing-language matcher.
 
 `schematicInputLayout.js` determines quarter-turn poses from canonical lead directions, builds per-axis equalities and minimum-separation constraints, and invokes `schematicInputConstraints.js` to solve them. Clearance between component boxes is resolved with the same constraints. Stable instance-name order keeps placement deterministic once the approaches are resolved. Drawing objects and hinted networks use the same router. It may vary straight segment lengths to clear artwork while preserving the specified turns. Existing wire/corner box generation and final node-marker selection are reused. Raw multi-terminal wire nodes use a common junction point. Incompatible placement or clearance constraints produce path errors.
 
-`schematic.js` shares graph finalization, topology, SVG and browser controls between the input routes. `schematicInputAnnotations.js` adds labels, arrows and rectangles and clears text away from enclosing boundaries. Arrow targets may name a component or a terminal, for example `toward: 'T1.1'`. Rectangle `segment: 'bottom'` uses the lowest horizontal height on its target node. Node numbers, port labels, voltage labels and arrows are jointly placed in aligned groups around the fixed component captions and rectangle borders; annotations do not alter electrical connections. Port annotations on an existing wire share the finalized marker position; ports at open ends retain their endpoint position. Drawing input uses its own directions/mirror/alignment and rejects nPort-only shape/block-view/whole-drawing-flip options.
+`schematic.js` shares graph finalization, SVG and browser controls between the input routes. `schematicInputAnnotations.js` adds labels, arrows and rectangles and clears text away from enclosing boundaries. Arrow targets may name a component or a terminal, for example `toward: 'T1.1'`. Rectangle `segment: 'bottom'` uses the lowest horizontal height on its target node. Node numbers, port labels, voltage labels and arrows are jointly placed in aligned groups around the fixed component captions and rectangle borders; annotations do not alter electrical connections. Port annotations on an existing wire share the finalized marker position; ports at open ends retain their endpoint position. Drawing input uses its own directions/mirror/alignment and rejects nPort-only shape/block-view/whole-drawing-flip options.
 
 The browser harness has six cases: Figure 1 with all annotations, an open-ended series network, a tee with a terminated branch, a coupled section, its mirror and a resistor ring. Automated checks additionally exercise a rectangular tee/line loop, raw three-way wire junctions, declaration-order invariance, safe captions, terminal-targeted arrows and invalid inputs. More crowded compositions, ambiguous annotation targets and longer repeated networks need broader authoring fixtures. Those should exercise the general solver and routing operations, not introduce circuit-specific helpers. The separate nPort regression suite remains applicable to the unchanged input route.
 
-The multi-network collection signature remains a separate API decision. The pure `schematicSvg()`, `schematicGraph()` and `schematicTopology()` helpers accept drawing input as well as nPort input, including in the restricted plugin bundle. The mounted `schematic()` call and Save SVG control still require a browser; DOM-free generation belongs in those pure helpers.
+The multi-network collection signature remains a separate API decision. The pure `schematicSvg()` and `schematicGraph()` helpers accept drawing input as well as nPort input, including in the restricted plugin bundle. The mounted `schematic()` call and Save SVG control still require a browser; DOM-free generation belongs in those pure helpers.

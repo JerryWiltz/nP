@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 # Tech Notes
 
 Start with a DC current loop and follow the same ideas into RF circuits, active devices and measurements. Section 1 works through the arithmetic by hand. The later sections use nPort to explore the theory.
@@ -16,8 +16,8 @@ Choose a section in the sidebar to see its topics. The following notes have mate
 - [2.5 S-parameters of inductors and capacitors](./tech-notes-s-parameters-for-the-novice.md)
 - [2.6 S-parameters of ideal transformers](./tech-notes-ideal-transformers.md)
 - [2.7 S-parameters of multiport junctions](./tech-notes-multiport-junctions.md)
-- [2.8 Butterworth low-pass, band-pass, and high-pass filter synthesis](./tech-notes-butterworth-filters.md)
-- [2.9 Chebyshev low-pass, band-pass, and high-pass filter synthesis](./tech-notes-chebyshev-filters.md)
+- [2.8 Chebyshev low-pass, band-pass, and high-pass filter synthesis](./tech-notes-chebyshev-filters.md)
+- [2.9 Butterworth low-pass, band-pass, and high-pass filter synthesis](./tech-notes-butterworth-filters.md)
 - [4.4 The Gummel–Poon model](./tech-notes-npn-constructor.md)
 - [5.1 Sampling and quantization](./tech-notes-sampling-and-quantization.md)
 - [5.2 Waveform in nPort](./tech-notes-waveform-in-nport.md)

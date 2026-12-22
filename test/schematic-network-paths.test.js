@@ -1,9 +1,10 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-19
 import test from 'node:test';
+import {terminalsAt} from './fixtures/schematic-connectivity';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic.js';
 
 test('network-only layout follows two resistors despite reordered nodal rows', () => {
     nP.global.fList = [2e9];
@@ -19,7 +20,7 @@ test('network-only layout follows two resistors despite reordered nodal rows', (
     assert.deepEqual(graph.externalPorts.map(port => port.node), [45, 1]);
     assert.deepEqual(new Set(graph.nodes.map(node => node.id)), new Set([45, 37, 1]));
     // Automatic designators follow the nodal row order.
-    assert.deepEqual(schematicTopology(circuit).connections.find(item => item.node === 37).ports.slice().sort(),
+    assert.deepEqual(terminalsAt(graph, 37),
         ['R1.1', 'R2.2']);
     assert.equal(new DOMParser().parseFromString(schematicSvg(circuit), 'image/svg+xml')
         .getElementsByTagName('parsererror').length, 0);
@@ -54,8 +55,6 @@ test('network-only layout keeps completed upstream nodals as blocks', () => {
         ['out', 1, 3]
     );
     assert.deepEqual(schematicGraph(b).components.map(part => part.symbol),
-        ['nodal', 'resistor']);
-    assert.deepEqual(schematicTopology(b).parts.map(part => part.type),
         ['nodal', 'resistor']);
 });
 

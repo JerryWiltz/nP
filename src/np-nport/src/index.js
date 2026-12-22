@@ -1,4 +1,4 @@
-// Modified: 2026-12-04
+// Modified: 2026-12-19
 export {NJF} from './transistors/fet/NJF';
 export {PJF} from './transistors/fet/PJF';
 export {V} from './sources/V';
@@ -56,6 +56,7 @@ export {nodal} from './combining/nodal';
 export {cascade} from './combining/cascade';
 
 export {Open} from './idealComponents/Open';
+export {Ground} from './idealComponents/Ground';
 export {Short} from './idealComponents/Short';
 export {Load} from './idealComponents/Load';
 export {Shift90} from './idealComponents/Shift90';

@@ -1,9 +1,9 @@
-// Modified: 2026-12-02
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic.js';
 
 function fourPathCircuit() {
     const split = nP.Tee(), upperSplit = nP.Tee(), lowerSplit = nP.Tee();
@@ -33,10 +33,8 @@ function fourPathCircuit() {
 test('network-only renderer keeps every part and connection in four split paths', () => {
     const circuit = fourPathCircuit();
     const graph = schematicGraph(circuit);
-    const topology = schematicTopology(circuit);
     assert.equal(graph.components.length, 16);
-    assert.equal(topology.parts.length, 16);
-    assert.deepEqual(topology.parts.map(part => JSON.stringify(part.nodes)).sort(),
+    assert.deepEqual(graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
         circuit._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
     assert.deepEqual(graph.externalPorts.map(port => port.node), [1, 20]);
     assert.equal(graph.nodes.length, 20);
@@ -90,11 +88,11 @@ test('network-only renderer uses Tee5 in place of both three-tee trees', () => {
         ['out', 1, 16]
     );
     const graph = schematicGraph(circuit);
-    const topology = schematicTopology(circuit);
     assert.equal(graph.components.length, 12);
-    assert.deepEqual(graph, schematicGraph(circuit, {shapes: ['generic']}));
+    assert.equal(graph.board.interpreter, 'paths');
+    assert.equal(graph.unresolvedRoutes, undefined);
     assert.equal(graph.components.filter(part => part.symbol === 'tee5').length, 2);
-    assert.deepEqual(topology.parts.map(part => JSON.stringify(part.nodes)).sort(),
+    assert.deepEqual(graph.components.map(part => JSON.stringify(part.ports.map(port => port.node))).sort(),
         circuit._schematic.components.map(entry => JSON.stringify(entry.nodes)).sort());
     assert.equal(new DOMParser().parseFromString(schematicSvg(circuit), 'image/svg+xml')
         .getElementsByTagName('parsererror').length, 0);
@@ -114,7 +112,8 @@ test('network-only renderer mixes a Tee5 splitter with a nested three-port combi
     );
     const graph = schematicGraph(circuit);
     assert.equal(graph.components.length, 8);
-    assert.deepEqual(graph, schematicGraph(circuit, {shapes: ['generic']}));
+    assert.equal(graph.board.interpreter, 'paths');
+    assert.equal(graph.unresolvedRoutes, undefined);
     assert.equal(graph.components.filter(part => part.symbol === 'tee5').length, 1);
     assert.equal(graph.components.filter(part => part.symbol === 'tee').length, 3);
 });

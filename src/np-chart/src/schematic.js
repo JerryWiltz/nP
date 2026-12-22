@@ -1,17 +1,17 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-21
+import {boundsOverlap, boxesClear} from './schematicBounds';
 import {schematicSymbols} from './schematicSymbols';
 import {saveSvg} from './chartControls';
 import {nodalBlockSymbol, symbolForSchematicEntry} from './nodalBlockSymbol';
-import {schematicShapeBoards} from './schematicShapeBoards';
-import {interpretSchematicBoard} from './schematicBoardInterpreter';
-import {groupedSchematicShapes} from './schematicGroups';
+import {layoutAutomaticBoard} from './schematicBoardGraph';
 import {anchorJunctionNodeMarkers, placeBoardNodeMarkers, wireJunctions} from './schematicNodeMarkers';
 import {nodeLabelMetrics, nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
 import {drawingError, nodalSchematicInput, parseSchematicInput, validateAnnotations} from './schematicInputParser';
-import {matchesTerminalOrientation, terminalLeadPoint} from './schematicTerminalGeometry';
+import {rotateVector} from './schematicTerminalGeometry';
+import {prepareAssemblies, expandAssemblies} from './schematicAssemblies';
+import {moveSchematicGroups} from './schematicGroupMove';
+import {layoutSchematicGroups, indexGroupWires} from './schematicGroupLayout';
 import {layoutSchematicInput} from './schematicInputLayout';
-import {graphWireBoxes} from './schematicBoardGraph';
-import {MIN_STRAIGHT_WIRE_LENGTH} from './schematicPlacementConstraints';
 import {annotateSchematicInput, renderSchematicInputAnnotations} from './schematicInputAnnotations';
 import {CAPTION_LINE_HEIGHT, captionMetrics, componentCaption, componentLeadDirections, captionPackingBounds,
     captionBounds as labelBounds, PORT_DOT_RADIUS, portCaptionCandidates} from './schematicCaptions';
@@ -21,68 +21,6 @@ const GRID = 10;
 const ANNOTATION_STEP = 20;
 const DEFAULT_SIGNIFICANT_DIGITS = 3;
 const ENGINEERING_PREFIXES = ['f', 'p', 'n', 'µ', 'm', '', 'k', 'M', 'G', 'T'];
-const JUNCTION_DIRECTIONS = {north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0]};
-const COMPONENT_AXES = {horizontal: 0, vertical: 1};
-
-function junctionDirections(root, hints) {
-    if (hints === undefined) return new Map();
-    if (!Array.isArray(hints)) throw new TypeError('schematic() junctions must be an array of {component, port1} hints.');
-    const directions = new Map();
-    for (const hint of hints) {
-        const part = hint?.component?._schematic;
-        if (typeof hint?.port1 !== 'string' || !Object.hasOwn(JUNCTION_DIRECTIONS, hint.port1)) {
-            throw new TypeError('schematic() junction port1 must be north, east, south or west.');
-        }
-        const matches = root.components.filter(entry => entry.part === part);
-        if (!part || matches.length !== 1 || matches[0].nodes.length < 3 ||
-            !terminalLeadPoint(symbolForSchematicEntry(matches[0]), 1)) {
-            throw new RangeError('schematic() junction component must identify one multiport placement in this network.');
-        }
-        if (directions.has(part)) throw new RangeError('schematic() junction component has more than one direction hint.');
-        directions.set(part, {port1Direction: JUNCTION_DIRECTIONS[hint.port1]});
-    }
-    return directions;
-}
-
-function hasStraightTerminalAxis(symbol) {
-    const [first, second] = symbol.ports;
-    const axis = first[0] === second[0] ? 1 : 0;
-    const a = terminalLeadPoint(symbol, 1), b = terminalLeadPoint(symbol, 2);
-    return a && b && first[1 - axis] === second[1 - axis] &&
-        a[1 - axis] === first[1 - axis] && b[1 - axis] === second[1 - axis] &&
-        (first[axis] - a[axis]) * (second[axis] - b[axis]) < 0;
-}
-
-function layoutOrientations(root, options) {
-    const orientations = junctionDirections(root, options.junctions);
-    if (options.axes === undefined) return orientations;
-    if (!Array.isArray(options.axes)) throw new TypeError('schematic() axes must be an array of {component, axis} constraints.');
-    for (const hint of options.axes) {
-        if (typeof hint?.axis !== 'string' || !Object.hasOwn(COMPONENT_AXES, hint.axis)) {
-            throw new TypeError('schematic() component axis must be horizontal or vertical.');
-        }
-        const part = hint.component?._schematic;
-        const matches = root.components.filter(entry => entry.part === part);
-        if (!part || matches.length !== 1 || matches[0].nodes.length !== 2 ||
-            !hasStraightTerminalAxis(symbolForSchematicEntry(matches[0]))) {
-            throw new RangeError('schematic() axis component must identify one straight two-terminal placement in this network.');
-        }
-        if (orientations.has(part)) throw new RangeError('schematic() component has more than one orientation constraint.');
-        orientations.set(part, {port1Axis: COMPONENT_AXES[hint.axis]});
-    }
-    return orientations;
-}
-
-function honorsLayoutOrientations(placements, orientations) {
-    for (const [part, orientation] of orientations) {
-        const placement = placements.find(candidate => candidate.part === part);
-        if (!placement) return false;
-        const symbol = symbolForSchematicEntry({part: placement.part, nodes: placement.ports});
-        const [lead] = componentLeadDirections(placement, symbol);
-        if (!matchesTerminalOrientation(orientation, lead)) return false;
-    }
-    return true;
-}
 
 function schematicDots(value) {
     const defaults = {ports: true, nodes: true, terminals: false, junctions: true};
@@ -160,19 +98,19 @@ function escapeXml(value) {
     }[character]));
 }
 
-function flattenCascade(node, parts, expandNodal) {
+function flattenCascade(node, parts = []) {
     if (!node) throw new TypeError('schematic() needs components with schematic metadata.');
     if (node.kind === 'component') {
         parts.push(node);
         return parts;
     }
     if (node.kind === 'nodal' && [1, 2].includes(node.externalNodes.length)) {
-        parts.push(expandNodal ? node : {kind: 'component', symbol: 'nodal', portCount: node.externalNodes.length});
+        parts.push({kind: 'component', symbol: 'nodal', portCount: node.externalNodes.length});
         return parts;
     }
     if (node.kind !== 'cascade') throw new TypeError(`schematic() cannot draw ${node.kind} yet.`);
-    flattenCascade(node.left, parts, expandNodal);
-    flattenCascade(node.right, parts, expandNodal);
+    flattenCascade(node.left, parts);
+    flattenCascade(node.right, parts);
     return parts;
 }
 
@@ -180,25 +118,16 @@ function blockOperand(node) {
     return node?.kind === 'cascade' ? {kind: 'component', symbol: 'cascade', portCount: node.portCount} : node;
 }
 
-function repeatedCascades(root) {
-    const counts = new Map();
-    function visit(node) {
-        if (node?.kind !== 'cascade') return;
-        counts.set(node, (counts.get(node) || 0) + 1);
-        visit(node.left);
-        visit(node.right);
+// A .cas() chain appends stages on the right. Stop at an explicit cascade()
+// boundary or a subchain used again as a stage.
+function chainedStageCount(root) {
+    const operands = new Set();
+    let count = 1;
+    for (let node = root; node.kind === 'cascade' && !node.stageCount && !operands.has(node); node = node.left) {
+        operands.add(node.right);
+        count++;
     }
-    visit(root);
-    return new Set([...counts].filter(([, count]) => count > 1).map(([node]) => node));
-}
-
-function blockViewTree(node, repeated, depth) {
-    if (node?.kind !== 'cascade') return node;
-    if (depth > 0 && (repeated.has(node) || (depth === 1 && repeated.size === 0))) {
-        return blockOperand(node);
-    }
-    return {kind: 'cascade', left: blockViewTree(node.left, repeated, depth + 1),
-        right: blockViewTree(node.right, repeated, depth + 1)};
+    return count;
 }
 
 function cascadeStageBlocks(node, count) {
@@ -207,19 +136,11 @@ function cascadeStageBlocks(node, count) {
         right: blockOperand(node.right)};
 }
 
-function drawingRoot(root, view) {
+function drawingRoot(root, view = 'blocks') {
     if (view === 'detail') return root;
     if (view !== 'blocks') throw new TypeError('schematic() view must be "detail" or "blocks".');
     if (root.kind !== 'cascade') return root;
-    return root.stageCount ? cascadeStageBlocks(root, root.stageCount) :
-        blockViewTree(root, repeatedCascades(root), 0);
-}
-
-function rotateVector(vector, angle) {
-    if (angle === 90) return [-vector[1], vector[0]];
-    if (angle === 180) return [-vector[0], -vector[1]];
-    if (angle === 270) return [vector[1], -vector[0]];
-    return vector.slice();
+    return cascadeStageBlocks(root, root.stageCount || chainedStageCount(root));
 }
 
 function chooseSymbolOrientation(direction) {
@@ -232,24 +153,14 @@ function chooseSymbolOrientation(direction) {
 function transformedBounds(bounds, source, input, angle, mirrorY = false, mirrorX = false) {
     const corners = [[bounds[0], bounds[1]], [bounds[2], bounds[1]],
         [bounds[2], bounds[3]], [bounds[0], bounds[3]]];
-    const points = corners.map(point => {
-        const rotated = rotateVector([(mirrorX ? -1 : 1) * (point[0] - source[0]),
-            (mirrorY ? -1 : 1) * (point[1] - source[1])], angle);
-        return [input[0] + rotated[0], input[1] + rotated[1]];
-    });
+    const points = corners.map(point => transformedPoint(point, source, input, angle, mirrorX, mirrorY));
     return [Math.min(...points.map(point => point[0])), Math.min(...points.map(point => point[1])),
         Math.max(...points.map(point => point[0])), Math.max(...points.map(point => point[1]))];
 }
 
 function transformedPoint(point, source, input, angle, mirrorX = false, mirrorY = false) {
-    const rotated = rotateVector([(mirrorX ? -1 : 1) * (point[0] - source[0]),
-        (mirrorY ? -1 : 1) * (point[1] - source[1])], angle);
+    const rotated = rotateVector([point[0] - source[0], point[1] - source[1]], angle, mirrorX, mirrorY);
     return [input[0] + rotated[0], input[1] + rotated[1]];
-}
-
-function intersects(a, b, clearance = 0) {
-    return a[0] < b[2] + clearance && a[2] > b[0] - clearance &&
-        a[1] < b[3] + clearance && a[3] > b[1] - clearance;
 }
 
 function segmentBounds([start, end], thickness = 2) {
@@ -295,16 +206,12 @@ function nodeGroupCandidates(group) {
     return candidates;
 }
 
-function labelCandidates(text, bounds, preferredAt = null) {
+function labelCandidates(text, bounds) {
     const centerX = Math.round((bounds[0] + bounds[2]) / (2 * GRID)) * GRID;
     const centerY = Math.round((bounds[1] + bounds[3]) / (2 * GRID)) * GRID;
     const {halfWidth, spread} = captionMetrics(text);
     const tall = bounds[3] - bounds[1] > bounds[2] - bounds[0];
     const candidates = [];
-    if (preferredAt) {
-        candidates.push({x: preferredAt[0], y: preferredAt[1],
-            bounds: labelBounds(text, preferredAt[0], preferredAt[1]), cost: 0});
-    }
     for (let distance = ANNOTATION_STEP; distance <= 400; distance += ANNOTATION_STEP) {
         for (const offset of [0, -ANNOTATION_STEP, ANNOTATION_STEP, -2 * ANNOTATION_STEP, 2 * ANNOTATION_STEP]) {
             const horizontal = [
@@ -328,12 +235,6 @@ function labelCandidates(text, bounds, preferredAt = null) {
 
 function candidateBounds(candidate) {
     return candidate.members ? candidate.members.map(member => member.bounds) : [candidate.bounds];
-}
-
-function boxesClear(boxes, occupied, gap = 8) {
-    return boxes.every((box, index) =>
-        !occupied.some(other => intersects(box, other, gap)) &&
-        !boxes.slice(index + 1).some(other => intersects(box, other, gap)));
 }
 
 function annotationOptions(candidates, fixedBounds) {
@@ -387,7 +288,7 @@ function chooseSpacedAnnotations(tasks, fixedBounds, preferredSpacing = 8) {
                 }
             }
         }
-        if (!choice) throw new RangeError('ORI could not place a readable annotation.');
+        if (!choice) throw new RangeError('schematic() could not place a readable annotation.');
         choices.push(choice);
         occupied.push(...candidateBounds(choice));
     }
@@ -419,135 +320,103 @@ function annotateLayout(layout) {
         externalLabels: placedExternalLabels};
 }
 
-function layoutViewBox(layout) {
-    const bounds = layout.placements.map(placement => placement.bounds)
-        .concat(layout.wires.map(wire => segmentBounds(wire)))
-        .concat(layout.nodeNumbers.map(number => number.bounds))
-        .concat(layout.labels.map(label => label.bounds))
-        .concat(layout.externalLabels.map(label => label.bounds));
-    const minX = Math.floor((Math.min(...bounds.map(box => box[0])) - 40) / GRID) * GRID;
-    const minY = Math.floor((Math.min(...bounds.map(box => box[1])) - 40) / GRID) * GRID;
-    const maxX = Math.ceil((Math.max(...bounds.map(box => box[2])) + 40) / GRID) * GRID;
-    const maxY = Math.ceil((Math.max(...bounds.map(box => box[3])) + 40) / GRID) * GRID;
-    return [minX, minY, maxX - minX, maxY - minY];
+function componentInkBounds(symbol, source, at, angle, body, mirrorX, mirrorY) {
+    return [body, ...symbol.leads.map(lead => segmentBounds(
+        lead.map(point => transformedPoint(point, source, at, angle, mirrorX, mirrorY)), 4))];
 }
 
-function placeComponents(parts, digits) {
-    const placements = [];
-    const wires = [];
-    const nodes = [[0, 0]];
-    const counters = {};
-    let direction = [1, 0];
-    let previous = [0, 0];
+// Frame the finished drawing once, after all label and annotation placement.
+// Keep construction-specific metadata alongside the common drawing fields.
+function finishGraph(graph) {
+    graph.layout ??= 'cascade';
+    graph.cells ??= graph.components.length;
+    graph.board.version ??= 1;
+    graph.board.regions ??= [];
+    graph.annotations ??= [];
+    graph.nodeNumbers = graph.nodes.map(({id, numberAt: at}) => ({id, at, bounds: nodeLabelBounds(id, ...at)}));
+    for (const label of graph.labels) label.bounds = labelBounds(label.lines ?? label.text, ...label.at);
+    for (const part of graph.components) {
+        const symbol = placementSymbol(part);
+        const source = symbol.ports[part.sourcePort - 1];
+        part.portCount ??= part.ports.length;
+        part.value ??= part.part?.value ?? part.part?.displayValue ?? null;
+        part.bodyBounds ??= treeLayoutBounds(part);
+        part.inkBounds ??= componentInkBounds(symbol, source, part.at, part.rotation, part.bodyBounds, part.mirrorX, part.mirrorY);
+        part.bounds ??= transformedBounds(symbol.bounds, source,
+            part.at, part.rotation, part.mirrorY, part.mirrorX);
+    }
+    for (const wire of graph.wires) {
+        wire.from ??= wire.points[0].slice();
+        wire.to ??= wire.points.at(-1).slice();
+    }
+    const bounds = [...graph.components, ...graph.nodeNumbers, ...graph.labels, ...graph.annotations]
+        .map(item => item.bounds).concat(graph.wires.map(wire => boardWireBounds(wire.points)));
+    const edge = (axis, sign) => sign * Math.ceil((Math.max(...bounds.map(box => sign * box[axis])) + 40) / GRID) * GRID;
+    const left = edge(0, -1), top = edge(1, -1);
+    graph.viewBox = [left, top, edge(2, 1) - left, edge(3, 1) - top];
+}
 
-    let end;
-    for (const [index, item] of parts.entries()) {
-        const part = item.part || item;
-        const inputPort = item.inputPort ?? 1;
-        const symbol = item.geometry ?? (part.portCount === 1 ?
-            nodalBlockSymbol(1, undefined, part.symbol) : schematicSymbols[part.symbol]);
-        if (!symbol) throw new TypeError(`schematic() has no bundled symbol for ${part.symbol}.`);
-        const isLast = index === parts.length - 1;
-        const terminated = symbol.ports.length === 1;
-        if (symbol.ports.length !== 2 && !(isLast && terminated)) {
+// A stage has one input and, unless it terminates the chain, one output.
+// Use the same numbered terminals and straight-run constraints as flat nodal rows.
+function placeComponents(parts, digits, spacing) {
+    const counters = {};
+    const components = parts.map((part, index) => {
+        const geometry = part.portCount === 1 ?
+            nodalBlockSymbol(1, undefined, part.symbol) : schematicSymbols[part.symbol];
+        if (!geometry) throw new TypeError(`schematic() has no bundled symbol for ${part.symbol}.`);
+        const terminated = geometry.ports.length === 1;
+        if (geometry.ports.length !== 2 && !(index === parts.length - 1 && terminated)) {
             throw new RangeError('schematic() series layout needs two-port symbols or a final one-port termination.');
         }
-        const outputPort = terminated ? undefined : 3 - inputPort;
-        const source = symbol.ports[inputPort - 1];
-        const entry = inputPort === 1 ? symbol.entry || [1, 0] :
-            symbol.exit.map(value => -value);
-        const angle = (chooseSymbolOrientation(direction) -
-            chooseSymbolOrientation(entry) + 360) % 360;
-        const outputOffset = outputPort && rotateVector([
-            symbol.ports[outputPort - 1][0] - source[0],
-            symbol.ports[outputPort - 1][1] - source[1]
-        ], angle);
-        const exit = inputPort === 1 ? symbol.exit : (symbol.entry || [1, 0]).map(value => -value);
-        const exitDirection = outputPort && rotateVector(exit, angle);
-        let input;
-        let output;
-        let bounds;
-        let bodyBounds;
-        for (let gap = placements.length ? MIN_STRAIGHT_WIRE_LENGTH : 60;
-            gap <= 1000; gap += GRID) {
-            const candidate = [previous[0] + direction[0] * gap,
-                previous[1] + direction[1] * gap];
-            const candidateBody = transformedBounds(symbol.bodyBounds, source, candidate, angle);
-            const collidesWithBody = placements.some(placed => intersects(candidateBody, placed.bodyBounds, 8));
-            const collidesWithWire = wires.some(wire => intersects(candidateBody, segmentBounds(wire), 4));
-            const connector = [previous, candidate];
-            const connectorBounds = segmentBounds(connector);
-            const blocksConnector =
-                placements.slice(0, -1).some(placed => intersects(connectorBounds, placed.bodyBounds, 4)) ||
-                wires.some(wire => intersects(connectorBounds, segmentBounds(wire), 4));
-            if (collidesWithBody || collidesWithWire || blocksConnector) continue;
-            const candidateOutput = outputOffset && [candidate[0] + outputOffset[0], candidate[1] + outputOffset[1]];
-            if (isLast && candidateOutput) {
-                // Reserve the outgoing lead and port marker before committing the last placement.
-                const candidateEnd = [candidateOutput[0] + exitDirection[0] * 60,
-                    candidateOutput[1] + exitDirection[1] * 60];
-                const portLead = segmentBounds([candidateOutput, candidateEnd], 4);
-                if (wires.some(wire => intersects(portLead, segmentBounds(wire), 4)) ||
-                    placements.some(placed => placed.inkBounds.some(ink => intersects(portLead, ink, 4))) ||
-                    intersects(portLead, connectorBounds, 4)) continue;
-                end = candidateEnd;
-            }
-            input = candidate;
-            output = candidateOutput;
-            bodyBounds = candidateBody;
-            bounds = transformedBounds(symbol.bounds, source, candidate, angle);
-            break;
-        }
-        if (!input) throw new RangeError('schematic() could not place a component without a collision.');
-        wires.push([previous, input]);
-        if (placements.length) nodes.push(input.map((value, axis) => (previous[axis] + value) / 2));
         const prefix = part.labelPrefix || ({resistor: 'R', capacitor: 'C', inductor: 'L', cascade: 'CAS',
             'microstrip-right-bend': 'MB', 'microstrip-left-bend': 'MB',
             'transmission-line': 'TLIN', 'microstrip-line': 'MLIN', attenuator: 'ATT',
             amplifier: 'AMP', thru: 'THRU', 'microstrip-step': 'MSTEP',
             'microstrip-via-transition': 'MVIA', 'microstrip-thin-film-resistor': 'MTFR',
-            'diode-1n4148': 'D', nodal: 'NODAL', mod: 'MOD', demod: 'DEMOD'}[part.symbol] ||
+            'diode-1n4148': 'D', nodal: 'NODAL', ground: 'G', mod: 'MOD', demod: 'DEMOD'}[part.symbol] ||
             part.symbol.toUpperCase().replace(/[^A-Z]/g, ''));
         const id = `${prefix}${counters[prefix] = (counters[prefix] || 0) + 1}`;
-        const label = componentLabel(part, id, digits);
-        const inkBounds = [bodyBounds].concat(symbol.leads.map(lead => segmentBounds(
-            lead.map(point => transformedPoint(point, source, input, angle)), 4)));
-        placements.push({part, symbol, inputPort, outputPort, input, output, angle, section: item.section,
-            id, label, bounds, bodyBounds, inkBounds});
-        previous = output;
-        direction = exitDirection;
+        return {part, designator: id, geometry,
+            nodes: terminated ? [index + 1] : [index + 1, index + 2]};
+    });
+    const externalNodes = components.at(-1).nodes.length === 1 ? [1] : [1, parts.length + 1];
+    const parsed = nodalSchematicInput({components, externalNodes});
+    const result = layoutSchematicInput(parsed, {
+        symbol: entry => entry.geometry,
+        placement: (entry, port, at, angle, mirrorY, mirrorX, id) =>
+            nodalPlacement(id, entry, port, at, angle, mirrorY, mirrorX),
+        bounds: placement => transformedBounds(placement.geometry.bodyBounds,
+            placement.geometry.ports[placement.sourcePort - 1], placement.at, placement.rotation)
+    }, spacing);
+    if (result.missing?.size) throw new RangeError('schematic() could not connect all cascade stages.');
+    const placements = result.placements.map(({id, part, ports, rotation: angle, geometry: symbol}) => {
+        const input = ports[0].at, output = ports[1]?.at;
+        const source = symbol.ports[0];
+        const bodyBounds = transformedBounds(symbol.bodyBounds, source, input, angle);
+        const inkBounds = componentInkBounds(symbol, source, input, angle, bodyBounds);
+        return {part, symbol, inputPort: 1, outputPort: output && 2, input, output, angle,
+            id, label: componentLabel(part, id, digits),
+            bounds: transformedBounds(symbol.bounds, source, input, angle), bodyBounds, inkBounds};
+    });
+    const {externalPorts} = result;
+    const end = externalPorts[1]?.at;
+    // The graph API lists wires in electrical order, from input to output.
+    const ordered = result.wires.sort((a, b) => a.node - b.node);
+    if (ordered.length !== placements.length + Number(Boolean(end))) {
+        throw new RangeError('schematic() cascade stages require one straight wire per connection.');
     }
-
-    const externalPorts = [{port: 1, node: 1, at: nodes[0]}];
-    if (end) {
-        wires.push([previous, end]);
-        nodes.push(end);
-        externalPorts.push({port: 2, node: nodes.length, at: end});
-    }
-    return {placements, wires, nodes, end, externalPorts};
-}
-
-function renderSymbol(placement, dots) {
-    const {symbol, input, angle} = placement;
-    const source = symbol.ports[placement.inputPort - 1];
-    const transform = `translate(${input[0]} ${input[1]}) rotate(${angle}) translate(${-source[0]} ${-source[1]})`;
-    const terminals = dots.terminals ? symbol.ports.map(point => schematicDot(point, 'terminal')).join('') : '';
-    return `<g transform="${transform}" fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${symbol.geometry}${terminals}</g>`;
-}
-
-function renderNodes(layout, dots, showNodeNumbers) {
-    return layout.nodes.map((node, index) => {
-        const number = layout.nodeNumbers[index];
-        const external = layout.externalPorts.some(port => port.node === index + 1);
-        const dot = (external ? dots.ports : dots.nodes) ? schematicDot(node, external ? 'port' : 'node') : '';
-        return dot + (showNodeNumbers ? nodeLabelSvg({id: number.id, numberAt: [number.x, number.y]}) : '');
-    }).join('');
+    const wires = ordered.map(({points}, index) => {
+        const from = index ? placements[index - 1].output : externalPorts[0].at;
+        return points[0].every((value, axis) => from[axis] === value) ? points : points.slice().reverse();
+    });
+    const markers = placeBoardNodeMarkers(result);
+    const nodes = ordered.map(wire => markers.get(wire.node));
+    return {placements, wires, nodes, end, externalPorts, ordered};
 }
 
 function constructionTree(node, placements, cursor) {
     if (node.kind !== 'cascade') {
-        const placement = placements[cursor.index++];
-        return placement.kind === 'nodal' ? placement : {kind: 'component', id: placement.id};
+        return {kind: 'component', id: placements[cursor.index++].id};
     }
     return {
         kind: 'cascade',
@@ -556,10 +425,11 @@ function constructionTree(node, placements, cursor) {
     };
 }
 
-function buildSchematicGraph(root, layout, viewBox) {
+function buildSchematicGraph(root, layout) {
     const components = layout.placements.map((placement, index) => ({
-        id: placement.id,
-        symbol: placement.part.symbol,
+        id: placement.id, part: {...placement.part}, mirrorY: false,
+        symbol: placement.part.symbol, sourcePort: placement.inputPort, at: placement.input.slice(),
+        portCount: placement.symbol.ports.length,
         value: placement.part.value ?? null,
         boardTile: {kind: 'component', id: placement.id},
         rotation: placement.angle,
@@ -580,57 +450,36 @@ function buildSchematicGraph(root, layout, viewBox) {
             port: layout.placements[index + 1].inputPort}
     }));
     const externalPorts = layout.externalPorts;
-    const wireResult = {wires: []};
-    layout.wires.forEach((wire, index) => {
-        const node = index + 1;
-        graphWireBoxes(wireResult, node, wire, {grid: GRID}, `series:${node}`);
-    });
-    const wires = wireResult.wires.map(wire =>
-        ({...wire, from: wire.points[0].slice(), to: wire.points[1].slice()}));
+    const wires = layout.wires.map((points, index) => ({...layout.ordered[index], points,
+        from: points[0].slice(), to: points[1].slice()}));
     const boxes = boardBoxes(components, wires, externalPorts, {}, component => component.bodyBounds);
     if (!boxes) throw new RangeError('schematic() could not form a straight-wire board for this series drawing.');
     return {
         kind: 'rf-cascade',
-        viewBox,
         components,
-        nodes: layout.nodes.map((point, index) => ({id: index + 1, at: point.slice()})),
-        nodeNumbers: layout.nodeNumbers.map(number => ({id: number.id, at: [number.x, number.y], bounds: number.bounds.slice()})),
+        junctions: [], crossings: [],
+        nodes: layout.nodes.map((point, index) => ({id: index + 1, at: point.slice(),
+            numberAt: [layout.nodeNumbers[index].x, layout.nodeNumbers[index].y]})),
         labels: layout.labels.concat(layout.externalLabels).map(({text, lines, x, y, bounds}) =>
             ({text, ...(lines && {lines}), at: [x, y], bounds: bounds.slice()})),
         connections,
         externalPorts,
         wires,
-        board: {grid: GRID, interpreter: 'series', boxes},
+        board: {grid: GRID, interpreter: 'paths', boxes},
         construction: constructionTree(root, layout.placements, {index: 0})
     };
 }
 
-function buildSchematicTopology(graph) {
-    const parts = graph.components.map(component => ({id: component.id,
-        type: component.symbol, value: component.value}));
-    const firstPort = graph.components[0].ports.find(port =>
-        port.node === graph.externalPorts[0].node).port;
-    const connections = [[`Port ${graph.externalPorts[0].port}`, `${parts[0].id}.${firstPort}`]];
-    for (const connection of graph.connections) {
-        connections.push([
-            `${connection.from.component}.${connection.from.port}`,
-            `${connection.to.component}.${connection.to.port}`
-        ]);
-    }
-    const output = graph.externalPorts[1];
-    if (output) {
-        const lastPort = graph.components.at(-1).ports.find(port => port.node === output.node).port;
-        connections.push([`${parts.at(-1).id}.${lastPort}`, `Port ${output.port}`]);
-    }
-    return {parts, connections};
-}
-
 function nodalPlacement(id, entry, sourcePort, at, angle = 0, mirrorY = false, mirrorX = false) {
-    const symbol = symbolForSchematicEntry(entry);
+    const symbol = entry.geometry ?? symbolForSchematicEntry(entry);
+    // A horizontal wire can terminate at the top of a downward reference.
+    // A vertical wire arriving from below must leave the bars above the pin.
+    if (entry.part.symbol === 'ground' && angle % 180) angle = 0;
     const source = symbol.ports[sourcePort - 1];
     const transformed = point => transformedPoint(point, source, at, angle, mirrorX, mirrorY);
     return {
         id, symbol: entry.part.symbol || entry.part.kind, part: entry.part,
+        ...(entry.geometry ? {geometry: symbol} : {}),
         ...(entry.part.kind === 'nodal' ? {portCount: entry.nodes.length} : {}),
         rotation: angle, ...(mirrorX ? {mirrorX: true} : {}), mirrorY,
         ports: symbol.ports.map((point, index) => ({port: index + 1, node: entry.nodes[index], at: transformed(point)})),
@@ -638,37 +487,10 @@ function nodalPlacement(id, entry, sourcePort, at, angle = 0, mirrorY = false, m
     };
 }
 
-function hasShapeBoard(name) {
-    return Object.prototype.hasOwnProperty.call(schematicShapeBoards, name);
-}
-
-function schematicNodeBoundary(boundary) {
-    const nodes = Array.isArray(boundary) ? boundary : [boundary];
-    return nodes.every(node => typeof node === 'string' || typeof node === 'number' && Number.isFinite(node)) &&
-        new Set(nodes).size === nodes.length;
-}
-
-function requestedShape(options) {
-    if (options.shapes === undefined) return null;
-    const shapes = options.shapes;
-    if (Array.isArray(shapes) && shapes.length === 1 &&
-        (['series', 'ladder', 'powerDivider'].includes(shapes[0]) ||
-            hasShapeBoard(shapes[0]))) return shapes[0];
-    if (Array.isArray(shapes) && shapes.length && shapes.every(shape => shape &&
-        hasShapeBoard(shape.name) && [shape.from, shape.to].every(schematicNodeBoundary))) {
-        return shapes.map(shape => ({name: shape.name, from: shape.from, to: shape.to}));
-    }
-    const boardShapes = Object.keys(schematicShapeBoards).map(name => `"${name}"`);
-    const acceptedShapes = [...new Set(['"series"', '"ladder"', '"powerDivider"',
-        ...boardShapes])];
-    throw new TypeError(`schematic() shapes accepts ${acceptedShapes.join(', ')}, or ` +
-        'node-bounded shape sections with scalar or array from/to nodes.');
-}
-
 function flowPartId(part, counters) {
     const symbol = part.symbol || part.kind;
     const prefix = part.labelPrefix || ({resistor: 'R', capacitor: 'C', inductor: 'L', tee: 'TEE',
-        'series-tee': 'STEE', short: 'SHORT', open: 'OPEN',
+        'series-tee': 'STEE', short: 'SHORT', ground: 'G', open: 'OPEN',
         'transmission-line': 'TLIN', amplifier: 'AMP', attenuator: 'ATT',
         'microstrip-tee': 'MTEE'}[symbol] || symbol.toUpperCase().replace(/[^A-Z]/g, ''));
     counters[prefix] = (counters[prefix] || 0) + 1;
@@ -688,102 +510,18 @@ function assignNodalDesignators(root) {
     return {...root, components};
 }
 
-function treeEdgePath(start, finish, tree) {
-    const queue = [start];
-    const previous = new Map([[start, null]]);
-    for (let position = 0; position < queue.length; position++) {
-        const vertex = queue[position];
-        if (vertex === finish) break;
-        for (const {neighbor, edge} of tree[vertex]) {
-            if (previous.has(neighbor)) continue;
-            previous.set(neighbor, {vertex, edge});
-            queue.push(neighbor);
-        }
+function placementSymbol(placement) {
+    if (placement.geometry) return placement.geometry;
+    if (placement.symbol === 'nodal' || placement.symbol === 'cascade' && placement.portCount === 1) {
+        return nodalBlockSymbol(placement.portCount, undefined, placement.symbol);
     }
-    const path = [];
-    for (let vertex = finish; vertex !== start; vertex = previous.get(vertex).vertex) {
-        path.unshift(previous.get(vertex).edge);
-    }
-    return path;
-}
-
-function nodalLoopAnalysis(root) {
-    const nodeIds = [...new Set(root.components.flatMap(entry => entry.nodes))];
-    const nodeVertices = new Map(nodeIds.map((node, index) =>
-        [node, root.components.length + index]));
-    const vertexCount = root.components.length + nodeIds.length;
-    const parent = Array.from({length: vertexCount}, (_, index) => index);
-    const tree = Array.from({length: vertexCount}, () => []);
-    const spanningTree = [];
-    const closingEdges = [];
-
-    function representative(vertex) {
-        while (parent[vertex] !== vertex) {
-            parent[vertex] = parent[parent[vertex]];
-            vertex = parent[vertex];
-        }
-        return vertex;
-    }
-
-    root.components.forEach((entry, index) => entry.nodes.forEach((node, port) => {
-        const componentVertex = index;
-        const nodeVertex = nodeVertices.get(node);
-        const edge = {component: index + 1, port: port + 1, node};
-        const componentRoot = representative(componentVertex);
-        const nodeRoot = representative(nodeVertex);
-        if (componentRoot === nodeRoot) {
-            closingEdges.push({edge, componentVertex, nodeVertex});
-            return;
-        }
-        parent[componentRoot] = nodeRoot;
-        spanningTree.push(edge);
-        tree[componentVertex].push({neighbor: nodeVertex, edge});
-        tree[nodeVertex].push({neighbor: componentVertex, edge});
-    }));
-
-    return {
-        hasLoops: closingEdges.length > 0,
-        spanningTree,
-        closingEdges: closingEdges.map(item => item.edge),
-        cycles: closingEdges.map(item =>
-            treeEdgePath(item.componentVertex, item.nodeVertex, tree).concat(item.edge))
-    };
-}
-
-function flowTopology(root, placements, externalPorts) {
-    const nodeIds = [...new Set(root.components.flatMap(entry => entry.nodes).concat(root.externalNodes))];
-    const portsByNode = new Map(nodeIds.map(node => [node, []]));
-    const externalByNode = new Map(nodeIds.map(node => [node, []]));
-    for (const placement of placements) for (const port of placement.ports) {
-        portsByNode.get(port.node)?.push(`${placement.id}.${port.port}`);
-    }
-    for (const port of externalPorts) externalByNode.get(port.node)?.push(port.port);
-    return {
-        parts: placements.map(placement => ({id: placement.id, type: placement.symbol,
-            nodes: placement.ports.map(port => port.node), value: placement.part.value ?? null,
-            impedance: placement.part.impedance ?? null, length: placement.part.length ?? null})),
-        connections: nodeIds.map(node => ({node, ports: portsByNode.get(node),
-            externalPorts: externalByNode.get(node)})),
-        loopAnalysis: nodalLoopAnalysis(root)
-    };
+    return schematicSymbols[placement.symbol];
 }
 
 function treeLayoutBounds(placement) {
-    const symbol = placement.symbol === 'nodal' ? nodalBlockSymbol(placement.portCount) :
-        schematicSymbols[placement.symbol];
+    const symbol = placementSymbol(placement);
     return transformedBounds(symbol.bodyBounds, symbol.ports[placement.sourcePort - 1],
         placement.at, placement.rotation, placement.mirrorY, placement.mirrorX);
-}
-
-function placementInkBounds(placement) {
-    const symbol = symbolForSchematicEntry({part: placement.part, nodes: placement.ports});
-    const source = symbol.ports[placement.sourcePort - 1];
-    const leads = placement.ports.map(port => {
-        const inner = terminalLeadPoint(symbol, port.port);
-        const at = transformedPoint(inner, source, placement.at, placement.rotation, placement.mirrorX, placement.mirrorY);
-        return {bounds: segmentBounds([port.at, at]), node: port.node};
-    });
-    return [{bounds: treeLayoutBounds(placement)}, ...leads];
 }
 
 function treeNodeCandidates(point, reach = 60, id = '') {
@@ -798,7 +536,7 @@ function treeNodeCandidates(point, reach = 60, id = '') {
     });
 }
 
-function portLabelCandidates(port, board, wires) {
+function portLabelCandidates(port, wires) {
     const text = `Port ${port.port}`;
     if (port.side) return portCaptionCandidates(text, port.at, port.side);
     const atPort = ([x, y]) => port.at[0] === x && port.at[1] === y;
@@ -809,8 +547,7 @@ function portLabelCandidates(port, board, wires) {
         if (side) return portCaptionCandidates(text, port.at, side);
     }
     const [x, y] = port.at, r = PORT_DOT_RADIUS;
-    return labelCandidates(text, [x - r, y - r, x + r, y + r], board.portLabelOffset ?
-        [x + board.portLabelOffset[0], y + board.portLabelOffset[1]] : undefined);
+    return labelCandidates(text, [x - r, y - r, x + r, y + r]);
 }
 
 function wireIntersections(wires) {
@@ -839,12 +576,7 @@ function wireIntersections(wires) {
     return intersections;
 }
 
-function wireCrossings(wires) {
-    return [...new Map(wireIntersections(wires).map(({at}) => [at.join(','), at])).values()];
-}
-
-function applyCrossoverRows(graph, wires, rows) {
-    const intersections = wireIntersections(wires);
+function applyCrossoverRows(graph, intersections, rows) {
     const declared = new Map();
     for (const {underNode, overNode, line} of rows) {
         const matches = new Map();
@@ -878,10 +610,6 @@ function placementPackingBounds(caption, placement) {
     return captionPackingBounds(treeLayoutBounds(placement), caption(placement), escapes);
 }
 
-function placementFootprint(caption, placement) {
-    return captionPackingBounds(treeLayoutBounds(placement), caption(placement));
-}
-
 function placementOccupiedBounds(caption, placement) {
     const body = treeLayoutBounds(placement);
     const pins = placement.ports.map(port => port.at);
@@ -899,50 +627,44 @@ function placementClearanceEnvelopes(caption, placement) {
     })];
 }
 
-function buildInterpretedBoardModel(root, shapeDefinition, digits, flipVertical = false, orientations) {
-    if (flipVertical) shapeDefinition = {...shapeDefinition,
-        transform: {...shapeDefinition.transform, mirrorY: !shapeDefinition.transform?.mirrorY}};
-    const caption = placementCaption.bind(null, digits, root.components.length);
-    const result = interpretSchematicBoard(root, shapeDefinition, {
-        boards: schematicShapeBoards,
+function boardGeometry(digits, count) {
+    const caption = placementCaption.bind(null, digits, count);
+    return {
         bounds: treeLayoutBounds,
         packingBounds: placementPackingBounds.bind(null, caption),
         clearanceEnvelopes: placementClearanceEnvelopes.bind(null, caption),
         occupiedBounds: placementOccupiedBounds.bind(null, caption),
-        footprintBounds: placementFootprint.bind(null, caption),
-        captionBounds: placement => caption(placement).bounds,
         preview(entry, inputPort, at, angle, mirrorY, mirrorX) {
             return nodalPlacement(entry.designator || '', entry, inputPort, at, angle, mirrorY, mirrorX);
         },
         symbol: symbolForSchematicEntry,
-        placement(entry, inputPort, at, angle, mirrorY, mirrorX) {
-            return nodalPlacement(entry.designator ?? entry.generatedDesignator, entry,
+        placement(entry, inputPort, at, angle, mirrorY, mirrorX, id) {
+            return nodalPlacement(id ?? entry.designator ?? entry.generatedDesignator, entry,
                 inputPort, at, angle, mirrorY, mirrorX);
         }
-    });
-    if (!result || orientations?.size && !honorsLayoutOrientations(result.placements, orientations)) return null;
-    shapeDefinition = result.definition || shapeDefinition;
-    return finishNodalModel(root, result, shapeDefinition, digits);
+    };
 }
 
-function finishNodalModel(root, result, shapeDefinition, digits) {
+function finishNodalModel(root, result, layout, digits) {
     const {placements, wires, externalPorts} = result;
-    const authoredLayout = shapeDefinition.interpreter === 'paths';
-    const crossingGeometry = {crossings: result.crossings || wireCrossings(result.wireRoutes ?? wires)};
-    if (result.crossovers?.length) crossingGeometry.crossovers = result.crossovers;
+    const authoredLayout = layout !== 'automatic';
+    const outerWires = wires.filter(w => !w.assembly && !w.gridExtension);
+    const intersections = wireIntersections(result.wireRoutes ?? outerWires).concat(result.assemblyCrossings ?? []);
+    const crossingGeometry = {crossings: [...new Map(intersections.map(({at}) => [at.join(','), at])).values()]};
+    if (result.assemblyCrossings?.length) crossingGeometry.rotatedCrossings = result.assemblyCrossings;
     const crossoverRows = result.crossoverRows ?? root.crossovers;
-    if (crossoverRows?.length) applyCrossoverRows(crossingGeometry, result.wireRoutes ?? wires, crossoverRows);
+    if (crossoverRows?.length) applyCrossoverRows(crossingGeometry, intersections, crossoverRows);
     const nodePoints = placeBoardNodeMarkers(authoredLayout ?
-        {...result, externalPorts: externalPorts.filter(port => !port.onWire)} : result, crossingGeometry.crossovers);
+        {...result, wires: outerWires, externalPorts: externalPorts.filter(port => !port.onWire)} : result, crossingGeometry.crossovers);
     externalPorts.forEach(port => { if (port.onWire) port.at = nodePoints.get(port.node).slice(); });
     const terminals = placements.flatMap(placement => {
         const symbol = symbolForSchematicEntry({part: placement.part, nodes: placement.ports});
         const outward = componentLeadDirections(placement, symbol);
         return placement.ports.map(({node, at, port}) => ({node, at, inward: outward[port - 1].map(value => -value)}));
     });
-    const junctions = wireJunctions(wires, terminals);
+    const junctions = wireJunctions(outerWires, terminals).concat(result.assemblyJunctions ?? []);
     anchorJunctionNodeMarkers(nodePoints, junctions);
-    const {board} = shapeDefinition;
+    const board = {grid: GRID, allowOpenEnds: authoredLayout, missing: result.missing};
     const labelTasks = placements.map(placement => {
         const label = componentLabel(placement.part, placement.id, digits);
         const bounds = treeLayoutBounds(placement);
@@ -955,11 +677,12 @@ function finishNodalModel(root, result, shapeDefinition, digits) {
     const nodeIds = [...new Set(root.components.flatMap(entry => entry.nodes)
         .concat(root.externalNodes))].filter(node => !result.missing?.has(node));
     if (nodeIds.some(node => !nodePoints.has(node))) return null;
-    const nodeTasks = nodeIds.map(node => ({candidates: treeNodeCandidates(nodePoints.get(node), shapeDefinition.automatic ? 240 : 60, node)}));
-    const portTasks = externalPorts.map(port => ({text: `Port ${port.port}`, candidates: portLabelCandidates(port, board, wires)}));
+    const nodeTasks = nodeIds.map(node => ({candidates: treeNodeCandidates(nodePoints.get(node), authoredLayout ? 60 : 240, node)}));
+    const portTasks = externalPorts.map(port => ({text: `Port ${port.port}`, candidates: portLabelCandidates(port, wires)}));
     const placementsBounds = placements.map(treeLayoutBounds);
     if (placementsBounds.some((bounds, index) => placementsBounds.slice(index + 1)
-        .some(other => intersects(bounds, other, GRID)))) return null;
+        .some((other, j) => !(placements[index].assembly && placements[index].assembly === placements[index + j + 1].assembly) &&
+            boundsOverlap(bounds, other, GRID)))) return null;
     const fixedBounds = placementsBounds.concat(wires.flatMap(wire => wire.points.slice(1)
         .map((point, index) => segmentBounds([wire.points[index], point], 4))));
     const tasks = labelTasks.concat(nodeTasks, portTasks);
@@ -979,148 +702,14 @@ function finishNodalModel(root, result, shapeDefinition, digits) {
         at: [annotationChoices[index].x, annotationChoices[index].y]}));
     const wireAndSymbolBoxes = boardBoxes(placements, wires, externalPorts, board);
     if (!wireAndSymbolBoxes) return null;
-    const boxes = addJunctionBoxes(wireAndSymbolBoxes, result.junctionBoxes ?? junctions);
-    const allPoints = placements.flatMap(placement => placement.ports.map(port => port.at))
-        .concat(wires.flatMap(wire => wire.points), nodes.flatMap(node => [node.at, node.numberAt]),
-            choices.slice(labelTasks.length, labelTasks.length + nodeIds.length).flatMap(label =>
-                [[label.bounds[0], label.bounds[1]], [label.bounds[2], label.bounds[3]]]),
-            annotationChoices.flatMap(label => [[label.bounds[0], label.bounds[1]], [label.bounds[2], label.bounds[3]]]), placementsBounds.flatMap(bounds =>
-                [[bounds[0], bounds[1]], [bounds[2], bounds[3]]]));
-    const minX = Math.floor((Math.min(...allPoints.map(point => point[0])) - 100) / GRID) * GRID;
-    const minY = Math.floor((Math.min(...allPoints.map(point => point[1])) - 100) / GRID) * GRID;
-    const maxX = Math.ceil((Math.max(...allPoints.map(point => point[0])) + 100) / GRID) * GRID;
-    const maxY = Math.ceil((Math.max(...allPoints.map(point => point[1])) + 100) / GRID) * GRID;
-    const graph = {kind: 'rf-nodal', layout: shapeDefinition.layout || shapeDefinition.name,
-        ...(!shapeDefinition.automatic ? {shape: shapeDefinition.name} : {}),
-        ...(shapeDefinition.variant ? {pattern: shapeDefinition.variant} : {}),
-        ...(result.sections ? {shapes: result.sections.map(({name, from, to}) => ({name, from, to}))} : {}),
-        cells: result.cells ?? placements.length, viewBox: [minX, minY, maxX - minX, maxY - minY],
+    const boxes = addJunctionBoxes(wireAndSymbolBoxes, result.junctionBoxes?.concat(result.assemblyJunctions ?? []) ?? junctions);
+    const graph = {kind: 'rf-nodal', layout,
+        cells: result.cells ?? placements.length,
         components: placements, nodes, wires, junctions,
         ...crossingGeometry, labels: annotations, externalPorts,
-        board: {grid: GRID, interpreter: shapeDefinition.interpreter || 'ORI', version: shapeDefinition.version,
-            ...(result.sections ? {sections: result.sections} : {}),
+        board: {grid: GRID, interpreter: authoredLayout ? 'paths' : 'automatic', version: 1,
             ...(result.regions ? {regions: result.regions} : {}), boxes}};
-    return {graph, topology: flowTopology(root, placements, result.topologyPorts ?? externalPorts)};
-}
-
-function measureCascadeStage(part, digits) {
-    const {graph} = buildSchematicModel({_schematic: part}, {significantDigits: digits});
-    if (graph.unresolvedRoutes?.length) {
-        throw new RangeError('schematic() cascade detail needs a complete nodal stage. Draw the stage separately to see its unresolved wires.');
-    }
-    if (new Set(graph.externalPorts.map(port => port.node)).size !== graph.externalPorts.length) {
-        throw new RangeError('schematic() cascade detail needs distinct nodal stage port nodes. Use block view for shared port nodes.');
-    }
-    const ports = graph.externalPorts.map(port => port.at);
-    const leads = graph.externalPorts.map(({node, at, onWire}) => {
-        const matches = graph.wires.filter(wire => wire.node === node).flatMap(wire =>
-            wire.points.length === 2 ? wire.points.flatMap((end, index) =>
-                at.every((value, axis) => value === end[axis]) ? [{wire, inner: wire.points[1 - index]}] : []) : []);
-        if (onWire || matches.length !== 1 || matches[0].wire.boardTile.kind !== 'wire') {
-            throw new RangeError('schematic() cascade detail needs each nodal stage port at the end of one wire. Use block view for a port on an internal wire.');
-        }
-        const {wire, inner} = matches[0];
-        return {wire, inner, direction: at.map((value, axis) => Math.sign(value - inner[axis]))};
-    });
-    const occupied = graph.components.flatMap(placementInkBounds).map(ink => ink.bounds)
-        .concat(graph.wires.map(wire => boardWireBounds(wire.points)));
-    const bounds = occupied[0].map((_, axis) => (axis < 2 ? Math.min : Math.max)(...occupied.map(box => box[axis])));
-    return {part: {kind: 'component', symbol: 'nodal'}, section: {...graph, leads},
-        geometry: {ports, entry: leads[0].direction.map(value => -value), exit: leads[1]?.direction,
-            bounds, bodyBounds: bounds, leads: []}};
-}
-
-function cascadeDetailModel(root, parts, digits) {
-    const measured = new Map();
-    const layout = placeComponents(parts.map(part => {
-        if (part.kind !== 'nodal') return part;
-        if (!measured.has(part)) measured.set(part, measureCascadeStage(part, digits));
-        return measured.get(part);
-    }), digits);
-    const result = {grid: GRID, placements: [], wires: [], junctionBoxes: [], crossovers: [], crossings: [],
-        nodePoints: new Map(layout.nodes.map((at, index) => [index + 1, at])),
-        externalPorts: layout.externalPorts};
-    const stageNames = new Set(layout.placements.flatMap(({section}) => section?.components.map(part => part.id) ?? []));
-    const usedNames = new Set();
-    const usedNodes = new Set(layout.nodes.map((_, index) => String(index + 1)));
-    const joinedWires = layout.wires.map(wire => wire.slice());
-    const importedWires = [];
-    const stages = [];
-    layout.placements.forEach((placed, index) => {
-        const number = index + 1;
-        const {section, part, input, angle, symbol} = placed;
-        const nodes = placed.outputPort ? [number, number + 1] : [number];
-        if (!section) {
-            let id = placed.id;
-            for (let suffix = 1; stageNames.has(id) || usedNames.has(id); suffix++) id = `${placed.id}_${suffix}`;
-            usedNames.add(id);
-            const placement = nodalPlacement(id, {part, nodes}, 1, input, angle);
-            placement.boardTile = {kind: 'component', id};
-            result.placements.push(placement);
-            stages.push({kind: 'component', id});
-            return;
-        }
-        const point = at => transformedPoint(at, symbol.ports[0], input, angle);
-        const prefix = `stage${number}`;
-        const localNodes = new Map(section.externalPorts.map((port, index) => [port.node, nodes[index]]));
-        for (const {id, at} of section.nodes) {
-            if (localNodes.has(id)) continue;
-            let node = id;
-            while (usedNodes.has(String(node))) node = `${prefix}:${node}`;
-            usedNodes.add(String(node));
-            localNodes.set(id, node);
-            result.nodePoints.set(node, point(at));
-        }
-        const components = section.components.map(placement => {
-            let id = placement.id;
-            while (usedNames.has(id)) id = `${prefix}.${id}`;
-            usedNames.add(id);
-            result.placements.push({...placement, id, at: point(placement.at),
-                boardTile: {...placement.boardTile, id: `${prefix}:${placement.boardTile.id}`},
-                rotation: (placement.rotation + angle) % 360,
-                ports: placement.ports.map(port => ({...port, at: point(port.at), node: localNodes.get(port.node)}))});
-            return id;
-        });
-        // The imported port lead and the joining wire are one continuous wire box.
-        section.leads.forEach(({inner}, port) => { joinedWires[index + port][1 - port] = point(inner); });
-        for (const wire of section.wires) {
-            const placedWire = {...wire, node: localNodes.get(wire.node), points: wire.points.map(point),
-                boardTile: {...wire.boardTile, id: `${prefix}:${wire.boardTile.id}`}};
-            importedWires.push(placedWire);
-            if (!section.leads.some(lead => lead.wire === wire)) result.wires.push(placedWire);
-        }
-        result.junctionBoxes.push(...section.board.boxes.filter(box => box.kind === 'junction').map(box =>
-            ({node: localNodes.get(box.node), at: point(box.at)})));
-        result.crossings.push(...section.crossings.map(point));
-        result.crossovers.push(...(section.crossovers ?? []).map(crossing => ({...crossing, at: point(crossing.at),
-            vertical: angle % 180 ? !crossing.vertical : crossing.vertical,
-            underNode: localNodes.get(crossing.underNode), overNode: localNodes.get(crossing.overNode)})));
-        stages.push({kind: 'nodal', components});
-    });
-    const componentBounds = result.placements.flatMap(placementInkBounds);
-    layout.wires.forEach((wire, index) => {
-        const node = index + 1, bounds = segmentBounds(wire);
-        // The seam may meet its own terminal but must clear ink belonging to other nets.
-        if (componentBounds.some(ink => ink.node !== node && intersects(bounds, ink.bounds, 4)) ||
-            importedWires.some(segment => segment.node !== node &&
-                intersects(bounds, boardWireBounds(segment.points), 4))) {
-            throw new RangeError('schematic() could not join the expanded cascade with straight wires. Use block view for this layout.');
-        }
-        const joined = joinedWires[index];
-        graphWireBoxes(result, node, joined, result, `seam:${node}`);
-        if (index && (!layout.end || index < layout.wires.length - 1)) {
-            result.nodePoints.set(node, joined[0].map((value, axis) => (value + joined[1][axis]) / 2));
-        }
-    });
-    const model = finishNodalModel({
-        components: result.placements.map(placement => ({nodes: placement.ports.map(port => port.node)})),
-        externalNodes: result.externalPorts.map(port => port.node)
-    }, result, {name: 'cascade-detail', automatic: true, interpreter: 'cascade-series', version: 1,
-        board: {grid: GRID}}, digits);
-    if (!model) throw new RangeError('schematic() could not finish the expanded cascade drawing.');
-    model.graph.kind = 'rf-cascade';
-    model.graph.construction = constructionTree(root, stages, {index: 0});
-    return model;
+    return {graph};
 }
 
 function boardWireBounds(points) {
@@ -1187,6 +776,8 @@ function boardBoxes(placements, wires, externalPorts, board, boundsFor = treeLay
         id: placement.id,
         symbol: placement.symbol,
         bounds: boundsFor(placement),
+        ...(placement.assembly && placement.rotation % 90 !== 0 && {outline: {
+            origin: placement.at, angle: placement.rotation, bounds: boundsFor({...placement, rotation: 0})}}),
         terminals: terminalsByComponent.get(placement.id) || []
     }));
     const cornerIds = new Set();
@@ -1200,56 +791,32 @@ function boardBoxes(placements, wires, externalPorts, board, boundsFor = treeLay
         // Boxes describe geometry on a node. Its single numbered marker is in graph.nodes.
         return [{kind: corner ? 'cornerWire' : 'wire', tile: wire.boardTile, node: wire.node,
             points, bounds: boardWireBounds(points),
+            ...wireOutline(points, wire),
             terminals: terminalsByNode.get(wire.node) || []}];
     });
     if (componentBoxes.some(box => box.tile?.kind !== 'component') ||
         wireBoxes.some(box => !['wire', 'cornerWire'].includes(box.tile?.kind) ||
         box.terminals.length < (board.allowOpenEnds ? 1 : 2) ||
-        box.points.slice(1).reduce((length, point, index) => length +
-            Math.abs(point[0] - box.points[index][0]) +
-            Math.abs(point[1] - box.points[index][1]), 0) !== box.tile.length)) return null;
+        Math.abs(box.points.slice(1).reduce((length, point, index) => length +
+            Math.hypot(point[0] - box.points[index][0], point[1] - box.points[index][1]), 0) - box.tile.length) > 1e-6)) return null;
     const wiredNodes = new Set(wireBoxes.map(box => box.node));
     if (terminals.some(terminal => !wiredNodes.has(terminal.node) && !board.missing?.has(terminal.node))) return null;
     return componentBoxes.concat(wireBoxes);
 }
 
-function buildNodalModel(root, options, digits) {
-    if (options.view && options.view !== 'detail') {
-        throw new TypeError('schematic() nodal circuits currently support only the detail view.');
+function buildStandaloneModel(part, options, digits) {
+    if (options.view !== undefined && options.view !== 'detail') {
+        throw new TypeError('schematic() standalone components support only the detail view.');
     }
-    const orientations = layoutOrientations(root, options);
-    if (orientations.size) root = {...root, components: root.components.map(entry => {
-        const orientation = orientations.get(entry.part);
-        return orientation ? {...entry, ...orientation} : entry;
-    })};
-    root = assignNodalDesignators(root);
-    const constraints = options.axes?.length ? 'orientation constraints' : 'junction directions';
-    const shape = requestedShape(options);
-    if (shape) {
-        if (Array.isArray(shape)) {
-            const definition = {name: 'composite', layout: 'board-composition', version: 1,
-                sections: shape, board: {grid: GRID}};
-            const model = buildInterpretedBoardModel(root, definition, digits, options.flipVertical, orientations);
-            if (!model) throw new RangeError('schematic() network does not fit the requested board sections.');
-            return model;
-        }
-        if (hasShapeBoard(shape)) {
-            const definition = schematicShapeBoards[shape];
-            const model = buildInterpretedBoardModel(root, definition, digits, options.flipVertical, orientations);
-            if (!model && orientations.size) throw new RangeError(`schematic() could not fit the ${constraints} on the "${shape}" board.`);
-            if (!model) throw new RangeError(`schematic() network does not match the "${shape}" pattern.`);
-            return model;
-        }
-        throw new RangeError(`schematic() has no board definition for "${shape}".`);
-    }
-    const generic = buildInterpretedBoardModel(root, schematicShapeBoards.generic, digits, options.flipVertical, orientations);
-    if (!generic) throw new RangeError(orientations.size ?
-        `ORI could not finish the drawing with the requested ${constraints}.` :
-        'ORI could not finish the generic board drawing.');
-    return generic;
+    const nodes = schematicSymbols[part.symbol].ports.map((_, index) => index + 1);
+    const root = assignNodalDesignators({kind: 'nodal', components: [{part, nodes}], externalNodes: nodes});
+    const result = layoutAutomaticBoard(root, boardGeometry(digits, root.components.length));
+    const model = finishNodalModel(root, result, 'automatic', digits);
+    if (!model) throw new RangeError('schematic() could not finish the automatic drawing.');
+    return model;
 }
 
-function buildSignalFlowModel(path, options, digits) {
+function buildSignalFlowModel(path, options, digits, spacing) {
     const {transmitter, circuit, receiver} = path;
     if (!transmitter || typeof transmitter.mode !== 'string' ||
         !circuit?._schematic || receiver !== undefined && typeof receiver.out !== 'function') {
@@ -1258,54 +825,81 @@ function buildSignalFlowModel(path, options, digits) {
     if (circuit.signal?.mode && circuit.signal.mode !== transmitter.mode) {
         throw new TypeError('schematic() transmitter mode does not match the circuit signal.');
     }
-    const rfRoot = drawingRoot(circuit._schematic, options.view || 'detail');
+    const rfRoot = drawingRoot(circuit._schematic, options.view);
     if (rfRoot.kind === 'nodal') {
         throw new TypeError('schematic() signal path needs a two-port cascade circuit.');
     }
     const parts = [{kind: 'component', symbol: 'mod', value: transmitter.mode}]
-        .concat(flattenCascade(rfRoot, [], options.view !== 'blocks'));
+        .concat(flattenCascade(rfRoot));
     if (receiver) parts.push({kind: 'component', symbol: 'demod', value: transmitter.mode});
     const construction = parts.slice(1).reduce((left, right) =>
         ({kind: 'cascade', left, right}), parts[0]);
-    if (parts.some(part => part.kind === 'nodal')) {
-        const model = cascadeDetailModel(construction, parts, digits);
-        model.graph.kind = 'signal-flow';
-        return model;
+    const model = buildCascadeModel(construction, parts, digits, spacing, []);
+    model.graph.kind = 'signal-flow';
+    return model;
+}
+
+function restoreGroundNodes(result, aliases) {
+    const original = node => aliases.get(node) ?? node;
+    for (const part of result.placements) {
+        for (const port of part.ports) port.node = original(port.node);
     }
-    const layout = annotateLayout(placeComponents(parts, digits));
-    const graph = buildSchematicGraph(construction, layout, layoutViewBox(layout));
-    graph.kind = 'signal-flow';
-    return {layout, graph, topology: buildSchematicTopology(graph)};
+    for (const wire of [...result.wires, ...result.wireRoutes ?? []]) wire.node = original(wire.node);
+    for (const [local, node] of aliases) {
+        if (!result.nodePoints.has(node) && result.nodePoints.has(local)) result.nodePoints.set(node, result.nodePoints.get(local));
+        result.nodePoints.delete(local);
+        if (result.missing?.has(local)) {
+            result.missing.set(node, [...result.missing.get(node) ?? [], ...result.missing.get(local)]);
+            result.missing.delete(local);
+        }
+    }
 }
 
 function buildPathModel(parsed, digits, networkRoot, spacing, annotations) {
-    const result = layoutSchematicInput(parsed, {
-        symbol: symbolForSchematicEntry, bounds: treeLayoutBounds,
-        placement(entry, inputPort, at, angle, mirrorY, mirrorX, id) {
-            return nodalPlacement(id, entry, inputPort, at, angle, mirrorY, mirrorX);
+    const geometry = count => boardGeometry(digits, count);
+    const details = new Map(), tools = geometry(parsed.parts.length);
+    const solve = (input, scope, geometry) => {
+        let prepared = prepareAssemblies(input, scope, details, geometry, spacing);
+        let result = layoutSchematicInput(prepared.input, geometry, spacing);
+        // The spacing solver has exhausted straight runs. Retry with natural
+        // exits only when the horizontal preference left a dashed drawing.
+        if (prepared.assemblies.some(part => part.assembly.preferred) &&
+            (result.missing?.size || result.wires.some(w => w.provisional))) {
+            const alternative = prepareAssemblies(input, scope, details, geometry, spacing, false);
+            const retry = layoutSchematicInput(alternative.input, geometry, spacing);
+            if (!retry.missing?.size && !retry.wires.some(w => w.provisional)) {
+                prepared = alternative;
+                result = retry;
+            }
         }
-    }, spacing);
+        const moves = input.moves?.filter(op => !op.action);
+        if (moves?.length) moveSchematicGroups(result, {...prepared.input, moves}, prepared.groups, geometry, spacing);
+        expandAssemblies(result, prepared, geometry, wireIntersections);
+        return result;
+    };
+    const {groups, outer} = layoutSchematicGroups(parsed, geometry, spacing, details, solve) ?? {};
+    const result = solve(parsed, outer, tools);
+    if (groups) indexGroupWires(groups, result.wires, parsed.groundNodes);
+    if (parsed.groundNodes) restoreGroundNodes(result, parsed.groundNodes);
     const allPorts = parsed.annotations.filter(item => item.type === 'port');
     result.crossoverRows = parsed.crossovers.filter(({underNode, overNode}) =>
         !result.missing?.has(underNode) && !result.missing?.has(overNode));
-    if (result.missing) result.topologyPorts = allPorts.map(({number, node}) => ({port: number, node}));
     const root = networkRoot || {kind: 'nodal', components: result.placements.map(part =>
         ({part: part.part, nodes: part.ports.map(port => port.node)})),
     externalNodes: allPorts.map(port => port.node)};
     const name = networkRoot ? 'nodal-paths' : 'drawing-input';
-    const model = finishNodalModel(root, result, {name, layout: name, interpreter: 'paths', version: 1,
-        board: {grid: GRID, allowOpenEnds: true, missing: result.missing}}, digits);
+    const model = finishNodalModel(root, result, name, digits);
     if (!model) throw new RangeError('Schematic input: could not finish the drawing graph.');
     if (!networkRoot) model.graph.kind = 'schematic-input';
+    if (groups) {
+        model.graph.groups = groups;
+    }
     if (result.missing) {
         model.graph.unresolvedRoutes = [...result.missing].map(([node, terminals]) => ({node, terminals}));
         parsed = {...parsed, annotations: parsed.annotations.filter(annotation =>
             !result.missing.has(annotation.node) && !result.missing.has(annotation.extendTo?.node))};
     }
-    if (annotations?.length) {
-        const inline = parsed.annotations.filter(item => item.type !== 'port');
-        return annotateDrawing(model, inline.concat(annotations));
-    }
+    if (annotations?.length) return annotateDrawing(model, annotations);
     return placeAnnotations(model, parsed.annotations);
 }
 
@@ -1320,8 +914,8 @@ function annotateDrawing(model, records) {
     const declarations = new Map(graph.components.map(({id, ports}) =>
         [id, {nodes: ports.map(port => port.node), count: ports.length}]));
     const nodes = new Map(graph.nodes.map(node => [node.id, node]));
-    const annotations = validateAnnotations(records, declarations, nodes);
     const missing = new Set(graph.unresolvedRoutes?.map(route => route.node));
+    const annotations = validateAnnotations(records, declarations, new Set([...nodes.keys(), ...missing]));
     const visible = annotations.filter(item => !missing.has(item.node) && !missing.has(item.extendTo?.node));
     for (const item of visible) {
         if (item.type !== 'port') continue;
@@ -1342,7 +936,20 @@ function annotateDrawing(model, records) {
     return placeAnnotations(model, visible);
 }
 
+const schematicOptions = new Set([
+    'annotations', 'boxClearance', 'wireClearance', 'showBox', 'showNodeNumbers', 'showLabels',
+    'significantDigits', 'dots', 'view', 'mount', 'containerId',
+    // Retain migration messages for retired options.
+    'shapes', 'junctions', 'axes', 'flipVertical'
+]);
+
 function buildSchematicModel(circuit, options = {}) {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+        throw new TypeError('schematic() expects an options object.');
+    }
+    for (const key of Object.keys(options)) {
+        if (!schematicOptions.has(key)) throw new TypeError('schematic() unknown option "' + key + '".');
+    }
     const {wireClearance = 0, boxClearance = 0, annotations = []} = options;
     if (!Array.isArray(annotations)) throw new TypeError('schematic() annotations must be an array.');
     const spacing = {wireClearance, boxClearance};
@@ -1351,80 +958,63 @@ function buildSchematicModel(circuit, options = {}) {
             throw new TypeError(`schematic() ${name} must be a finite, nonnegative number in drawing units.`);
         }
     }
-    const hasOrientations = options.junctions !== undefined || options.axes !== undefined;
-    if (circuit && Object.prototype.hasOwnProperty.call(circuit, 'paths')) {
-        if (options.shapes !== undefined || hasOrientations ||
-            options.flipVertical === true || options.view && options.view !== 'detail') {
-            throw new TypeError('Drawing input uses path directions, mirror and alignment instead of nPort shape/view options.');
-        }
-        const hasOutput = Array.isArray(circuit.paths) && circuit.paths.some(row => Array.isArray(row) && row[0] === 'out');
-        const parsed = parseSchematicInput(circuit, hasOutput ? [] : annotations);
-        const model = buildPathModel(parsed, schematicSignificantDigits(options), undefined, spacing,
-            hasOutput ? annotations : undefined);
-        return {...model, dots: schematicDots(options.dots)};
-    }
-    const root = circuit?._schematic;
-    if (root?.kind === 'nodal' && (root.alignments?.length || root.components.some(entry => entry.approach || entry.wireSentences))) {
-        if (options.shapes !== undefined || hasOrientations ||
-            options.flipVertical === true || options.view && options.view !== 'detail') {
-            throw new TypeError('Nodal drawing rows supply the directions and alignments for this schematic.');
-        }
-        const named = assignNodalDesignators(root);
-        const model = buildPathModel(nodalSchematicInput(named), schematicSignificantDigits(options), named, spacing, annotations);
-        return {...model, dots: schematicDots(options.dots)};
-    }
-    if (annotations.length && root?.kind !== 'nodal') {
-        throw new TypeError('schematic() annotations require a drawing object or nodal network.');
-    }
-    if (boxClearance) throw new TypeError('schematic() boxClearance requires paths or nodal drawing rows.');
-    if (options.shapes === undefined) {
-        const guidance = groupedSchematicShapes(root, schematicShapeBoards, {symbol: symbolForSchematicEntry});
-        if (guidance) options = {...options, ...guidance};
-    }
-    if (options.flipVertical !== undefined && typeof options.flipVertical !== 'boolean') {
-        throw new TypeError('schematic() flipVertical must be boolean.');
+    const {showBox = false, showNodeNumbers = true, showLabels = true} = options;
+    for (const [name, value] of Object.entries({showBox, showNodeNumbers, showLabels})) {
+        if (typeof value !== 'boolean') throw new TypeError(`schematic() ${name} must be boolean.`);
     }
     const digits = schematicSignificantDigits(options);
     const dots = schematicDots(options.dots);
-    const shape = requestedShape(options);
-    if (circuit?.transmitter && circuit.circuit) {
-        if (hasOrientations) throw new TypeError('schematic() orientation constraints require a nodal circuit.');
-        if (options.flipVertical) throw new TypeError('schematic() flipVertical requires an ORI board layout.');
-        if (shape && shape !== 'series') {
-            throw new RangeError(`schematic() signal path does not match the "${shape}" shape.`);
+    const model = layoutCircuit(circuit, options, digits, spacing, annotations);
+    finishGraph(model.graph);
+    return {...model, dots, showBox, showNodeNumbers, showLabels};
+}
+
+function layoutCircuit(circuit, options, digits, spacing, annotations) {
+    if (options.shapes !== undefined) {
+        throw new TypeError('schematic() has retired the shapes option. Use route sentences or omit shapes for automatic layout.');
+    }
+    if (options.junctions !== undefined) {
+        throw new TypeError('schematic() has retired the junctions orientation option. Use a route sentence such as "T1.1 down R1.1".');
+    }
+    if (options.axes !== undefined) {
+        throw new TypeError('schematic() has retired the axes option. Use a route sentence such as "R1.2 right corner down V1.1".');
+    }
+    if (options.flipVertical !== undefined) {
+        throw new TypeError('schematic() has retired flipVertical. Use mirror on individual symbols and up or down in route sentences.');
+    }
+    const drawing = circuit && Object.prototype.hasOwnProperty.call(circuit, 'paths');
+    const root = circuit?._schematic;
+    if (drawing || root?.kind === 'nodal') {
+        if (options.view !== undefined && options.view !== 'detail') {
+            throw new TypeError('schematic() drawing objects and nodal networks support only the detail view.');
         }
-        const model = buildSignalFlowModel(circuit, options, digits);
-        if (shape) model.graph.shape = shape;
-        return {...model, dots};
+        const named = drawing ? undefined : assignNodalDesignators(root);
+        const parsed = drawing ? parseSchematicInput(circuit, annotations) : nodalSchematicInput(named, annotations);
+        return buildPathModel(parsed, digits, named, spacing, annotations);
+    }
+    // A single-stage cascade retains the component's original metadata.
+    const series = root?.kind === 'cascade' ||
+        root?.kind === 'component' && schematicSymbols[root.symbol]?.ports.length === 2;
+    if (annotations.length && !series) {
+        throw new TypeError('schematic() annotations require a drawing object, nodal network or cascade.');
+    }
+    if (spacing.boxClearance && !series) throw new TypeError('schematic() boxClearance requires paths, nodal rows or a cascade.');
+    if (circuit?.transmitter && circuit.circuit) {
+        return buildSignalFlowModel(circuit, options, digits, spacing);
     }
     if (!root) throw new TypeError('schematic() needs components with schematic metadata.');
-    if (root.kind === 'nodal') {
-        const model = buildNodalModel(root, options, digits);
-        if (annotations.length) annotateDrawing(model, annotations);
-        return {...model, dots};
-    }
-    if (hasOrientations) throw new TypeError('schematic() orientation constraints require a nodal circuit.');
-    if (root.kind === 'component' && schematicSymbols[root.symbol]?.ports.length !== 2) {
-        const portCount = schematicSymbols[root.symbol].ports.length;
-        const nodes = Array.from({length: portCount}, (_, index) => index + 1);
-        return {...buildNodalModel({kind: 'nodal', components: [{part: root, nodes}],
-            externalNodes: nodes}, options, digits), dots};
-    }
-    const shownRoot = drawingRoot(root, options.view || 'detail');
-    if (options.flipVertical) throw new TypeError('schematic() flipVertical requires an ORI board layout.');
-    if (shape && shape !== 'series') {
-        throw new RangeError(`schematic() network does not match the "${shape}" shape.`);
-    }
-    const parts = flattenCascade(shownRoot, [], options.view !== 'blocks');
-    if (parts.some(part => part.kind === 'nodal')) {
-        const model = cascadeDetailModel(shownRoot, parts, digits);
-        if (shape) model.graph.shape = shape;
-        return {...model, dots};
-    }
-    const layout = annotateLayout(placeComponents(parts, digits));
-    const graph = buildSchematicGraph(shownRoot, layout, layoutViewBox(layout));
-    if (shape) graph.shape = shape;
-    return {layout, graph, topology: buildSchematicTopology(graph), dots};
+    if (root.kind === 'component' && !series) return buildStandaloneModel(root, options, digits);
+    const shownRoot = drawingRoot(root, options.view);
+    const parts = flattenCascade(shownRoot);
+    return buildCascadeModel(shownRoot, parts, digits, spacing, annotations);
+}
+
+function buildCascadeModel(root, parts, digits, spacing, annotations) {
+    const layout = annotateLayout(placeComponents(parts, digits, spacing));
+    const graph = buildSchematicGraph(root, layout);
+    const model = {graph};
+    if (annotations.length) annotateDrawing(model, annotations);
+    return model;
 }
 
 function nodeLabelSvg(node) {
@@ -1444,11 +1034,23 @@ function captionSvg({text, lines}, x, y) {
     return `${start} aria-label="${escapeXml(text)}">${rows}</text>`;
 }
 
+function wireOutline(points, wire) {
+    const origin = points[0];
+    const angle = wire.gridExtension ? Math.atan2(points[1][1] - origin[1], points[1][0] - origin[0]) * 180 / Math.PI :
+        wire.rotation;
+    if (!angle || angle % 90 === 0) return {};
+    const local = points.map(point => rotateVector(point.map((v, i) => v - origin[i]), -angle)
+        .map((v, i) => origin[i] + Math.round(v * 1e8) / 1e8));
+    return {outline: {origin, angle, bounds: boardWireBounds(local)}};
+}
+
 function renderBoardBoxes(boxes) {
-    const outlines = boxes.map(({kind, bounds: [left, top, right, bottom]}) => {
+    const outlines = boxes.map(({kind, bounds, outline}) => {
+        const [left, top, right, bottom] = outline?.bounds ?? bounds;
+        const turn = outline ? ` transform="rotate(${outline.angle} ${outline.origin.join(' ')})"` : '';
         // Keep the outline clear of symbol ink when a symbol follows its box edges.
         const gap = kind === 'component' ? 3 : 0;
-        return `<rect data-box-kind="${kind}" x="${left - gap}" y="${top - gap}" width="${right - left + 2 * gap}" height="${bottom - top + 2 * gap}"/>`;
+        return `<rect data-box-kind="${kind}"${turn} x="${left - gap}" y="${top - gap}" width="${right - left + 2 * gap}" height="${bottom - top + 2 * gap}"/>`;
     }).join('');
     return `<g class="schematic-boxes" aria-hidden="true" pointer-events="none" fill="none" stroke="#2563eb" stroke-width="1" stroke-opacity="0.8">${outlines}</g>`;
 }
@@ -1458,22 +1060,26 @@ function renderStraightWire([[x1, y1], [x2, y2]], provisional) {
     return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${style}/>`;
 }
 
-function renderNodalSvg(model, {showBox, showNodeNumbers = true, showLabels = true}) {
-    const {graph, dots} = model;
+function renderSchematicSvg({graph, dots, showBox, showNodeNumbers, showLabels}) {
     const [minX, minY, width, height] = graph.viewBox;
     const wires = graph.wires.map(({points, provisional}) => {
-        if (['paths', 'cascade-series'].includes(graph.board.interpreter) && points.length === 2) {
+        if (graph.board.interpreter === 'paths' && points.length === 2) {
             return renderStraightWire(points, provisional);
         }
         return `<path d="${points.map((point, index) => `${index ? 'L' : 'M'}${point[0]} ${point[1]}`).join(' ')}"/>`;
     }).join('');
     const verticalCrossovers = new Set((graph.crossovers || []).filter(crossing => crossing.vertical)
         .map(({at}) => at.join(',')));
-    const crossovers = (graph.crossings || []).map(([x, y]) => verticalCrossovers.has(`${x},${y}`) ?
+    const rotations = new Map(graph.rotatedCrossings?.map(({at, rotation}) => [at.join(','), rotation]));
+    const crossovers = (graph.crossings || []).map(([x, y]) => {
+        const rotation = rotations.get([x, y].join(','));
+        const bridge = verticalCrossovers.has(`${x},${y}`) ?
         `<rect x="${x - 7}" y="${y - 8}" width="14" height="16" fill="#ffffff" stroke="none"/>` +
         `<path d="M${x} ${y - 10} L${x} ${y + 10}"/>` :
         `<rect x="${x - 8}" y="${y - 7}" width="16" height="14" fill="#ffffff" stroke="none"/>` +
-        `<path d="M${x - 10} ${y} L${x + 10} ${y}"/>`).join('');
+        `<path d="M${x - 10} ${y} L${x + 10} ${y}"/>`;
+        return rotation ? `<g transform="rotate(${rotation} ${x} ${y})">${bridge}</g>` : bridge;
+    }).join('');
     const junctionNodes = new Set(graph.junctions.map(({node}) => node));
     const visibleJunctions = dots.junctions ? graph.junctions : [];
     const junctionPositions = new Set(visibleJunctions.map(({at}) => at.join(',')));
@@ -1481,8 +1087,7 @@ function renderNodalSvg(model, {showBox, showNodeNumbers = true, showLabels = tr
     const ports = dots.ports ? graph.externalPorts.filter(({at}) => !junctionPositions.has(at.join(',')))
         .map(port => schematicDot(port.at, 'port')).join('') : '';
     const symbols = graph.components.map(placement => {
-        const symbol = placement.symbol === 'nodal' ? nodalBlockSymbol(placement.portCount) :
-            schematicSymbols[placement.symbol];
+        const symbol = placementSymbol(placement);
         const source = symbol.ports[placement.sourcePort - 1];
         const scaleX = placement.mirrorX ? -1 : 1;
         const scaleY = placement.mirrorY ? -1 : 1;
@@ -1496,15 +1101,15 @@ function renderNodalSvg(model, {showBox, showNodeNumbers = true, showLabels = tr
         return `<g${identity} transform="${transform}" fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${symbol.geometry}${terminals}</g>`;
     }).join('');
     const dotExclusions = new Set((graph.crossovers || []).map(({at}) => at.join(',')));
-    if (graph.layout === 'cascade-detail') {
-        graph.externalPorts.forEach(port => dotExclusions.add(port.at.join(',')));
-    }
+    const grounds = new Set(graph.components.filter(part => part.symbol === 'ground').map(part => part.ports[0].node));
     const nodes = graph.nodes.map(node => {
+        if (grounds.has(node.id)) return '';
         const dot = dots.nodes && !junctionNodes.has(node.id) && graph.showNodeDots !== false && !dotExclusions.has(node.at.join(',')) ?
             schematicDot(node.at, 'node') : '';
         return dot + (showNodeNumbers ? nodeLabelSvg(node) : '');
     }).join('');
-    const visibleLabels = showLabels ? graph.labels : graph.labels.slice(graph.components.length);
+    const visibleLabels = graph.labels.filter((label, index) =>
+        index >= graph.components.length || (showLabels && graph.components[index].symbol !== 'ground'));
     const labels = visibleLabels.map(label => captionSvg(label, ...label.at)).join('');
     const extra = renderSchematicInputAnnotations(graph.annotations, escapeXml);
     const name = graph.kind === 'schematic-input' ? 'Authored schematic' :
@@ -1514,34 +1119,12 @@ function renderNodalSvg(model, {showBox, showNodeNumbers = true, showLabels = tr
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" role="img" aria-label="${name}"><rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#ffffff"/><g fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${wires}${crossovers}</g><g fill="#202020" font-family="Arial, Helvetica, sans-serif" font-size="16">${symbols}${junctions}${ports}${nodes}${labels}${extra}</g>${outlines}</svg>`;
 }
 
-function renderSchematicSvg(model, options) {
-    if (!model.layout) return renderNodalSvg(model, options);
-    const {showNodeNumbers = true, showLabels = true} = options;
-    const {layout} = model;
-    const [minX, minY, width, height] = model.graph.viewBox;
-    const wires = model.graph.wires.map(wire => renderStraightWire(wire.points)).join('');
-    const symbols = layout.placements.map(placement => renderSymbol(placement, model.dots)).join('');
-    const visibleLabels = showLabels ? layout.labels.concat(layout.externalLabels) : layout.externalLabels;
-    const labels = visibleLabels.map(label => captionSvg(label, label.x, label.y)).join('');
-    const description = model.graph.kind === 'signal-flow' ? 'Signal path schematic' :
-        model.graph.kind === 'rf-series' ? 'Series of two-port networks' :
-            'Cascaded nPort schematic';
-    const metadata = model.graph.kind === 'rf-series' ?
-        `<title>Series of two-port networks</title><desc>${description}</desc>` : '';
-    const outlines = options.showBox === true ? renderBoardBoxes(model.graph.board.boxes) : '';
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" role="img" aria-label="${description}">${metadata}<rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#ffffff"/><g fill="none" stroke="#202020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${wires}</g><g fill="#202020" font-family="Arial, Helvetica, sans-serif" font-size="16">${symbols}${renderNodes(layout, model.dots, showNodeNumbers)}${labels}</g>${outlines}</svg>`;
-}
-
 export function schematicGraph(circuit, options = {}) {
     return buildSchematicModel(circuit, options).graph;
 }
 
-export function schematicTopology(circuit, options = {}) {
-    return buildSchematicModel(circuit, options).topology;
-}
-
 export function schematicSvg(circuit, options = {}) {
-    return renderSchematicSvg(buildSchematicModel(circuit, options), options);
+    return renderSchematicSvg(buildSchematicModel(circuit, options));
 }
 
 function schematicPngBlob(svg) {
@@ -1647,7 +1230,7 @@ function toggleSchematicFit(svg, viewport, button) {
 
 function mountSchematic(circuit, options = {}) {
     const model = buildSchematicModel(circuit, options);
-    const markup = renderSchematicSvg(model, options);
+    const markup = renderSchematicSvg(model);
     const mount = typeof options.mount === 'string' ? document.querySelector(options.mount) : options.mount || document.body;
     if (!mount) throw new TypeError('schematic() mount was not found.');
     const container = document.createElement('div');
@@ -1706,7 +1289,7 @@ function mountSchematic(circuit, options = {}) {
         new ResizeObserver(updateFittedSchematic.bind(null, svg, viewport, fitButton))
             .observe(viewport);
     }
-    return {svg, svgText: markup, graph: model.graph, topology: model.topology, detected: null, error: null};
+    return {svg, svgText: markup, graph: model.graph, error: null};
 }
 
 function schematicErrorMount(options) {
@@ -1733,7 +1316,7 @@ function reportSchematicFailure(error, options) {
     } catch (displayError) {
         console.error('Schematic error message could not be mounted:', displayError);
     }
-    return {svg: null, svgText: null, graph: null, topology: null, detected: null, error: failure};
+    return {svg: null, svgText: null, graph: null, error: failure};
 }
 
 export function schematic(circuit = {

@@ -46,6 +46,7 @@ export const schematicSymbolMap = {
     "Tee5": "tee5",
     "seriesTee": "series-tee",
     "Open": "open",
+    "Ground": "ground",
     "Short": "short",
     "Load": "load",
     "Shift90": "shift-90",

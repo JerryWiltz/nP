@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # Bipolar transistors
 
 **Signature**
@@ -67,7 +67,7 @@ var curves = q1.ivTable({
 
 For an externally biased network, read the solved point with `network.out('icmA', 'vce', {component: q1})`. The network solves each device placement and uses that bias for the combined S-parameters, noise, and weak intermodulation. The original constructor object retains its own operating point. See [Network output](./network-output.md#dc-selectors).
 
-Noise includes base and collector shot noise, thermal noise from terminal resistances, and optional base flicker noise. Weak intermodulation uses local current and charge derivatives around the operating point. It does not model compression or large-signal switching. See the [NPN constructor technical note](../tech-notes-npn-constructor.md) for the model equations.
+Noise includes base and collector shot noise, thermal noise from terminal resistances, and optional base flicker noise. Weak intermodulation uses local current and charge derivatives around the operating point. It does not model compression or large-signal switching. See the [Gummel–Poon Tech Note](../tech-notes-npn-constructor.md) for the model equations.
 
 ## Supplied model records
 
@@ -146,24 +146,24 @@ The 2.2 kΩ collector resistor and 1 kΩ emitter resistor help set the operating
         var c2 = nP.C(10e-9);
         var c3 = nP.C(10e-9);
         var c4 = nP.C(10e-9);
-        var ground = nP.Short();
+        var ground = nP.Ground();
 
         var amplifier = nP.nodal(
             ['C1', c1, 1, 11],
             ['R1', r1, 24, 11],
             ['R2', r2, 11, 15],
-            ['S1', ground, 15],
+            ['G1', ground, 15],
             ['Q1', q1, 11, 21, 30],
             ['R3', r3, 24, 21],
             ['C2', c2, 21, 2],
             ['R4', r4, 30, 33],
-            ['S2', ground, 33],
+            ['G2', ground, 33],
             ['C3', c3, 30, 34],
-            ['S3', ground, 34],
+            ['G3', ground, 34],
             ['V1', v1, 24, 25],
-            ['S4', ground, 25],
+            ['G4', ground, 25],
             ['C4', c4, 24, 27],
-            ['S5', ground, 27],
+            ['G5', ground, 27],
             ['out', 1, 2],
             {analysis: {dc: true}}
         );

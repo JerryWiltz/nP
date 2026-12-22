@@ -1,4 +1,4 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-19
 // Add an example with a unique id, title, category, and code. Array order sets
 // sidebar order within a category; stable ids preserve links and browser drafts.
 // Sidebar categories and their section order are listed in config.js.
@@ -19,10 +19,10 @@ var q1 = nP.NPN({
   qPoint: {ib: 20e-6, vce: 5},
   temperature: g.Temp
 });
-var short = nP.Short();
+var ground = nP.Ground();
 var amplifier = nP.nodal(
   [q1, 1, 2, 3], // Base, collector, emitter
-  [short, 3],
+  [ground, 3],
   ['out', 1, 2]
 );
 var curves = q1.ivTable();
@@ -58,10 +58,10 @@ var q1 = nP.PNP({
   qPoint: {ib: -20e-6, vce: -5},
   temperature: g.Temp
 });
-var short = nP.Short();
+var ground = nP.Ground();
 var amplifier = nP.nodal(
   [q1, 1, 2, 3], // Base, collector, emitter
-  [short, 3],
+  [ground, 3],
   ['out', 1, 2]
 );
 var curves = q1.ivTable();
@@ -98,14 +98,14 @@ nP.schematic(r1);` },
 var g = nP.global;
 g.fList = g.fGen(1e6, 1e9, 51);
 
-var short = nP.Short();
+var ground = nP.Ground();
 var r1 = nP.R(50);
 var c1 = nP.C(3.17e-12);
 
 var lowPass = nP.nodal(
   ['R1', r1, 1, 3, 'R1.2 right port 2'],
-  ['C1', c1, 3, 5, 'junction 3 down C1.1', 'C1.2 down S1.1'],
-  ['S1', short, 5],
+  ['C1', c1, 3, 5, 'junction 3 down C1.1', 'C1.2 down G1.1'],
+  ['G1', ground, 5],
   ['out', 1, 3]
 );
 
@@ -126,26 +126,27 @@ var mySchematic = {
     '1 up corner right R1=R(50 ohm) 2',
     '2 right R5=R(75 ohm) 3',
     '3 right corner down R6=R(50 ohm) 4',
-    '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4'
-  ],
-  annotations: [
-    {
-      type: 'rectangle',
-      around: 'R5',
-      extendTo: {node: 4, segment: 'bottom'},
-      style: 'dotted',
-      padding: 20
-    },
-    {type: 'label', node: 2, label: 'V1', position: 'above'},
-    {type: 'label', node: 3, label: 'V2', position: 'above'},
-    {type: 'arrow', node: 2, toward: 'R5', label: 'I1', position: 'below'},
-    {type: 'arrow', node: 3, toward: 'R5', label: 'I2', position: 'below'},
-    {type: 'port', number: 1, node: 2, reference: 4, side: 'left'},
-    {type: 'port', number: 2, node: 3, reference: 4, side: 'right'}
+    '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4',
+    ['out']
   ]
 };
+var mySchematicAnnotations = [
+  {
+    type: 'rectangle',
+    around: 'R5',
+    extendTo: {node: 4, segment: 'bottom'},
+    style: 'dotted',
+    padding: 20
+  },
+  {type: 'label', node: 2, label: 'V1', position: 'above'},
+  {type: 'label', node: 3, label: 'V2', position: 'above'},
+  {type: 'arrow', node: 2, toward: 'R5', label: 'I1', position: 'below'},
+  {type: 'arrow', node: 3, toward: 'R5', label: 'I2', position: 'below'},
+  {type: 'port', number: 1, node: 2, reference: 4, side: 'left'},
+  {type: 'port', number: 2, node: 3, reference: 4, side: 'right'}
+];
 
-var mySchematicSVG = nP.schematic(mySchematic);` },
+var mySchematicSVG = nP.schematic(mySchematic, {annotations: mySchematicAnnotations});` },
   { id: 'schematic-shape-detection', title: 'Choosing a schematic layout', category: 'getting-started', code: `// Choosing a schematic layout
 
 nP.global.fList = [2e9];
@@ -161,10 +162,15 @@ var network = nP.nodal(
 var response = network.out('s11mag', 's21mag');
 nP.lineTable({inputTable: [response], title: 'Two series resistors'});
 
-nP.log('Generic layout');
+nP.log('Automatic layout');
 var drawing = nP.schematic(network);
-nP.log('Series shape');
-var seriesDrawing = nP.schematic(network, {shapes: ['series']});` },
+var routed = nP.nodal(
+  ['R1', r1, 1, 2, 'R1.2 right corner down R2.1'],
+  ['R2', r2, 2, 3, 'R2.2 down port 2'],
+  ['out', 1, 3]
+);
+nP.log('Same circuit with a right-angle turn');
+var seriesDrawing = nP.schematic(routed);` },
   { id: 'schematic-groups-and-dots', title: 'Schematic groups and dots', category: 'rf-circuits', code: `// Schematic groups and dots
 
 var g = nP.global;
@@ -174,22 +180,22 @@ var r1 = nP.R(75);
 var r2 = nP.R(50);
 var c1 = nP.C(1e-12);
 var tee1 = nP.Tee();
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 
-// Three shape groups in one electrical network; component objects are reused.
+// The groups organize rows. Routes connect the components across groups.
 var network = nP.nodal(
   {series: [
-    [r1, 1, 2],
-    [r2, 2, 3]
+    ['R1', r1, 1, 2, 'R1.2 right R2.1'],
+    ['R2', r2, 2, 3, 'R2.2 right T1.2']
   ]},
   {ladder: [
-    [tee1, 4, 3, 5],
-    [c1, 4, 6],
-    [short1, 6],
-    [r2, 5, 7]
+    ['T1', tee1, 4, 3, 5, 'T1.1 down C1.1'],
+    ['C1', c1, 4, 6, 'C1.2 down G1.1'],
+    ['G1', ground1, 6],
+    ['R3', r2, 5, 7, 'R3.1 left T1.3']
   ]},
   {series: [
-    [r1, 7, 8]
+    ['R4', r1, 7, 8, 'R4.1 left R3.2']
   ]},
   ['out', 1, 8]
 );
@@ -218,15 +224,15 @@ var terminalDrawing = nP.schematic(network, {
 var g = nP.global;
 g.fList = g.fGen(10e6, 2e9, 51);
 
-var short = nP.Short();
+var ground = nP.Ground();
 var l1 = nP.L(9.57e-9);
 var c1 = nP.C(3.17e-12);
 var l2 = nP.L(9.57e-9);
 
 var ladder = nP.nodal(
   ['L1', l1, 1, 4, 'L1.2 right L2.1'],
-  ['C1', c1, 4, 5, 'junction 4 down C1.1', 'C1.2 down S1.1'],
-  ['S1', short, 5],
+  ['C1', c1, 4, 5, 'junction 4 down C1.1', 'C1.2 down G1.1'],
+  ['G1', ground, 5],
   ['L2', l2, 4, 6],
   ['out', 1, 6]
 );
@@ -615,7 +621,7 @@ nP.global.fList = [2e9];
 var inputShunt = nP.R(292.4);
 var seriesR = nP.R(17.6);
 var outputShunt = nP.R(292.4);
-var ground = nP.Short();
+var ground = nP.Ground();
 
 var attenuator = nP.nodal(
     [inputShunt, 1, 4],
@@ -1067,17 +1073,17 @@ nP.log(gk);
 nP.log('Terminations, capacitors, and inductor (SI units):');
 nP.log(values);
 
-var short = nP.Short();
+var ground = nP.Ground();
 var c1 = nP.C(values[1]);
 var l1 = nP.L(values[2]);
 var c2 = nP.C(values[3]);
 
 var filter = nP.nodal(
-  ['C1', c1, 2, 4, 'junction 2 down C1.1', 'C1.2 down S1.1'],
-  ['S1', short, 4],
+  ['C1', c1, 2, 4, 'junction 2 down C1.1', 'C1.2 down G1.1'],
+  ['G1', ground, 4],
   ['L1', l1, 2, 7, 'L1.1 left port 1', 'L1.2 right port 2'],
-  ['C2', c2, 7, 8, 'junction 7 down C2.1', 'C2.2 down S2.1'],
-  ['S2', short, 8],
+  ['C2', c2, 7, 8, 'junction 7 down C2.1', 'C2.2 down G2.1'],
+  ['G2', ground, 8],
   ['out', 2, 7]
 );
 

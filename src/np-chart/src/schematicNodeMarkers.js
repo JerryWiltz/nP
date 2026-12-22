@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-20
 // Final node-marker selection uses complete routes, after composition/reflection.
 // Wire points retain layout traversal direction; this is not current direction.
 
@@ -39,8 +39,10 @@ export function wireJunctions(wires, terminals) {
         for (const at of candidates.values()) {
             // Count directions along the same conductor. Overlapping pieces
             // contribute one lead each. A tap can meet a symbol lead directly.
-            const leads = contacts.get(pointKey(at)) ?? [];
-            let count = 0;
+            const directions = contacts.get(pointKey(at)) ?? [];
+            const leads = directions.filter(([x, y]) => !x || !y);
+            // A diagonal lead from a rotated symbol contributes one contact.
+            let count = new Set(directions.filter(([x, y]) => x && y).map(pointKey)).size;
             for (const axis of [0, 1]) {
                 const along = at[axis], across = at[1 - axis];
                 const active = segments[axis].filter(({fixed, lo, hi}) => fixed === across && lo <= along && along <= hi);

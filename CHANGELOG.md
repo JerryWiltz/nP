@@ -1,5 +1,25 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-21 -->
 # Changelog
+
+## 0.50.0 — 2026-12-21
+
+### Networks and analysis
+
+- Connect three or more terminals with one node label. `nodal()` builds the ideal junction internally. Keep explicit tees for modeled components.
+- Set up DC bias, noise, intermodulation and detector analysis in the network options. Select results with `.out()`. Apply DC at a port or use an internal source, and use `['out']` for a closed loop.
+- Terminate a cascade with a one-port. Use `Ground()` for a ground reference and `Short()` for a short termination.
+- Calculate transistor and diode operating points from bias networks. Use catalog or supplied semiconductor records. New device families include bipolar transistors, FETs, Schottky, varactor, Zener, noise and PIN diodes.
+
+### Schematics and documentation
+
+- Draw from a network or a standalone paths object. Add routes progressively, tap rails with junctions, and move, mirror or rotate groups. Use the same circuit for analysis and drawing.
+- Export schematics, charts and tables as SVG. Explore the schematic gallery, copy runnable examples and use the standalone nP coding guides.
+
+### Updating existing code
+
+- Include exactly one `out` row in a paths drawing. Use `['out']` when there are no external ports.
+- Use component groups and route sentences for layout. Remove retired shape, axes, junctions and flipVertical options. Keep `junction` in route sentences for wire taps.
+- Check numeric component arguments. Invalid values previously producing unusable results can now raise errors.
 
 ## 0.49.0 — 2026-11-09
 

@@ -1,5 +1,7 @@
-<!-- Modified: 2026-11-18 -->
+<!-- Modified: 2026-12-19 -->
 # Restricted nP 0.49.0 plugin bundle audit
+
+> This audit describes the older plugin bundle. New builds omit `schematicTopology()`, `result.topology` and `result.detected`. Before upgrading the pinned Obsidian runtime, migrate the worker, adapter types and tests to `schematicGraph()`.
 
 The restricted build starts at `src/plugin.js` and produces
 `dist/nP.plugin.esm.js` with `npm run build:plugin`. It reports `0.49.0` and

@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -20,29 +20,30 @@
         var c2 = nP.C(10e-9);
         var c3 = nP.C(10e-9);
         var c4 = nP.C(10e-9);
-        var short1 = nP.Short();
+        var ground1 = nP.Ground();
         var network = nP.nodal(
-            [c1, 100, 3],
-            [r1, 3, 4],
-            [short1, 4],
-            [q1, 3, 8, 6],
-            [r2, 16, 8],
-            [v1, 16, 10],
-            [short1, 10],
-            [c4, 8, 101],
-            [c2, 16, 17],
-            [short1, 17],
-            [r3, 6, 12],
-            [short1, 12],
-            [c3, 6, 14],
-            [short1, 14],
-            ['out', 100, 101]
+            ['C1', c1, 100, 3, 'C1.2 right Q1.1'],
+            ['R1', r1, 3, 4, 'junction 3 down R1.1', 'R1.2 down G1.1'],
+            ['G1', ground1, 4],
+            ['Q1', q1, 3, 8, 6, 'Q1.2 up R2.2', 'Q1.3 down R3.1'],
+            ['R2', r2, 16, 8, 'R2.1 up junction 16'],
+            ['V1', v1, 16, 10, 'V1.1 left C2.1', 'V1.2 right corner down G2.1'],
+            ['G2', ground1, 10],
+            ['C4', c4, 8, 101, 'junction 8 right C4.1', 'C4.2 right port 2'],
+            ['C2', c2, 16, 17, 'C2.2 left corner down G3.1'],
+            ['G3', ground1, 17],
+            ['R3', r3, 6, 12, 'R3.2 down G4.1'],
+            ['G4', ground1, 12],
+            ['C3', c3, 6, 14, 'junction 6 right corner down C3.1', 'C3.2 down G5.1'],
+            ['G5', ground1, 14],
+            ['out', 100, 101],
+            ['G4', 'G5', 'alignY']
         );
         var dcTable = network.out('vgs', 'vds', 'idmA', {component: q1, label: 'Q1'});
         nP.lineTable({inputTable: [dcTable], metricPrefix: 'none'});
         var response = network.out('s11dB', 's21dB');
         nP.lineChart({inputTable: [response], title: 'Self-biased NE760: 50 ohm S-parameters', xAxisTitle: 'Frequency (GHz)', metricPrefix: 'G'});
-        var drawing = nP.schematic(network, {shapes: ['commonSource']});
+        var drawing = nP.schematic(network);
     </script>
 </body>
 </html>

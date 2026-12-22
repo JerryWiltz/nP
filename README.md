@@ -1,15 +1,15 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-21 -->
 # nP
 
 JavaScript tools for RF and microwave network analysis. Build n-port circuits, draw schematics, calculate S-parameters, model sampled signals, and display results as line charts, tables, or Smith charts. nP runs in browsers and is distributed as ESM, CommonJS, and UMD bundles.
 
-nP is under active development. The current version is `0.49.0`; APIs may evolve before a stable release.
+The current version is `0.50.0`. APIs may evolve before a stable release.
 
-## What's new in nP 0.49.0
+## What's new in nP 0.50.0
 
-This release brings SVG schematics drawn from your networks, a shared time grid with `tList` and `tGen()`, waveform sampling and FFT/inverse FFT, and mod/demod workflows for digital signals and VNA measurements. It also adds noise and intermodulation analysis, RF components, and expanded engineering documentation with runnable examples.
+Connect components at a shared node, solve a transistor's DC bias and plot its RF response from the same network. Draw the network with route sentences or create a standalone schematic for an article. Group, rotate and mirror circuit sections and save the drawing as SVG.
 
-See the illustrated [What's new in nP 0.49.0](https://github.com/JerryWiltz/nP/blob/master/docs/whats-new/0-49-0.md) and the [release notes](https://github.com/JerryWiltz/nP/blob/master/CHANGELOG.md#0490--2026-11-09). The [GitHub Pages documentation](https://jerrywiltz.github.io/nP/) contains the Guide, engineering Tech Notes, and live REPL.
+See [What's new in nP 0.50.0](https://jerrywiltz.github.io/nP/whats-new-0-50-0.html), the [release notes](https://github.com/JerryWiltz/nP/blob/master/CHANGELOG.md#0500--2026-12-21) and the [Schematic gallery](https://jerrywiltz.github.io/nP/schematic-gallery.html).
 
 ## Install
 

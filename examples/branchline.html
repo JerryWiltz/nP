@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 <html lang="en">
 
 <head>
@@ -93,18 +93,17 @@
     var microstripBottom = nP.mlin();
     var microstripRight = nP.mlin();
     var microstripBranchline = nP.nodal(
-      [microstripTee1, 5, 1, 2],
-      [microstripTop, 2, 3],
-      [microstripTee2, 6, 3, 4],
-      [microstripLeft, 5, 7],
-      [microstripTee3, 7, 9, 10],
-      [microstripBottom, 10, 11],
-      [microstripTee4, 8, 11, 12],
-      [microstripRight, 6, 8],
+      ['T1', microstripTee1, 5, 1, 2, 'T1.3 right TL1.1'],
+      ['TL1', microstripTop, 2, 3, 'TL1.2 right T2.2'],
+      ['T2', microstripTee2, 6, 3, 4, 'T2.1 down TL3.1'],
+      ['TL2', microstripLeft, 5, 7, 'TL2.1 up T1.1'],
+      ['T3', microstripTee3, 7, 9, 10, 'T3.1 up TL2.2', 'T3.1 mirror'],
+      ['TL4', microstripBottom, 10, 11, 'TL4.1 left T3.3'],
+      ['T4', microstripTee4, 8, 11, 12, 'T4.2 left TL4.2', 'T4.1 mirror'],
+      ['TL3', microstripRight, 6, 8, 'TL3.2 down T4.1'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineMicrostripDrawing = nP.schematic(microstripBranchline, {
-      shapes: ['branchline'],
       mount: '#branchline-microstrip'
     });
 
@@ -121,22 +120,21 @@
     var seriesResistor3 = nP.R(50);
     var seriesResistor4 = nP.R(50);
     var microstripBranchlineWithResistors = nP.nodal(
-      [microstripTee5, 5, 1, 2],
-      [microstripTopWithResistors, 2, 13],
-      [seriesResistor1, 13, 14],
-      [seriesResistor2, 14, 15],
-      [seriesResistor3, 15, 16],
-      [seriesResistor4, 16, 3],
-      [microstripTee6, 6, 3, 4],
-      [microstripLeftWithResistors, 5, 7],
-      [microstripTee7, 7, 9, 10],
-      [microstripBottomWithResistors, 10, 11],
-      [microstripTee8, 8, 11, 12],
-      [microstripRightWithResistors, 6, 8],
+      ['T1', microstripTee5, 5, 1, 2, 'T1.3 right TL1.1'],
+      ['TL1', microstripTopWithResistors, 2, 13, 'TL1.2 right R1.1'],
+      ['R1', seriesResistor1, 13, 14, 'R1.2 right R2.1'],
+      ['R2', seriesResistor2, 14, 15, 'R2.2 right R3.1'],
+      ['R3', seriesResistor3, 15, 16, 'R3.2 right R4.1'],
+      ['R4', seriesResistor4, 16, 3, 'R4.2 right T2.2'],
+      ['T2', microstripTee6, 6, 3, 4, 'T2.1 down TL3.1'],
+      ['TL2', microstripLeftWithResistors, 5, 7, 'TL2.1 up T1.1'],
+      ['T3', microstripTee7, 7, 9, 10, 'T3.1 up TL2.2', 'T3.1 mirror'],
+      ['TL4', microstripBottomWithResistors, 10, 11, 'TL4.1 left T3.3'],
+      ['T4', microstripTee8, 8, 11, 12, 'T4.2 left TL4.2', 'T4.1 mirror'],
+      ['TL3', microstripRightWithResistors, 6, 8, 'TL3.2 down T4.1'],
       ['out', 1, 4, 12, 9]
     );
     var branchlineMicrostripFourResistorsDrawing = nP.schematic(microstripBranchlineWithResistors, {
-      shapes: ['branchline'],
       mount: '#branchline-microstrip-four-resistors'
     });
   </script>

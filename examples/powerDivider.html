@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -14,8 +14,8 @@
 </head>
 <body>
   <h1>Power-divider schematic guidance</h1>
-    connects a divider, combiner and ladder in one nodal network. The transformer variant
-    remains in <a href="trf5Port.html">the transformer divider page</a>.</p>
+  <p>Wire routes and alignments in the nodal rows lay out the dividers and the combined circuit.
+    See the <a href="trf5Port.html">transformer divider</a> for another variant.</p>
   <section>
     <h2>Ideal two-way Wilkinson divider at 2 GHz</h2>
     <div id="ideal-divider"></div>
@@ -82,16 +82,16 @@
     var lowerMicrostrip = nP.mlin();
     var r2 = nP.R(100);
     var microstripDivider = nP.nodal(
-      [inputMtee, 1, 10, 11],
-      [upperMicrostrip, 10, 20],
-      [lowerMicrostrip, 11, 21],
-      [upperMtee, 30, 20, 2],
-      [lowerMtee, 31, 21, 3],
-      [r2, 30, 31],
-      ['out', 1, 2, 3]
+      ['T1', inputMtee, 1, 10, 11, 'T1.2 up corner right TL1.1'],
+      ['TL1', upperMicrostrip, 10, 20, 'TL1.2 right T2.2'],
+      ['TL2', lowerMicrostrip, 11, 21, 'TL2.1 left corner up T1.3'],
+      ['T2', upperMtee, 30, 20, 2, 'T2.1 down R1.1'],
+      ['T3', lowerMtee, 31, 21, 3, 'T3.2 left TL2.2', 'T3.1 mirror'],
+      ['R1', r2, 30, 31, 'R1.2 down T3.1'],
+      ['out', 1, 2, 3],
+      ['T1', 'R1', 'alignY']
     );
     var microstripDividerDrawing = nP.schematic(microstripDivider, {
-      shapes: ['powerDivider'],
       mount: '#microstrip-divider'
     });
 
@@ -126,7 +126,7 @@
     var l1 = nP.L(5e-9);
     var l2 = nP.L(5e-9);
     var c2 = nP.C(1e-12);
-    var ladderShort = nP.Short();
+    var ladderGround = nP.Ground();
     // Reuse individual parts from the first example, not the idealDivider network.
     // Nodes 40 and 41 join the divider outputs to the combiner inputs.
     // Node 50 joins the combiner output to the ladder input.
@@ -141,7 +141,7 @@
       ['TL4', combinerLowerLine, 111, 41],
       ['L1', l1, 50, 60, 'L1.1 left T4.1', 'L1.2 right L2.1'],
       ['C1', c2, 60, 63, 'junction 60 down C1.1'],
-      ['S1', ladderShort, 63, 'S1.1 up C1.2'],
+      ['G1', ladderGround, 63, 'G1.1 up C1.2'],
       ['L2', l2, 60, 2],
       ['out', 1, 2],
       ['T1', 'T4', 'R1', 'R2', 'alignY']
@@ -150,33 +150,31 @@
       mount: '#divider-combiner'
     });
 
-    // Tee-only two-way network: the divider shape uses junction metadata.
+    // Tee-only two-way network: the common terminal is port 1.
     var junctionTee = nP.Tee();
     var junctionUpper = nP.Tlin(50, 0.0254);
     var junctionLower = nP.Tlin(50, 0.0254);
     var junctionTwo = nP.nodal(
-      [junctionTee, 1, 2, 3],
-      [junctionUpper, 2, 4],
-      [junctionLower, 3, 5],
+      ['T1', junctionTee, 1, 2, 3, 'T1.2 up corner right TL1.1'],
+      ['TL1', junctionUpper, 2, 4, 'TL1.2 right port 2'],
+      ['TL2', junctionLower, 3, 5, 'TL2.1 left corner up T1.3'],
       ['out', 1, 4, 5]
     );
     nP.schematic(junctionTwo, {
-      shapes: ['powerDivider'],
       mount: '#junction-two'
     });
 
-    // Physical microstrip uses the same board operation and its own geometry.
+    // Physical microstrip uses the same routes and its own geometry.
     var junctionMtee = nP.mtee();
     var junctionMupper = nP.mlin();
     var junctionMlower = nP.mlin();
     var junctionMicrostrip = nP.nodal(
-      [junctionMtee, 1, 2, 3],
-      [junctionMupper, 2, 4],
-      [junctionMlower, 3, 5],
+      ['T1', junctionMtee, 1, 2, 3, 'T1.2 up corner right TL1.1'],
+      ['TL1', junctionMupper, 2, 4, 'TL1.2 right port 2'],
+      ['TL2', junctionMlower, 3, 5, 'TL2.1 left corner up T1.3'],
       ['out', 1, 4, 5]
     );
     nP.schematic(junctionMicrostrip, {
-      shapes: ['powerDivider'],
       mount: '#junction-microstrip'
     });
 
@@ -186,14 +184,14 @@
     var junctionMiddle = nP.Tlin(50, 0.0254);
     var junctionBottom = nP.Tlin(50, 0.0254);
     var junctionThree = nP.nodal(
-      [junctionTee4, 1, 2, 3, 4],
-      [junctionTop, 2, 5],
-      [junctionMiddle, 3, 6],
-      [junctionBottom, 4, 7],
-      ['out', 1, 5, 6, 7]
+      ['X1', junctionTee4, 1, 2, 3, 4, 'X1.2 up corner right TL1.1'],
+      ['TL1', junctionTop, 2, 5, 'TL1.2 right port 2'],
+      ['TL2', junctionMiddle, 3, 6, 'TL2.1 left X1.3'],
+      ['TL3', junctionBottom, 4, 7, 'TL3.1 left corner up X1.4'],
+      ['out', 1, 5, 6, 7],
+      ['TL1.1', 'TL2.1', 'TL3.1', 'alignX']
     );
     nP.schematic(junctionThree, {
-      shapes: ['powerDivider'],
       mount: '#junction-three'
     });
   </script>

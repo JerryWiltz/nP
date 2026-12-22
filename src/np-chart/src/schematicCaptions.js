@@ -1,6 +1,6 @@
-// Modified: 2026-12-03
+// Modified: 2026-12-21
 // Captions reserve measured space on a side without a canonical terminal lead.
-import {terminalLeadPoint} from './schematicTerminalGeometry';
+import {rotateVector, terminalDirection} from './schematicTerminalGeometry';
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const PORT_NORMALS = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
 export const PORT_DOT_RADIUS = 4;
@@ -49,18 +49,9 @@ export function portCaptionCandidates(text, at, side, lockSide = false) {
         }));
 }
 
-function rotate(vector, placement) {
-    const x = vector[0] * (placement.mirrorX ? -1 : 1), y = vector[1] * (placement.mirrorY ? -1 : 1);
-    return placement.rotation === 0 ? [x, y] : placement.rotation === 90 ? [-y, x] :
-        placement.rotation === 180 ? [-x, -y] : [y, -x];
-}
-
 export function componentLeadDirections(placement, symbol) {
-    return symbol.ports.map((port, index) => {
-        const inside = terminalLeadPoint(symbol, index + 1);
-        if (!inside) throw new RangeError('Canonical terminal needs connected lead geometry for caption placement.');
-        return rotate(port.map((value, axis) => Math.sign(value - inside[axis])), placement);
-    });
+    return symbol.ports.map((_, index) => rotateVector(terminalDirection(symbol, index + 1),
+        placement.rotation, placement.mirrorX, placement.mirrorY));
 }
 
 export function componentCaption(text, placement, symbol, bounds, distance = 20) {

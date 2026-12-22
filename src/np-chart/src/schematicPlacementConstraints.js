@@ -1,5 +1,6 @@
-// Modified: 2026-12-08
+// Modified: 2026-12-21
 // Shared measured separation while preserving electrical/authoring constraints.
+import {boundsOverlap} from './schematicBounds';
 import {drawingError} from './schematicInputParser';
 import {solveDrawingConstraints} from './schematicInputConstraints';
 
@@ -12,10 +13,6 @@ function placedEntries(entries, values) {
         return {...entry.preview, at, ports: entry.preview.ports.map(port =>
             ({...port, at: port.at.map((value, axis) => value + at[axis])}))};
     });
-}
-
-function overlap(a, b, gap = 20) {
-    return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
 }
 
 export function separateComponents(state, entries, geometry, deferred = new Set()) {
@@ -46,7 +43,7 @@ export function separateComponents(state, entries, geometry, deferred = new Set(
         const placements = placedEntries(entries, values), boxes = fixed.map(index => boundsFor(placements[index]));
         let pair;
         for (let a = 0; a < boxes.length && !pair; a++) for (let b = a + 1; b < boxes.length; b++) {
-            if (overlap(boxes[a], boxes[b], clearance)) { pair = [fixed[a], fixed[b]]; break; }
+            if (boundsOverlap(boxes[a], boxes[b], clearance)) { pair = [fixed[a], fixed[b]]; break; }
         }
         if (!pair) return {values, placements};
         const [a, b] = pair, candidates = [];

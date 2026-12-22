@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # NE760 common-source amplifier
 
 Open [the harness](../../examples/mesfetNe760.html) with the current browser bundle. It uses
@@ -8,7 +8,7 @@ This is a simulator-published record, without a package suffix, lead L/C or
 measured microwave noise fit. It is not a manufacturer-certified model.
 
 The 5 V rail, 1 megohm gate return, 150 ohm drain load, 47 ohm source resistor
-and four 10 nF capacitors use the existing shared commonSource board.
+and four 10 nF capacitors are drawn using the network’s route sentences.
 `nodal()` solves the connected DC bias before building RF/noise data:
 ID=12.950169 mA, VG=39.5985 µV, VS=0.608658 V and VD=3.057475 V at 300.15 K.
 The input/output coupling ports add no DC loads. The page displays the solved

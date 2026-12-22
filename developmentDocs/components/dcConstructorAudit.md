@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-19 -->
 # DC constructor audit
 
 This source-inspected inventory supports the [shared DC analysis contract](../analysis/dcAnalysis.md). Electrical constructors attach validated immutable `_dcModel` descriptors. Existing `nodal()`, `cas()` and `cascade()` preserve their component connections and child DC models. DC request implements the linear reductions/equations below. NPN/PNP, NJF/PJF, NMOS/PMOS, MESFET, HEMT and both diode adapters implement nonlinear solving and automatic DC-before-RF handoff for networks with explicit `V()` supplies. Missing physical DC laws and unsupported definitions are reported with placement paths before assembly. Existing I–V methods and 0 Hz S rows remain separate from network DC solving.
@@ -77,6 +77,7 @@ Sources: `src/np-nport/src/idealComponents/` and the three `rlc/trf*.js` files.
 | --- | --- | --- | --- |
 | `Thru` | 2 | Linear | Short 1–2. |
 | `Open` | 1 | Linear | Open terminal 1 to `g`. |
+| `Ground` | 1 | Linear | Connect terminal 1 to the common reference `g`. Shared branches keep one electrical node. |
 | `Short` | 1 | Linear | Short terminal 1 to `g`. |
 | `Load` | 1 | Linear | Resistor from 1 to `g`, equal to captured construction-time `Ro`; an explicit part, not a measurement termination. |
 | `Tee` | 3 | Linear | Join all terminals; retain common/shunt branch numbering in metadata. |

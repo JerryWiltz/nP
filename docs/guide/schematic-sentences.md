@@ -2,7 +2,7 @@
 outline: [2, 3]
 ---
 
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-21 -->
 
 <script setup>
 import { onMounted } from 'vue'
@@ -108,7 +108,7 @@ var mySchematic = nP.schematic(myNetwork, { dots: { terminals: true } });
 
 ### Port
 
-A port is where the circuit connects to the outside. The order in `out` gives Port 1 to node 11 and Port 2 to node 22. In a route sentence, write `port 2` to name that second port.
+A port is where the circuit connects to the outside. Every `paths` array requires exactly one `out` row, even for a drawing without ports. The order in `out` gives Port 1 to node 11 and Port 2 to node 22. In a route sentence, write `port 2` to name that second port.
 
 ```js
 var myNetwork = {
@@ -122,6 +122,40 @@ var mySchematic = nP.schematic(myNetwork);
 ```
 
 <div data-schematic-preview="port" :ref="element => setPreview('Port', element)"></div>
+
+### Named nodes
+
+You can name the wires on your sketch. Here `middle` connects R1 to R2. The order of the names on the last line sets the port numbers.
+
+```js
+var drawing = {
+  paths: [
+    'R1, R(75 ohm) input middle, R1.2 right R2.1',
+    'R2, R(50 ohm) middle output',
+    ['out', 'input', 'output']
+  ]
+};
+nP.schematic(drawing);
+```
+
+<div data-schematic-preview="named-nodes" :ref="element => setPreview('Named nodes', element)"></div>
+
+### Closed circuit
+
+For a closed circuit, write `['out']` to show that there are no external ports. The source and resistor share both nodes. The first route draws the top wire on node `supply`. The second draws the return wire on node `0`.
+
+```js
+var loop = {
+  paths: [
+    'V1, V(75 V) supply 0, V1.1 up corner right corner down R1.1',
+    'R1, R(75 ohm) supply 0, R1.2 down corner left corner up V1.2',
+    ['out']
+  ]
+};
+nP.schematic(loop);
+```
+
+<div data-schematic-preview="closed-circuit" :ref="element => setPreview('Closed circuit', element)"></div>
 
 ### Open end
 
@@ -354,6 +388,85 @@ var mySchematic = nP.schematic(myNetwork);
 
 The wire from R1 down to R2 (node 5) crosses the straight wire to R3 (node 3). The alignment rows place R2 below R3 and line up their left terminals. `[5, 3, 'cross']` puts a gap in node 5 so it reads as passing under node 3. Swap the two numbers to move the gap to node 3. The wires must already cross once at right angles, and they remain electrically separate.
 
+### move
+
+Name the components you want to move together. Here R2 and R3 form the output pair. Put the `move` row after `out` and any crossover or alignment rows. The first number moves the group right or left. The second moves it down or up. Use multiples of 10 SVG units.
+
+```js
+var myNetwork = {
+    paths: [
+        'R1, R(75 ohm) 1 2, R1.2 right R2.1',
+        {outputPair: [
+            'R2, R(75 ohm) 2 3, R2.2 right R3.1',
+            'R3, R(75 ohm) 3 4'
+        ]},
+        ['out', 1, 4],
+        ['outputPair', 100, 0, 'move']
+    ]
+};
+
+var mySchematic = nP.schematic(myNetwork);
+```
+
+<div data-schematic-preview="move" :ref="element => setPreview('move', element)"></div>
+
+Change 100 to 0 in the REPL. Watch the gap between R1 and R2 close while the output pair stays together. The same [move row](./reference/schematics.md#move-a-group) works in `nodal()`.
+
+### rotate
+
+Draw the two resistors as a straight pair. Use R1 terminal 1 as the pivot. Aim R2 terminal 2 at 40° above horizontal. The whole pair turns together. Use multiples of 5° measured counterclockwise from the right. R3 stays horizontal. Follow the short extension at R2 to see where its lead meets the next horizontal grid line.
+
+```js
+var myNetwork = {
+    paths: [
+        {pair: [
+            'R1, R(75 ohm) 1 2, R1.2 right R2.1',
+            'R2, R(75 ohm) 2 3, R2.2 right R3.1'
+        ]},
+        'R3, R(75 ohm) 3 4',
+        ['out', 1, 4],
+        ['pair', 'R1.1', 'R2.2', 40, 'rotate']
+    ]
+};
+
+var mySchematic = nP.schematic(myNetwork);
+```
+
+<div data-schematic-preview="rotate" :ref="element => setPreview('rotate', element)"></div>
+
+Try adding `['pair', 'horizontal', 'mirror']` after the rotation. The output now slopes down. To line up whole groups, use their names in an `alignX` or `alignY` row before the rotation. See [group operations](./reference/schematics.md#align-mirror-and-rotate-groups).
+
+### Aim a coupled filter
+
+The angle gives the **final direction** from the pivot to the target. In the first drawing, follow the staircase from CL1 terminal 1 to CL3 terminal 3. In the second, `0` puts the output directly to the right of the input. The engine calculates how far to turn the group, including its grounds. The captions stay upright.
+
+```js
+var sections = {
+    filter: [
+        'CL1, Tclin 1 0 2 0, CL1.3 right CL2.1, CL1.2 right corner up G1.1, CL1.4 left corner down G1.1',
+        'CL2, Tclin 2 0 3 0, CL2.3 right CL3.1, CL2.2 right corner up G1.1, CL2.4 left corner down G1.1',
+        'CL3, Tclin 3 0 4 0, CL3.2 right corner up G1.1, CL3.4 left corner down G1.1',
+        'G1, Ground 0'
+    ]
+};
+
+var staircase = { paths: [sections, ['out', 1, 4]] };
+var horizontal = {
+    paths: [
+        sections,
+        ['out', 1, 4],
+        ['filter', 'CL1.1', 'CL3.3', 0, 'rotate']
+    ]
+};
+
+nP.schematic(staircase);
+nP.schematic(horizontal);
+```
+
+<div data-schematic-preview="aim-filter" :ref="element => setPreview('Aim a coupled filter', element)"></div>
+
+Change `0` to `45` to aim the output up and to the right. Use `-45` to aim it down and to the right.
+
 ## Spacing options
 
 Pass spacing options as the second argument to `nP.schematic()`. The values are in drawing units. In each pair below, the first drawing uses default spacing and the second uses the named option. Both use the same component lines and route sentences, with `showBox: true` to reveal the blue layout outlines.
@@ -450,7 +563,7 @@ To place taps along a wire, draw the main rail first. Then start or end a branch
 
 For three or four wires that meet at one dot, give them the same junction node and approach the dot from a different direction in each sentence. A route can turn before it reaches the dot.
 
-Two ports can share one wire in a drawing object. Set both port annotations to the same node and give each port its own sentence, such as `junction 10 left port 1` and `junction 10 right port 2`, on a path line that uses node 10.
+Two measurement ports can share a wire in a drawing object or a closed nodal network. Write `['out']`, set both port annotations to the same node and give each port its own sentence, such as `junction 10 left port 1` and `junction 10 right port 2`, on a path line that uses node 10.
 
 The main rail can run straight to an output port. For example, `R1.2 right port 2` gives a branch a rail to tap when R1’s second terminal, the branch terminal, and port 2 all share the same node.
 
@@ -458,21 +571,20 @@ A rail can turn twice. In `TA1.2 up corner right corner down TA2.2`, place the t
 
 ### Four-resistor example
 
-All four resistors are 75 ohms. R1 and R4 form the main path between the two ports. R2 and R3 branch from that path and share one short on the return.
+All four resistors are 75 ohms. R1 and R4 form the main path between the two ports. R2 and R3 branch from that path and share one ground on node 4.
 
 1. Draw the main rail on node 2 with `R1.2 right R4.1`.
 2. Tap it with `junction 2 down R2.1`, then `junction 2 down R3.1`. nP places the taps in that order along the rail.
-3. Draw the straight return on node 4 with `R2.2 down S1.1`.
-4. Join R3 to the return with `R3.2 down corner left junction 4`.
+3. Declare `G1, Ground 4` once. The renderer continues both branches downward to separate ground symbols.
 
 ```js
 var myNetwork = {
     paths: [
         'R1, R(75 ohm) 1 2, R1.2 right R4.1',
-        'R2, R(75 ohm) 2 4, junction 2 down R2.1, R2.2 down S1.1',
-        'R3, R(75 ohm) 2 4, junction 2 down R3.1, R3.2 down corner left junction 4',
+        'R2, R(75 ohm) 2 4, junction 2 down R2.1',
+        'R3, R(75 ohm) 2 4, junction 2 down R3.1',
         'R4, R(75 ohm) 2 3',
-        'S1, Short 4',
+        'G1, Ground 4',
         ['out', 1, 3]
     ]
 };
@@ -482,7 +594,7 @@ var mySchematic = nP.schematic(myNetwork, { showBox: true });
 
 <div data-schematic-preview="junction-routes" :ref="element => setPreview('Four-resistor example', element)"></div>
 
-The blue boxes show where the two branches tap the top rail and where R3 joins the return. Each rail keeps its node number through all its wire and junction boxes.
+The blue boxes show the two taps on node 2. The two ground symbols represent the same node 4. This drawing needs no electrical analysis.
 
 ## Adding sentences progressively
 
@@ -491,6 +603,7 @@ Enter the complete `nP.nodal()` network first, including its components, node nu
 Copy this network into the REPL and press **Run**. R1 runs to the right, then its wire turns down to R2. The remaining resistors follow R2 downward until you place the next turn.
 
 ```js
+nP.global.fList = [1e9];
 var r1 = nP.R(15);
 var r2 = nP.R(15);
 var r3 = nP.R(15);
@@ -515,11 +628,25 @@ var mySchematic = nP.schematic(myNetwork);
 2. On the R3 row, add `'R3.2 left corner up R4.1'` after node 4. Press **Run**. R4 turns up, and R5 follows.
 3. On the R4 row, add `'R4.2 up corner right R5.1'` after node 5. Press **Run**. R5 turns right into the middle of the clockwise spiral.
 
-Keep the routes that already look right, including inferred straight wires and port leads. A dashed wire marks a provisional route. Use the preview to choose the next wire to describe. If a sentence names endpoints on different nodes, check the terminal and node numbers against your sketch.
+Try typing just part of the first sentence and pressing **Run** after each change. This works in both a path line and a nodal row.
+
+| What you type | What you see |
+| --- | --- |
+| `R1.2` | A dashed wire while you choose a direction. |
+| `R1.2 right` | A straight wire to R2.1, the only other terminal on node 2. |
+| `R1.2 right corner` | A dashed wire while you choose the turn. |
+| `R1.2 right corner down` | A solid wire that turns down to R2.1. You can stop here. |
+| `R1.2 right corner down R2.` | The same turn, dashed while you type the terminal number. |
+| `R1.2 right corner down R2.1` | The completed wire. |
+
+At a junction, name the destination so nP knows which way the main rail runs. If every row contains only an older approach hint, nP still reads those directions as approaching the terminal. Include a destination on at least one row to make the from-to meaning clear.
+
+Keep the routes that already look right, including inferred straight wires and port leads. Use the preview to choose the next wire to describe. If a sentence names endpoints on different nodes, check the terminal and node numbers against your sketch.
 
 ### Completed clockwise spiral
 
 ```js
+nP.global.fList = [1e9];
 var r1 = nP.R(15);
 var r2 = nP.R(15);
 var r3 = nP.R(15);

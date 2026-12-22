@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 # Impedance, admittance and reactance
 
 Take the shunt resistor out of Figure 2-2 and put a 16.42 pF capacitor in its place. What number do we put into the parallel combination now?
@@ -15,9 +15,9 @@ For a sinusoid at frequency $f$, let $\omega=2\pi f$. Impedance $Z=V/I=R+jX$ is 
 
 Series elements carry the same current, so add their impedances. Parallel elements have the same voltage, so add their admittances.
 
-## Try the book’s two components at 2 GHz
+## Compare capacitive and inductive reactance at 2 GHz
 
-Use the capacitor from Listing 2.4 and the 45.65 nH inductor from Listing 2.5. Try doubling the frequency after the first run.
+Use a 16.42 pF capacitor and a 45.65 nH inductor. Try doubling the frequency after the first run.
 
 ```js
 var frequency = 2e9;

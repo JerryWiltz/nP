@@ -1,4 +1,4 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -31,13 +31,15 @@ test('schematic displays a drawing error and lets subsequent RF JavaScript execu
         const success = nP.schematic(nP.nodal([nP.R(50), 1, 2], ['out', 1, 2]), {mount});
         assert.equal(failure.svg, null);
         assert.equal(failure.graph, null);
-        assert.equal(failure.topology, null);
+        assert.equal(failure.svgText, null);
+        assert.deepEqual(Object.keys(failure).sort(), ['error', 'graph', 'svg', 'svgText']);
+        assert.deepEqual(Object.keys(success).sort(), Object.keys(failure).sort());
         assert.ok(failure.error instanceof Error);
         assert.equal(mount.children[0].attributes.role, 'alert');
         assert.match(mount.children[0].textContent, /Schematic could not be drawn/);
         assert.ok(subsequentTable.length > 1);
         assert.equal(success.error, null);
-        assert.equal(success.graph.board.interpreter, 'ORI');
+        assert.equal(success.graph.board.interpreter, 'paths');
         assert.ok(success.svg);
         assert.equal(errors.length, 1);
         assert.equal(errors[0][1], failure.error);
@@ -63,7 +65,7 @@ test('an invalid mount selector still displays its error on the page and returns
     }
 });
 
-test('invalid stored group guidance reports a drawing error while preserving RF results', () => {
+test('a retired layout option reports a drawing error while preserving RF results', () => {
     const originalDocument = globalThis.document, originalError = console.error;
     const mount = element('div');
     globalThis.document = {body: mount, createElement: element};
@@ -72,11 +74,10 @@ test('invalid stored group guidance reports a drawing error while preserving RF 
         nP.global.fList = [2e9];
         const r1 = nP.R(75);
         const network = nP.nodal({notAShape: [[r1, 1, 2]]}, ['out', 1, 2]);
-        const failed = nP.schematic(network);
+        const failed = nP.schematic(network, {shapes: ['series']});
         const response = network.out('s21dB');
         const valid = nP.schematic(nP.nodal({series: [[r1, 1, 2]]}, ['out', 1, 2]));
-        assert.match(failed.error.message, /unknown shape "notAShape"/);
-        assert.equal(failed.detected, null);
+        assert.match(failed.error.message, /retired.*shapes.*route sentences/);
         assert.equal(failed.graph, null);
         assert.equal(mount.children[0].attributes.role, 'alert');
         assert.equal(response.length, 2);

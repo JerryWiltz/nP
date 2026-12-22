@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # Diodes
 
 All diode constructors return a series two-port with **port 1 at the anode** and **port 2 at the cathode**. These are nPort terminal numbers. Diode voltage is anode minus cathode, and positive diode current flows from anode to cathode.
@@ -228,7 +228,7 @@ The detector is a one-port and can be the final stage in `cascade()`. Set `outpu
         var c2 = nP.C(100e-12);
         var l1 = nP.L(1e-6);
         var r1 = nP.R(10e3);
-        var ground = nP.Short();
+        var ground = nP.Ground();
         var pad = nP.Attn(3);
 
         var powers = {start: -90, stop: -60, points: 7};
@@ -241,12 +241,12 @@ The detector is a one-port and can be the final stage in `cascade()`. Set `outpu
         var detector = nP.nodal(
             ['C1', c1, 'rf', 'choke'],
             ['L1', l1, 'choke', 'return'],
-            ['S1', ground, 'return'],
+            ['G1', ground, 'return'],
             ['D1', d1, 'choke', 'load'],
             ['R1', r1, 'load', 'ground'],
-            ['S2', ground, 'ground'],
+            ['G2', ground, 'ground'],
             ['C2', c2, 'load', 'capGround'],
-            ['S3', ground, 'capGround'],
+            ['G3', ground, 'capGround'],
             ['out', 'rf'],
             {analysis: {detection: detection}}
         );

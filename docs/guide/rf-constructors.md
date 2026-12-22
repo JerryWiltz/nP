@@ -1,5 +1,5 @@
-<!-- Modified: 2026-12-06 -->
-# RF Constructors
+<!-- Modified: 2026-12-19 -->
+# RF constructors
 
 Set the frequencies first. Then make each part of the circuit. These calls return [nPort objects](./nport-object.md) that you can [connect](./connecting-nports.md).
 
@@ -72,6 +72,7 @@ These have no electrical value to enter. Each call creates the named connection 
 
 ```js
 var open = nP.Open();          // open one-port
+var ground = nP.Ground();      // common reference
 var short = nP.Short();        // shorted one-port
 var load = nP.Load();          // matched one-port load
 var thru = nP.Thru();          // lossless two-port through connection

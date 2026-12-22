@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # Network output
 
 **Signature**
@@ -184,7 +184,7 @@ Save as `detector-sweep.html` alongside `nP.js`. Expect input powers of **−80,
         var choke = nP.L(1e-6);
         var diode = nP.D({model: 'SMS7630', qPoint: {vd: 0}});
         var load = nP.R(1e4);
-        var ground = nP.Short();
+        var ground = nP.Ground();
 
         var options = {
             analysis: {

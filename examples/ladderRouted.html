@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 
 <head>
@@ -32,19 +32,19 @@
     var shuntRL = nP.sePaRL(100, 5e-9);
     var seriesR2 = nP.R(75);
     var shuntLine = nP.Tlin(50, 0.01);
-    var short = nP.Short();
+    var ground = nP.Ground();
     var open = nP.Open();
     var circuit = nP.nodal(
       ['R3', shuntR, 1, 5, 'junction 1 down R3.1'],
-      ['S1', short, 5, 'S1.1 up R3.2'],
+      ['G1', ground, 5, 'G1.1 up R3.2'],
       ['R1', seriesR1, 1, 6, 'R1.1 left port 1', 'R1.2 right R2.1'],
       ['RL1', shuntRL, 6, 8, 'junction 6 down RL1.1'],
-      ['S2', short, 8, 'S2.1 up RL1.2'],
+      ['G2', ground, 8, 'G2.1 up RL1.2'],
       ['R2', seriesR2, 6, 11, 'R2.2 right port 2'],
       ['TL1', shuntLine, 11, 12, 'junction 11 down TL1.1'],
       ['O1', open, 12, 'O1.1 up TL1.2'],
       ['out', 1, 11],
-      ['S1.1', 'S2.1', 'O1.1', 'alignY']
+      ['G1.1', 'G2.1', 'O1.1', 'alignY']
     );
     var ladderDrawing = nP.schematic(circuit, {
       mount: '#ladder'

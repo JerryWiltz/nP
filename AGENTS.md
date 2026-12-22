@@ -1,5 +1,5 @@
 # AGENTS.md
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-16 -->
 
 Instructions for `/home/jerrywiltz/cad-development/nP`. Use current source and tests for API behavior; keep detailed engineering explanations in `developmentDocs/`.
 
@@ -32,6 +32,7 @@ Treat these as user-message shorthands when they reach the agent as text; they a
 - Confirm the repository root with `git rev-parse --show-toplevel`, inspect `git status --short` and recent commits, and preserve existing changes.
 - Before writing, verify each target is inside the current root. Prefer relative paths. Report and validate any absolute write target. Do not create missing parent directories for an absolute target without approval.
 - `/home/jerrywiltz/nP` is a former, non-writable repo path. Check `/home/jerrywiltz/workspace-admin/logs/maintenance-log.md` when a former path is involved; never recreate it.
+- The user is working from an Acer Chromebook Plus 515.
 - ChromeOS downloads are under `/mnt/chromeos/MyFiles/Downloads` and may not appear under `~/Downloads`.
 - Do not open Chromium unless the user asks. For browser checks, use another browser when suitable or report what remains visually unverified.
 

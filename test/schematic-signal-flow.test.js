@@ -1,8 +1,8 @@
-// Modified: 2026-10-27
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic.js';
 
 function amSignalPath() {
     const g = nP.global;
@@ -18,13 +18,11 @@ function amSignalPath() {
 test('a signal-path schematic includes its transmitter and receiver', () => {
     const path = amSignalPath();
     const graph = schematicGraph(path);
-    const topology = schematicTopology(path);
     const svg = schematicSvg(path);
 
     assert.equal(graph.kind, 'signal-flow');
     assert.deepEqual(graph.components.map(part => part.symbol), ['mod', 'attenuator', 'demod']);
     assert.deepEqual(graph.components.map(part => part.value), ['AM', 3, 'AM']);
-    assert.deepEqual(topology.parts.map(part => part.type), ['mod', 'attenuator', 'demod']);
     assert.match(svg, /Signal path schematic/);
     assert.match(svg, />MOD</);
     assert.match(svg, />DEMOD</);
@@ -37,4 +35,15 @@ test('a signal-path schematic may end at the RF circuit without a receiver', () 
     assert.deepEqual(graph.components.map(part => part.symbol), ['mod', 'attenuator']);
     assert.throws(() => schematicGraph({transmitter: {mode: 'PSK'}, circuit}),
         /transmitter mode/);
+});
+
+test('signal paths preserve nested cascade stages unless detail is requested', () => {
+    const {transmitter} = amSignalPath();
+    const stage = nP.cascade(nP.Attn(1), nP.Attn(2));
+    const circuit = nP.cascade(stage, nP.Attn(3), {signal: transmitter});
+    const path = {transmitter, circuit};
+    assert.deepEqual(schematicGraph(path).components.map(part => part.symbol),
+        ['mod', 'cascade', 'attenuator']);
+    assert.deepEqual(schematicGraph(path, {view: 'detail'}).components.map(part => part.symbol),
+        ['mod', 'attenuator', 'attenuator', 'attenuator']);
 });

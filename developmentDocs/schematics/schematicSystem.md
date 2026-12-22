@@ -1,9 +1,12 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Schematic system
+
+> **Historical design notes.** The named layout interpreter and registry described below were retired in December 2026. For current authoring, see [Schematic language](schematicLanguage.md). Group names organize rows only. Paths and nodal networks use `schematicInputLayout.js` for placement and routing. `schematicBoardGraph.js` handles automatic wiring. Cascade supplies ordered stages.
+
 
 This note explains how an nP network or a drawing description becomes a recognizable RF schematic. It starts with two series resistors, follows their data through the one reusable interpreter (ORI), and then explains the board language and graph algorithms behind the drawing.
 
-The drawing-only input format, with `paths` and `annotations`, is documented separately in [Schematic authoring language](schematicLanguage.md). Its parser and constraint-based layout feed the shared graph finalizer and SVG renderer; the nPort workflow below continues to use construction metadata and ORI. Both routes return `svgText` and provide Save SVG in addition to the existing controls.
+The drawing-only input format, with `paths` and separate annotation options, is documented separately in [Schematic authoring language](schematicLanguage.md). Its parser and constraint-based layout feed the shared graph finalizer and SVG renderer; the nPort workflow below continues to use construction metadata and ORI. Both routes return `svgText` and provide Save SVG in addition to the existing controls.
 
 ## Overview: drawing two series resistors
 
@@ -107,7 +110,7 @@ A successful return contains `{svg, svgText, graph, topology, detected, error: n
 
 **Layout** turns the electrical connections into a drawing model. For this example, `interpretSchematicBoard()` reads the `series` board definition and chooses each resistor's position and orientation and the wires between numbered ports. `buildInterpretedBoardModel()` adds node numbers and component labels to the resulting layout. The resulting `graph` describes those placements and connections; `topology` gives a separate view of the electrical connectivity.
 
-**Render** turns that drawing model into SVG. `renderNodalSvg()` reads the graph and the canonical resistor artwork and draws the symbols, wires, dots, and text. `schematic()` mounts the SVG in the requested location and adds a toolbar above it. The toolbar contains <button type="button" disabled>Copy as png</button>, <button type="button" disabled>Fit drawing</button>, and <button type="button" disabled>Save SVG</button>; after fitting, the fit button becomes <button type="button" disabled>Actual size</button>. `drawing.svgText` is the original self-contained SVG text used by Save SVG.
+**Render** turns that drawing model into SVG. `renderSchematicSvg()` reads the graph and the canonical resistor artwork and draws the symbols, wires, dots, and text. `schematic()` mounts the SVG in the requested location and adds a toolbar above it. The toolbar contains <button type="button" disabled>Copy as png</button>, <button type="button" disabled>Fit drawing</button>, and <button type="button" disabled>Save SVG</button>; after fitting, the fit button becomes <button type="button" disabled>Actual size</button>. `drawing.svgText` is the original self-contained SVG text used by Save SVG.
 
 On success, the return value separates the visible picture from the data behind it. `drawing.svg` is the mounted SVG element. `drawing.graph` describes the layout, including symbol placements, wires, labels, and coordinates. `drawing.topology` describes the circuit connections between component ports and electrical nodes. Code can inspect all three without reading the rendered SVG markup.
 
@@ -128,7 +131,7 @@ These are the data structures in order, from electrical input to visible SVG:
 
 4. **Drawing graph.** This is the render-ready layout data: placed components, nodes, wires, labels, external ports, and `viewBox`. It is `model.graph` inside the builder result and becomes `drawing.graph` in the public return value.
 5. **Electrical topology.** This is a connection summary: which component ports share each node, plus loop analysis. It is returned for inspection; the SVG renderer does not use it.
-6. **SVG.** `renderNodalSvg(model)` reads `model.graph` and produces the picture.
+6. **SVG.** `renderSchematicSvg(model)` reads `model.graph` and produces the picture.
 
 There is one drawing graph, not a separate “model graph” and “drawing graph.” The word *model* refers to the wrapper returned by a layout builder. `model.graph` and the public `drawing.graph` refer to the same drawing-graph data; temporary placement, adjacency, and search structures are not additional returned graphs.
 
@@ -258,7 +261,7 @@ schematic()
           → bindBoardPaths() → traceBoardPath()
           → placeBoardPaths() → placeBoundBoardPaths() → placeBoardTiles()
         → annotations + boardBoxes() + flowTopology()
-  → renderSchematicSvg() → renderNodalSvg()
+  → renderSchematicSvg()
   → mount SVG + toolbar
 ```
 
@@ -304,8 +307,7 @@ The table lists selected functions used by this example, followed by the toolbar
     <tr><td><code>boardBoxes()</code></td><td>Records the component and wire boxes so the interpreted board can be inspected in drawing.graph.board.</td></tr>
     <tr><td><code>flowTopology()</code></td><td>Groups actual numbered component ports and external ports by node, giving code an electrical summary apart from coordinates.</td></tr>
     <tr><td><code>nodalLoopAnalysis()</code></td><td>Uses union-find and a spanning forest to report loops in that summary. The two-resistor network has no closing edges.</td></tr>
-    <tr><td rowspan="5">Render and mount</td><td><code>renderSchematicSvg()</code></td><td>Selects the SVG renderer for the completed model type.</td></tr>
-    <tr><td><code>renderNodalSvg()</code></td><td>Draws canonical symbols, wires, dots, node numbers and labels from model.graph; it does not interpret shape definitions.</td></tr>
+    <tr><td rowspan="4">Render and mount</td><td><code>renderSchematicSvg()</code></td><td>Draws canonical symbols, wires, dots, node numbers and labels from model.graph for all inputs.</td></tr>
     <tr><td><code>escapeXml()</code></td><td>Escapes displayed text so labels produce valid SVG markup.</td></tr>
     <tr><td><code>sizeSchematicSvg()</code></td><td>Sets SVG display dimensions for actual-size and fitted views.</td></tr>
     <tr><td><code>styleSchematicButton()</code></td><td>Styles the fit and copy controls consistently.</td></tr>
@@ -515,7 +517,7 @@ src/
 │       ├── schematic.js             Dispatch, shared geometry and annotations,
 │       │                            graph finalization, SVG and browser controls
 │       │
-│       │   DRAWING INPUT: {paths, annotations}
+│       │   DRAWING INPUT: {paths}, {annotations}
 │       ├── schematicInputParser.js  Parse and validate the drawing description
 │       ├── schematicDrawingSymbols.js
 │       │                            Generated drawing-name → symbol mapping
@@ -569,7 +571,7 @@ schematic(input, options)
 └── mountSchematic()
     ├── buildSchematicModel()
     │   │
-    │   ├── DRAWING OBJECT: {paths, annotations}
+    │   ├── DRAWING OBJECT: {paths}, {annotations}
     │   │   ├── parseSchematicInput()      schematicInputParser.js
     │   │   ├── layoutSchematicInput()     schematicInputLayout.js
     │   │   │   ├── solveDrawingConstraints()
@@ -579,6 +581,7 @@ schematic(input, options)
     │   │   └── annotateSchematicInput()   schematicInputAnnotations.js
     │   │
     │   ├── NPORT: nodal network
+    │   │   ├── Flat rows → nodalSchematicInput() → buildPathModel()
     │   │   ├── Resolve declared groups
     │   │   │                             schematicGroups.js
     │   │   └── buildNodalModel()
@@ -593,7 +596,7 @@ schematic(input, options)
     │   │
     │   ├── NPORT: cascade or two-port component
     │   │   ├── drawingRoot() / flattenCascade()
-    │   │   ├── placeComponents()
+    │   │   ├── placeComponents() → nodalSchematicInput() → layoutSchematicInput()
     │   │   ├── annotateLayout()
     │   │   ├── buildSchematicGraph()
     │   │   └── buildSchematicTopology()
@@ -605,10 +608,8 @@ schematic(input, options)
     │       Result: model.graph + model.topology
     │
     ├── renderSchematicSvg(model)
-    │   ├── Authored/nodal graph → renderNodalSvg(model)
-    │   │   └── renderSchematicInputAnnotations()
-    │   │                                 schematicInputAnnotations.js
-    │   └── Cascade/signal path → series SVG rendering
+    │   └── renderSchematicInputAnnotations()
+    │                                     schematicInputAnnotations.js
     │
     │       Result: SVG text
     │
@@ -777,7 +778,7 @@ Only `schematic` is exported through `src/np-chart/index.js` as `nP.schematic`. 
 | `schematicTopology(circuit, options)` | Returns the parts and electrical connections without mounting a drawing. |
 | `schematicSvg(circuit, options)` | Returns the SVG markup string without mounting it. |
 
-`schematic()` mounts to `document.body` by default. `options.mount` may be a CSS selector or an element, and `options.containerId` names its wrapper. The default `view: 'detail'` expands a cascade into its components. `view: 'blocks'` can show completed cascade operands as reusable two-port blocks; nodal drawings currently support only the detail view. The returned `graph` and `topology` are plain serializable objects. Changing them after the call does not redraw the SVG or alter the nPort.
+`schematic()` mounts to `document.body` by default. `options.mount` may be a CSS selector or an element, and `options.containerId` names its wrapper. The default `view: 'detail'` expands nested cascades while keeping each nodal stage as a block. `view: 'blocks'` can show completed cascade operands as reusable two-port blocks; nodal drawings currently support only the detail view. The returned `graph` and `topology` are plain serializable objects. Changing them after the call does not redraw the SVG or alter the nPort.
 
 Schematic dot presentation is resolved by `schematicDots()` with defaults `{ports: true, nodes: true, terminals: false}`. `options.dots` can override individual boolean fields; unknown fields and non-boolean values report an option error. The resolved settings live on the internal model as `model.dots`, outside `model.graph` and `model.topology`, so visibility changes do not change their geometry or connections. `schematicDot()` writes the solid markers and tags them with `data-schematic-dot` categories for inspection.
 
@@ -785,7 +786,7 @@ The completed graph derives junctions from the directions of same-node wires at 
 
 An authored junction rail can run straight between component terminals or from a terminal to an exposed port on the same node. The solver preserves a distinct wire segment from the last tap to the port. A branch leaves the rail perpendicularly and can include authored corners after that departure.
 
-**Numbered markers belong to electrical nodes, not geometry boxes.** `finishNodalModel()`, shared by ORI and drawing input, takes the unique node IDs from the nodal metadata and the interpreter's `nodePoints` map to create one `graph.nodes` entry per electrical node. Each entry holds its marker position in `at` and its circled-number position in `numberAt`. `renderNodalSvg()` draws one numbered marker from each entry. Several straight and corner wire boxes can share that ID; their `node` field records connectivity, and they contain no independent `nodeDot` field. Earlier board-inspection data supplied a midpoint called `nodeDot` on every straight box even though the renderer drew only the single `graph.nodes` marker. That ambiguous field has been removed. Consumers inspecting numbered marker positions should use `graph.nodes`.
+**Numbered markers belong to electrical nodes, not geometry boxes.** `finishNodalModel()`, shared by ORI and drawing input, takes the unique node IDs from the nodal metadata and the interpreter's `nodePoints` map to create one `graph.nodes` entry per electrical node. Each entry holds its marker position in `at` and its circled-number position in `numberAt`. `renderSchematicSvg()` draws one numbered marker from each entry. Several straight and corner wire boxes can share that ID; their `node` field records connectivity, and they contain no independent `nodeDot` field. Earlier board-inspection data supplied a midpoint called `nodeDot` on every straight box even though the renderer drew only the single `graph.nodes` marker. That ambiguous field has been removed. Consumers inspecting numbered marker positions should use `graph.nodes`.
 
 Before constructing those entries, `finishNodalModel()` calls `placeBoardNodeMarkers()` from `schematicNodeMarkers.js`. This shared finishing step sees the complete routed geometry after board composition and reflection. For each connection containing corner boxes, it follows the directed wire records and selects the straight wire immediately before the first corner. Branch choices use stable board-tile IDs rather than geometric left/right ordering, so reflection preserves the selected path. These directions describe layout traversal, not RF current or signal propagation.
 
@@ -876,11 +877,11 @@ The following source-module functions support the current routes. ORI functions 
     <tr><td><code>placeNamedBoardSlots()</code><br>(Outside schematic.js)</td><td>Places slots from terminal references and cell offsets, then applies centerlines and creates wire routes.</td></tr>
     <tr><td><code>alignBoardCenterlines()</code><br>(Outside schematic.js)</td><td>Aligns named terminal axes or midpoints before routing, with grid and conflict checks.</td></tr>
     <tr><td><code>appendCornerBoardWire()</code><br>(Outside schematic.js)</td><td>Builds straight and corner wire boxes while leaving node dots off corners.</td></tr>
-    <tr><td><code>flattenCascade()</code></td><td>Walks the stages in order and retains nodal boards for detail view.</td></tr>
+    <tr><td><code>flattenCascade()</code></td><td>Walks the stages in order and keeps each nodal stage as a block.</td></tr>
     <tr><td><code>blockViewTree()</code></td><td>Selects completed cascade operands as blocks for the blocks view.</td></tr>
-    <tr><td><code>placeComponents()</code></td><td>Places cascade and signal-path series drawings using the existing series layout.</td></tr>
+    <tr><td><code>placeComponents()</code></td><td>Places cascade and signal-path series drawings using the shared path layout.</td></tr>
     <tr><td><code>nodalLoopAnalysis()</code></td><td>Builds a spanning forest and reports independent cycles for the returned electrical topology.</td></tr>
-    <tr><td><code>renderNodalSvg()</code></td><td>Turns the completed drawing graph into SVG using bundled canonical artwork.</td></tr>
+    <tr><td><code>renderSchematicSvg()</code></td><td>Turns the completed drawing graph into SVG using bundled canonical artwork.</td></tr>
   </tbody>
 </table>
 
@@ -916,9 +917,9 @@ For a nodal network, `topology.loopAnalysis` describes cycles in the actual conn
 
 ### Cascade flattening and series placement
 
-`flattenCascade()` walks the binary cascade construction tree in chain order. Detail view measures a two-port nodal stage from its standalone drawing. The stage retains its internal wires, turns and crossover declarations. The measured port leads set the orientation of the whole stage. Each straight connecting wire absorbs the collinear port leads into one wire box. The combined drawing gives the stage boundaries cascade node IDs and qualifies later colliding names. It uses the shared board-box and annotation model. Block view uses the argument count recorded by `cascade()` to identify the supplied stage boundaries. For chains built with `.cas()`, `blockViewTree()` uses reused subtrees or immediate operands when there is no reuse.
+`flattenCascade()` walks the binary cascade construction tree in chain order. Each nodal stage contributes a single block with one or two external terminals. Its local nodes and routes remain in its standalone schematic. Block view uses the argument count recorded by `cascade()` to identify the supplied stage boundaries. For chains built with `.cas()`, `blockViewTree()` uses reused subtrees or immediate operands when there is no reuse.
 
-`placeComponents()` places the chain along the direction of each symbol's output. It rotates the next symbol so its entry faces the wire, then tries grid-aligned gaps starting at the same 40-unit minimum as explicit drawing input. The body and the straight connecting wire must clear earlier geometry. The last placement also checks the outgoing wire and port marker. Cascade uses the same wire-box construction and blue-outline renderer as drawing input. Internal node dots sit at wire midpoints. If the search finds no clear placement, the renderer reports a layout error.
+`placeComponents()` assigns consecutive node numbers and passes the stage rows to the shared path layout engine. A physical bend turns the chain. Internal node dots sit at wire midpoints. The cascade graph retains the construction tree and connections between visible terminals.
 
 ### Discrete annotation placement
 
@@ -1054,7 +1055,7 @@ The current explicit-shape call sequence crosses two main modules: `schematic.js
 6. **Solve relationships and create routes.** Relational slots combine axis order, symmetry, branch alignment and measured clearance in the shared difference-constraint solver. Straight departures are reserved before routing, so another net cannot consume a later terminal's exit. Shared grid routing avoids symbols, reserved captions and other nets. Path and connected-board operations walk their measured tiles. References reflect completed geometry, including terminal direction vectors. Composition calculates section exits at the measured grid-aligned envelope and uses the same router without crossovers.
 7. **Finish the drawing graph.** Back in `buildInterpretedBoardModel()`, shared code checks component bounds, creates annotation candidates, runs `chooseAnnotations()`, records circled node-number positions and labels, and calls `boardBoxes()` to expose the interpreted boxes. It computes the `viewBox` and assembles `model.graph`.
 8. **Summarize the topology.** `flowTopology()` groups the placed occurrence IDs by their original electrical node assignments. It calls `nodalLoopAnalysis()` to attach the spanning forest, closing edges and cycles. In this guided route, that cycle analysis reports the topology after layout; it did not choose the shape.
-9. **Render and mount.** `renderSchematicSvg()` dispatches the completed nodal model to `renderNodalSvg()`. The renderer reads `model.graph` and bundled symbol artwork and produces SVG. Public `schematic()` mounts that SVG, adds the toolbar and returns `{svg, graph, topology, detected, error}`. On success, `error` is null.
+9. **Render and mount.** `renderSchematicSvg()` reads `model.graph` and bundled symbol artwork and produces SVG. Public `schematic()` mounts that SVG, adds the toolbar and returns `{svg, graph, topology, detected, error}`. On success, `error` is null.
 
 The operation order within stage 4 and stage 5 depends on the board features:
 
@@ -1170,7 +1171,7 @@ These names describe algorithm families observable in the implementation. The ex
 
 `rotateVector()` transforms port offsets in 90-degree steps. `nodalPlacement()` applies those rotations and optional X/Y reflections to each canonical port coordinate, so electrical port numbering remains attached to its symbol terminal. Layouts use the shared 10-unit grid, and the general wire router explicitly advances on that grid. ORI validates transformed terminals against the placement grid and distributes branchline lane slack in whole grid steps. Symbol geometry is transformed as a unit rather than snapping individual terminals and distorting the artwork.
 
-`wireCrossings()` detects strict intersections between horizontal and vertical segments belonging to different nodes. `renderNodalSvg()` masks each crossing with a small white rectangle, then draws a straight horizontal segment over it. The crossover is therefore shown as a gap with a continuous straight line, not a hop arc.
+`wireCrossings()` detects strict intersections between horizontal and vertical segments belonging to different nodes. `renderSchematicSvg()` masks each crossing with a small white rectangle, then draws a straight horizontal segment over it. The crossover is therefore shown as a gap with a continuous straight line, not a hop arc.
 
 `renderSchematicSvg()` builds SVG markup as a string and uses `escapeXml()` for displayed text. `schematicSvg()`, `schematicGraph()`, and `schematicTopology()` return the SVG markup, layout graph, and connection data without mounting the drawing; these are source-module exports. The public `schematic()` function mounts the SVG and toolbar, and returns `{svg, graph, topology, detected, error}`. On success, `error` is null. PNG copy serializes the mounted SVG, draws it through an image and canvas, creates a PNG `Blob`, and passes it to the Clipboard API. A `ResizeObserver` updates a fitted drawing when its viewport changes. Component values in labels are formatted with `toPrecision()`; that formatting does not change the nPort values.
 

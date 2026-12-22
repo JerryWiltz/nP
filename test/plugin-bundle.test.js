@@ -1,4 +1,4 @@
-// Modified: 2026-11-30
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -31,7 +31,6 @@ async function exerciseWorkerApi() {
     const nodal = nP.nodal([resistor, 37, 1], [resistor, 45, 37], ['out', 45, 1]);
     const cascade = nP.cascade(resistor, resistor);
     const graph = nP.schematicGraph(nodal);
-    const topology = nP.schematicTopology(nodal);
     const svg = nP.schematicSvg(nodal, {dots: {terminals: true}});
     const cascadeSvg = nP.schematicSvg(cascade);
     const escapedSvg = nP.schematicSvg({_schematic: {
@@ -41,7 +40,7 @@ async function exerciseWorkerApi() {
     try { nP.schematicSvg({}); }
     catch (error) { invalidInputError = error.message; }
 
-    // A grouped ladder exercises ORI and bundled symbol geometry in the worker.
+    // A grouped ladder exercises automatic layout and bundled symbol geometry in the worker.
     const ladder = nP.nodal(
         {ladder: [
             [nP.Tee(), 4, 1, 2],
@@ -61,18 +60,22 @@ async function exerciseWorkerApi() {
         ['out', 1, 5, 6, 7]
     );
     const junctionGraph = nP.schematicGraph(junction);
-    const junctionSvg = nP.schematicSvg(junction, {shapes: ['powerCombiner']});
+    const junctionSvg = nP.schematicSvg(junction);
     const authored = {
         paths: ['1 up corner right R1=R(50 ohm) 2', '2 right R5=R(75 ohm) 3',
             '3 right corner down R6=R(50 ohm) 4', '4 down corner left corner up Vin=V(1 Vrms)[1,2] 1 4',
-            'alignY Vin.1 R6.1'],
+            ['out'],
+            'alignY Vin.1 R6.1']
+    };
+    const drawingOptions = {
         annotations: [
             {type: 'rectangle', around: 'R5', extendTo: {node: 4, segment: 'bottom'}, style: 'dotted', padding: 20},
             {type: 'arrow', node: 2, toward: 'R5', label: 'I1', position: 'below'},
             {type: 'port', number: 1, node: 2, reference: 4, side: 'left'}
         ]
     };
-    const authoredSvg = nP.schematicSvg(authored), authoredGraph = nP.schematicGraph(authored);
+    const authoredSvg = nP.schematicSvg(authored, drawingOptions);
+    const authoredGraph = nP.schematicGraph(authored, drawingOptions);
 
     const q = nP.NPN({model: 'BFR93A', bias: {ib: {points: 2}, vce: {points: 3}}});
     const supply = nP.V(-12, {fList: [0, 1e6]});
@@ -203,7 +206,7 @@ async function exerciseWorkerApi() {
     const rx = nP.demod(circuit, {noise: false});
     const ber = nP.bitErrorRate(tx, circuit, {noise: false, receptions: 1});
     const signalSvg = nP.schematicSvg({transmitter: tx, circuit, receiver: rx});
-    parentPort.postMessage({version: nP.version, graph, topology, svg, cascadeSvg,
+    parentPort.postMessage({version: nP.version, graph, svg, cascadeSvg,
         escapedSvg, invalidInputError, ladderGraph, ladderSvg, junctionGraph, junctionSvg, authoredSvg, authoredGraph, pnCount, fftError,
         dbv, bits: rx.out('bit string'), ber, signalSvg, npn, pnp, diode, diodeNetworkBias, jfetNetworks, mosfetNetworks,
         dcTopology: amplifier._dcModel, voltageSource, dcOperatingPoint, handoff, automaticBias});
@@ -259,7 +262,7 @@ test('restricted bundle generates transferable SVG and data with browser APIs bl
         assert.ok(Math.abs(result.automaticBias.qPoint.ic - 0.0013077639633) < 1e-10);
         assert.ok(result.automaticBias.operatingPoint.residuals.maxNormalizedResidual <= 1);
         assert.ok(result.automaticBias.rf[1].every(Number.isFinite));
-        assert.equal(result.automaticBias.graph.shape, 'commonEmitter');
+        assert.ok(result.automaticBias.graph.components.some(part => part.symbol === 'npn'));
         assert.equal(result.automaticBias.graph.components.length, 14);
         assert.equal(result.dcOperatingPoint.converged, true);
         assert.ok(Math.abs(result.dcOperatingPoint.components.find(part => part.path === 'p5').terminalCurrents[0] - 1 / 175) < 1e-12);
@@ -295,22 +298,22 @@ test('restricted bundle generates transferable SVG and data with browser APIs bl
             assert.ok(Math.abs(biased.point.ig + biased.point.id + biased.point.is) < 1e-12);
             assert.equal(biased.fixed, biased.unchanged);
             assert.ok(biased.rf[1].every(Number.isFinite));
-            assert.equal(biased.graph.shape, 'commonSource');
+            assert.equal(biased.graph.layout, 'nodal-paths');
             assert.match(biased.svg, /<svg/);
         }
         for (const biased of result.mosfetNetworks) {
             assert.ok(biased.residual <= 1); assert.ok(Math.abs(biased.point.ig) === 0);
             assert.equal(biased.fixed, biased.unchanged); assert.ok(biased.rf[1].every(Number.isFinite));
-            assert.equal(biased.graph.shape, 'commonSource'); assert.match(biased.svg, /<svg/);
+            assert.equal(biased.graph.layout, 'nodal-paths'); assert.match(biased.svg, /<svg/);
             assert.equal(biased.fourPorts, 17); assert.ok(Math.abs(biased.bodyCurrent) < 1e-12); assert.match(biased.fourSvg, /<svg/);
         }
         assert.deepEqual(result.graph.externalPorts.map(port => port.node), [45, 1]);
         assert.equal(result.graph.components.length, 2);
         assert.equal(new Set(result.graph.nodes.map(node => node.id)).size, result.graph.nodes.length);
         assert.ok(result.graph.board.boxes.every(box => !Object.hasOwn(box, 'nodeDot')));
-        assert.equal(result.topology.parts.length, 2);
-        assert.equal(result.ladderGraph.shape, 'ladder');
-        assert.equal(result.junctionGraph.pattern, 'junction');
+        assert.deepEqual(result.graph.components.map(part => part.ports.map(port => port.node)), [[37, 1], [45, 37]]);
+        assert.equal(result.ladderGraph.layout, 'nodal-paths');
+        assert.ok(result.junctionGraph.components.some(part => part.symbol === 'tee4'));
         assert.equal(result.junctionGraph.externalPorts.length, 4);
         assert.equal(result.junctionGraph.nodes.length, 7);
         assert.equal(result.authoredGraph.kind, 'schematic-input');

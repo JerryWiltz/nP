@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-19 -->
 # Transistors and Diodes
 
 For diode signatures, model parameters, and a runnable RF power detector, see the [Diodes reference](./reference/diodes.md). For NPN and PNP signatures, the Gummel–Poon parameter table, and a divider-bias amplifier, see the [Bipolar transistors reference](./reference/bipolar-transistors.md). For JFET, MOSFET, MESFET, and HEMT model parameters and a self-biased amplifier, see the [Field-effect transistors reference](./reference/fets.md).
@@ -95,10 +95,10 @@ var q1 = nP.NPN({
     qPoint: {ib: 20e-6, vce: 5},
     temperature: g.Temp
 });
-var short = nP.Short();
+var ground = nP.Ground();
 var amplifier = nP.nodal(
     [q1, 1, 2, 3],
-    [short, 3],
+    [ground, 3],
     ['out', 1, 2]
 );
 var curves = q1.ivTable();
@@ -186,10 +186,10 @@ var q1 = nP.PNP({
     qPoint: {ib: -20e-6, vce: -5},
     temperature: g.Temp
 });
-var short = nP.Short();
+var ground = nP.Ground();
 var amplifier = nP.nodal(
     [q1, 1, 2, 3],
-    [short, 3],
+    [ground, 3],
     ['out', 1, 2]
 );
 var curves = q1.ivTable();
@@ -369,7 +369,7 @@ The table contains Hz, ENR dB, available temperature K, available/delivered nois
 dBm/Hz and source reflection magnitude. ENR defaults to an assumed 290 K cold
 reference and 290 K normalization; there is no modeled off state.
 
-Ground one terminal with `Short()` through `nodal()` to form a one-port source.
+Ground one terminal with `Ground()` through `nodal()` to form a one-port source.
 The covariance then propagates source noise and mismatch through the network.
 The paper's Figure 6 includes a transition, so its fitted ENR is not imposed
 on the diode-plane model. A discrepancy remains documented.
@@ -558,11 +558,11 @@ The default `body: 'source'` gives ports **1 gate, 2 drain, 3 source**, tying bo
 ```js
 nP.global.fList = [10e6, 100e6];
 var q1 = nP.NMOS({body: 'external', qPoint: {vgs: 1.5, vds: 5, vbs: -0.25}});
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 var network = nP.nodal(
     [q1, 1, 2, 3, 4],
-    [short1, 3],
-    [short1, 4],
+    [ground1, 3],
+    [ground1, 4],
     ['out', 1, 2]
 );
 var response = network.out('s21dB', 'NF21dB');
@@ -591,10 +591,10 @@ VTO (−2 V reference, −1 V NE760) in 5 curves; drain 0…3 V in 101 points.
 ```js
 nP.global.fList = [10e6, 100e6, 1e9];
 var q1 = nP.MESFET({model: 'NE760'});
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 var network = nP.nodal(
     [q1, 1, 2, 3],
-    [short1, 3],
+    [ground1, 3],
     ['out', 1, 2]
 );
 var response = network.out('s21dB', 'NF21dB');
@@ -627,10 +627,10 @@ ATF35143_DIE stays the default. The nominal package model is intended for
 ```js
 nP.global.fList = [100e6, 1e9, 3e9];
 var q1 = nP.HEMT({model: 'ATF35143', qPoint: {vgs: -0.6, vds: 2}});
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 var network = nP.nodal(
     [q1, 1, 2, 3],
-    [short1, 3],
+    [ground1, 3],
     ['out', 1, 2]
 );
 var response = network.out('s21dB', 'NF21dB');

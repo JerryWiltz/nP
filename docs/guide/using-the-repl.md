@@ -3,7 +3,7 @@ title: Using the REPL
 outline: [2, 2]
 ---
 
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-21 -->
 
 # Using the REPL
 
@@ -38,8 +38,9 @@ Each schematic has its own toolbar:
 - **Fit drawing** scales the whole drawing to the available width.
 - **Actual size** appears after fitting and restores its natural scale.
 - **Copy as png** copies the complete drawing, including portions outside the visible width.
+- **Save SVG** downloads a vector image without the toolbar. Line charts, Smith charts and line tables also offer **Save SVG**.
 
-These controls change only the display. The network's components and electrical results stay the same. See [Schematics](./schematics.md) for shape guidance, dot options, and the returned drawing API.
+These controls affect only the drawing. The network's components and electrical results stay the same. See [Schematics](./schematics.md) for route sentences, dot options, and the returned drawing API.
 
 ## Copy and paste PNG or CSV
 

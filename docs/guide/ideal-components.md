@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-19 -->
 # Ideal components
 
 Ideal components provide connections, terminations, lossless lines, and simple gain or loss blocks. Set the frequency list before constructing them. Each returns an [nPort object](./nport-object.md) that can be connected with [`nodal()` or `cascade()`](./connecting-nports.md).
@@ -10,6 +10,7 @@ These calls need no electrical values. They use the current `nP.global.fList` un
 | Constructor | Ports | Use |
 | --- | ---: | --- |
 | `nP.Open()` | 1 | Open circuit. |
+| `nP.Ground()` | 1 | Common reference with a three-line ground symbol. |
 | `nP.Short()` | 1 | Short circuit. |
 | `nP.Load()` | 1 | Matched load at the reference impedance. |
 | `nP.Thru()` | 2 | Matched, lossless through connection. |
@@ -19,7 +20,7 @@ These calls need no electrical values. They use the current `nP.global.fList` un
 | `nP.Tee5()` | 5 | Five-port junction. |
 | `nP.seriesTee()` | 3 | Junction for a floating series branch. |
 
-`Tee()` has its common or shunt connection at internal port 1. In `seriesTee()`, ports 1 and 2 form the through path and port 3 connects the one-port series branch. The [shunt-branch example](./connecting-nports.md#add-a-shunt-branch) shows `Tee()` and `Short()` together.
+`Tee()` has its common or shunt connection at internal port 1. In `seriesTee()`, ports 1 and 2 form the through path and port 3 connects the one-port series branch. The [shunt-branch example](./connecting-nports.md#add-a-shunt-branch) uses `Ground()` for the return.
 
 ## A lossless line
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <!-- Request: Use the voltage divider and a 12 V supply to bias a 2N3904. Show its schematic, DC operating point and S-parameters from 1 to 100 MHz. -->
 <html lang="en">
 
@@ -86,21 +86,21 @@
             var rc1 = nP.sePaRC(1e3, 0.01e-6);
             var c1 = nP.C(0.01e-6);
             var c2 = nP.C(0.01e-6);
-            var short = nP.Short();
+            var ground = nP.Ground();
 
             // 3. nodal() solves the external DC network before combining RF.
             var amplifier = nP.nodal(
-                [c1, 6, 11],
-                [r1, 24, 11],
-                [r2, 11, 15],
-                [short, 15],
-                [q1, 11, 21, 30], // base, collector, emitter
-                [r3, 24, 21],
-                [c2, 21, 7],
-                [rc1, 30, 31],
-                [short, 31],
-                [v1, 24, 25],
-                [short, 25],
+                ['C1', c1, 6, 11, 'C1.2 right Q1.1'],
+                ['R1', r1, 24, 11, 'R1.1 up corner right corner down R3.1', 'junction 11 up R1.2'],
+                ['R2', r2, 11, 15, 'junction 11 down R2.1'],
+                ['G1', ground, 15, 'G1.1 up R2.2'],
+                ['Q1', q1, 11, 21, 30, 'Q1.2 up R3.2', 'Q1.3 down RC1.1'],
+                ['R3', r3, 24, 21],
+                ['C2', c2, 21, 7, 'junction 21 right C2.1', 'C2.2 right port 2'],
+                ['RC1', rc1, 30, 31, 'RC1.2 down G2.1'],
+                ['G2', ground, 31],
+                ['V1', v1, 24, 25, 'junction 24 up corner right V1.1', 'V1.2 right corner down G3.1'],
+                ['G3', ground, 25],
                 ['out', 6, 7]
             );
 
@@ -124,7 +124,7 @@
                 yAxisTitle: 'S-parameters (dB)',
                 backgroundColor: 'white'
             });
-            var drawing = nP.schematic(amplifier, {shapes: ['commonEmitter'], mount: '#schematic' });
+            var drawing = nP.schematic(amplifier, {mount: '#schematic' });
             if (drawing.error) throw drawing.error;
             var fitButton = document.querySelector('#schematic button[aria-label="Fit drawing"]');
             fitButton.click();

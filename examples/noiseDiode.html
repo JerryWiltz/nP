@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -12,11 +12,11 @@
         nP.global.Temp = 290;
 
         var nd1 = nP.NoiseDiode();
-        var short1 = nP.Short();
+        var ground1 = nP.Ground();
         var pad1 = nP.Attn(10, 290);
         var source = nP.nodal(
             ['ND1', nd1, 1, 2, 'ND1.2 left ATT1.1'],
-            ['SHORT1', short1, 1, 'SHORT1.1 left ND1.1'],
+            ['G1', ground1, 1, 'G1.1 left ND1.1'],
             ['ATT1', pad1, 2, 3, 'ATT1.2 left port 1'],
             ['out', 3]
         );

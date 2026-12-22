@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-04 -->
+<!-- Modified: 2026-12-19 -->
 
 # SVG schematic style guide
 
@@ -24,6 +24,7 @@ All dimensions are SVG `viewBox` units. The detailed family rules below describe
 | `R()` / `seR()` | 100 between terminals; 60 × 20 zigzag body | 20-unit pin at each end. |
 | `L()` / `seL()` | 100 between terminals; 60-wide, four-loop body | 20-unit pin at each end. |
 | `C()` / `seC()` | 60 between terminals; 10-unit plate gap | Two 25-unit leads preserve grid-aligned terminals. |
+| `Ground()` and shunt ground marks | 20 × 16 body | Use a 20-unit lead above three centered horizontal bars 20, 12 and 4 units wide, spaced 8 units apart. |
 | `Tee()` and `Short()` | 40 × 40 body | External pins are 20 units. |
 | `Thru()`, `Shift90()`, `Tlin()`, `mlin()`, `mtfr()` | 80 × 30 body | External pins are 20 units; `mtfr()` reads `mTFR`. |
 | `Tclin()`, `mclin()`, `Coupler180()` | Two 80 × 30 bodies, 10 apart | Four 20-unit pins; `180` is in the lower coupler body. |

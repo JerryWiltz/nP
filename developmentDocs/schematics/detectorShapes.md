@@ -1,5 +1,8 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Diode detector shapes
+
+> **Historical design notes.** The named layout interpreter and registry described below were retired in December 2026. For current authoring, see [Schematic language](schematicLanguage.md). Group names organize rows only. Paths and nodal networks use `schematicInputLayout.js` for placement and routing. `schematicBoardGraph.js` handles automatic wiring. Cascade supplies ordered stages.
+
 
 `diodeDetector` and `differentialDetector` are reusable boards in
 `src/np-chart/src/schematicShapeBoards.js`. Explicit selection, slot

@@ -1,5 +1,7 @@
-<!-- Modified: 2026-12-14 -->
-# NPN constructor
+<!-- Modified: 2026-12-19 -->
+# The Gummel–Poon model {#npn-constructor}
+
+How does a change in base voltage affect collector current? And what happens to the charge stored in the transistor as that voltage changes? The Gummel–Poon model relates both effects to the junction voltages. We’ll use an NPN transistor to see how the DC operating point determines the small-signal RF response.
 
 `nP.NPN()` turns a nonlinear bipolar transistor model into an nPort at a selected DC operating point. It returns the three-port S-parameters, the transistor's noise covariance and the model needed for weak nonlinear analysis. The DC state connects these calculations: changing the bias changes the RF model.
 
@@ -15,7 +17,7 @@ The terminal order is always:
 | 2 | Collector |
 | 3 | Emitter |
 
-All three remain external. `configuration: 'commonEmitter'` selects DC curve and operating-point constraints; external RF connections establish the common-emitter circuit. To obtain a two-port with base input and collector output, connect the emitter to `Short()` or the intended emitter network.
+All three remain external. `configuration: 'commonEmitter'` selects DC curve and operating-point constraints; external RF connections establish the common-emitter circuit. To obtain a two-port with base input and collector output, connect the emitter to `Ground()` or the intended emitter network.
 
 A bare `q1.out('s21dB')` describes collector response to base excitation with the other ports matched, including the emitter port. Its loading differs from an emitter connected to an ideal RF ground. Measure the completed two-port for the amplifier's response, noise figure and stability.
 
@@ -42,7 +44,7 @@ $$
 
 The actual current gain $I_C/I_B$ changes with bias and temperature. The model's nominal forward-beta parameter is one input to the nonlinear equations.
 
-## The Gummel–Poon model
+## How charge controls the transistor {#the-gummel–poon-model}
 
 Gummel–Poon is a **charge-control model**: junction voltages determine transport currents and stored charge, which together determine the transistor's DC and RF behavior. nP uses the SPICE modified Gummel–Poon equations in `gummelPoon.js`. The supported parameter records feed that engine; choosing another part changes the parameters and package network.
 
@@ -157,11 +159,11 @@ var q1 = nP.NPN({
     configuration: 'commonEmitter',
     qPoint: {ib: 20e-6, vce: 5}
 });
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 
 var amplifier = nP.nodal(
     [q1, 1, 2, 3],
-    [short1, 3],
+    [ground1, 3],
     ['out', 1, 2]
 );
 
@@ -225,20 +227,20 @@ var r3 = nP.R(2.2e3);
 var rc1 = nP.sePaRC(1e3, 10e-9);
 var c1 = nP.C(10e-9);
 var c2 = nP.C(10e-9);
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 
 var amplifier = nP.nodal(
-    [c1, 6, 11],
-    [r1, 24, 11],
-    [r2, 11, 15],
-    [short1, 15],
-    [q1, 11, 21, 30],
-    [r3, 24, 21],
-    [c2, 21, 7],
-    [rc1, 30, 31],
-    [short1, 31],
-    [v1, 24, 25],
-    [short1, 25],
+    ['C1', c1, 6, 11, 'C1.2 right Q1.1'],
+    ['R1', r1, 24, 11, 'R1.1 up corner right corner down R3.1', 'junction 11 up R1.2'],
+    ['R2', r2, 11, 15, 'junction 11 down R2.1'],
+    ['G1', ground1, 15, 'G1.1 up R2.2'],
+    ['Q1', q1, 11, 21, 30, 'Q1.2 up R3.2', 'Q1.3 down RC1.1'],
+    ['R3', r3, 24, 21],
+    ['C2', c2, 21, 7, 'junction 21 right C2.1', 'C2.2 right port 2'],
+    ['RC1', rc1, 30, 31, 'RC1.2 down G2.1'],
+    ['G2', ground1, 31],
+    ['V1', v1, 24, 25, 'junction 24 up corner right V1.1', 'V1.2 right corner down G3.1'],
+    ['G3', ground1, 25],
     ['out', 6, 7]
 );
 
@@ -247,16 +249,14 @@ var transistorPoint = operatingPoint.components[5].qPoint; // q1 is placement p6
 var response = amplifier.out('s11dB', 's21dB');
 
 nP.log(transistorPoint);
-nP.schematic(amplifier, {shapes: ['commonEmitter']});
+nP.schematic(amplifier);
 nP.lineChart({inputTable: [response], title: 'Externally biased amplifier', metricPrefix: 'mega'});
 ```
 
 At DC, coupling and bypass capacitors open; the emitter resistor remains. At RF, the capacitors retain their frequency-dependent impedance. `sePaRC()` places the resistor and bypass capacitor in parallel between its two terminals. `V()` establishes the DC voltage while its positive-frequency RF branch is open. Measurement ports and `Ro` add no DC source or load.
 
-The `commonEmitter` layout arranges
-the divider, collector feed and emitter network around the transistor. The same
-layout also supports separate emitter resistor/bypass branches and an optional
-supply bypass. See [amplifier layout coverage](./schematics#divider-biased-transistor-amplifier).
+The route sentences arrange
+the divider, collector feed and emitter network around the transistor. Node 24 is the supply rail. The voltage source taps it between the divider and the collector resistor. See [amplifier layout coverage](./schematics#divider-biased-transistor-amplifier).
 
 The solved states belong to component **placements** in the network. `nodal()` rebuilds each placed transistor's S-parameters, noise and nonlinear data at its solved point before combining RF. The original `q1` object retains its construction state. The example reads placement `p6`, the sixth component row; use placement paths to distinguish multiple transistors or reused templates.
 

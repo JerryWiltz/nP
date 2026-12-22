@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 
 # Schematics
 
@@ -13,7 +13,7 @@ Every symbol terminal and interconnect wire point uses the shared 10-unit grid. 
 - `symbol-gallery.template.html` fixes the vertical gallery order and placement. `tools/generate-symbol-gallery.js` inserts current canonical geometry into it and writes `examples/canonicalSymbols.html`.
 - `runtime-symbol-layout.json` supplies body bounds, lead segments, and flow directions for the runtime subset. `tools/generate-runtime-symbols.js` reads each corresponding canonical SVG and generates `src/np-chart/src/schematicSymbols.js` with its exact geometry and port coordinates.
 - `symbols/` contains every canonical SVG at one level. The catalog identifies which constructors use each symbol and lists signal-flow symbols in `signalSymbols`. A digital block's numbered connectors describe diagram flow, not electrical nPort ports.
-- `shapes/previews/` contains printable visual references. Runtime shape boards such as `series`, `ladder`, and `branchline` live in `src/np-chart/src/schematicShapeBoards.js` and are read by `schematicBoardInterpreter.js` in that same directory.
+- `shapes/previews/` contains printable visual references. The renderer uses connectivity and route sentences.
 - `circuits/` contains editable JSON descriptions with component placement, connections, labels, and wires: 13 published documentation drawings and three authoring fixtures.
 - `code-to-schematic.md` explains how to read an nP circuit file, trace its components and connections, and turn that description into a drawing.
 - `tools/` contains the symbol reader, composer, and validators. `schematics/package.json` sets CommonJS mode for the vault-derived Node scripts inside nP's ES-module package.
@@ -36,7 +36,7 @@ node schematics/tools/validate-schematic.js docs/public/schematics/waveform-fft.
 
 Run `symbols:gallery` and `symbols:bundle` after changing a canonical SVG. `symbols:check` parses all symbol XML, compares drawable public exports with the catalog, verifies every canonical SVG has a mapping, and checks both generated outputs for freshness. `npm run build` also regenerates the runtime symbol module before Rollup bundles it into nP. These tools use Node.js and do not require an SVG editor.
 
-Run `npm run shapes:preview` to regenerate the printable shape previews from their nP examples. These previews are references; runtime layout uses the shape boards and reusable interpreter.
+Run `npm run shapes:preview` to regenerate the printable shape previews from their nP examples. These files illustrate the output. The renderer does not read them.
 
 The example corresponds to `nP.R(75)` connected between circuit nodes 1 and 2. Its description demonstrates the format. For another circuit, copy the JSON structure, choose symbols from the catalog, and place each public constructor port at its exact canonical coordinate. The composer embeds symbol geometry and a copy of the description in the output SVG; the validator checks that geometry and its source hashes.
 
@@ -70,7 +70,7 @@ Open [the device-artwork gallery section](../examples/canonicalSymbols.html#devi
 
 ```js
 var transistorSchematic = {
-    paths: ['1 right Q1=NPN[1,2,3] 1 2 3']
+    paths: ['1 right Q1=NPN[1,2,3] 1 2 3', ['out']]
 };
 var transistorDrawing = nP.schematic(transistorSchematic);
 ```

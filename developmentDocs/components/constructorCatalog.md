@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-21 -->
 # nP constructor catalog
 
 This catalog covers the 67 public functions that produce n-port objects from `src/np-nport/src/index.js`, the digital waveform functions from `src/np-digital`, and the exported math and low-pass prototype functions. Each JS call below spells out the **current defaults** where they exist. Each argument or property appears on its own line. Units are in comments. Each constructor has its own heading and code block.
@@ -55,9 +55,14 @@ its own port drive on the completed network.
 
 A component row can be `[r1, 1, 2]` or `['R1', r1, 1, 2]`. The optional
 first string is a unique schematic designator for that occurrence. It does
-not participate in electrical analysis. Named rows also work inside shape
-groups. Designators start with a letter or underscore and may contain letters,
-digits, underscores, and hyphens. The name `out` is reserved.
+not participate in electrical analysis. Named rows also work inside component
+groups. Each group in a grouped drawing appears in `result.graph.groups` with its component IDs, internal nodes, wire indices and external terminals. The independent `localLayout` gives component and wire geometry, bounds and boundary terminals relative to the first exposed terminal. Grouping alone preserves placement and analysis. To move a unique group in the drawing, add `['filter', 100, -40, 'move']` after output, crossover and alignment rows and before analysis options. The offsets are multiples of 10 SVG units, positive right and down. The move changes no electrical results. Use a unique group name in `alignX` or `alignY` to align its center. After alignments, `['filter', 'horizontal', 'mirror']` exchanges top and bottom, while `vertical` exchanges left and right. Use `['filter', 'CL1.1', 'CL3.3', 0, 'rotate']` to aim CL3.3 directly right of CL1.1. Specify the final direction in signed multiples of 5° counterclockwise from the right. The engine computes the turn at full precision. The local drawing turns as a unit, with a separate extension to the grid for each off-grid connection. Only the extension changes angle if needed to stay within 40 SVG units. Labels stay upright.
+
+Paths and nodal require components, `out`, then optional crossovers, alignments and group operations in that order. Both can route to measurement ports declared in `annotations` on a closed drawing. Unknown schematic options produce an error. Paths, nodal and cascade share wire markers, a grid-rounded 40-unit margin, `graph.nodeNumbers`, label bounds and wire endpoints (`from`, `to`). Cascade retains stage connections and construction metadata.
+
+For a rotated multiport group, you can omit the outside connections of tapped output rails when each rail has one remaining terminal inside and one outside. Keep the junction sentences. The layout prefers left-to-right flow where the leads permit it. If the rotated group blocks a horizontal exit or the runs crowd together, the solver can use the rotated lead directions. An explicit route fixes the direction and can leave a dashed drawing if the connections cannot fit.
+
+Designators start with a letter or underscore and may contain letters, digits, underscores, and hyphens. The name `out` is reserved.
 
 A direction string may follow the electrical nodes, as in
 `['R1', r1, 1, 2, 'right']` or `['T1', t1, 4, 2, 3, 'T1.2 right down']`.
@@ -133,7 +138,7 @@ the JavaScript array-length maximum (4294967295), and reject overflow or spacing
 that collapses adjacent points in a nonconstant interval. They do not assign
 `fList`/`tList`. See [grid generation](../analysis/gridGeneration.md).
 
-The 64 symbol-backed direct RF component constructors record internal schematic metadata and have bundled runtime symbols. Composite RLC parts retain their resistance, inductance, and capacitance values in schematic metadata; transformers retain their turns ratio. `lpfGen()` inherits a cascade tree from the components it constructs. `mbend({turn: 'left'})` selects a left-turn drawing; the default is a right turn. The turn changes only the drawing, not the bend S-parameters. `cas()` and `cascade()` preserve their construction tree. `nodal()` records each component placement's port-to-node assignments and the external port order. When a completed nodal nPort is used as a component, the renderer gives it a `nodal` block with the matching number of ports. Two-port circuits with a series path and simple shunt branches are laid out from their port-to-node connections; tree-shaped multiport circuits use their node connections for placement. Nodal circuits with loops use ORI's generic board or explicit shape guidance.
+The 64 symbol-backed direct RF component constructors record internal schematic metadata and have bundled runtime symbols. Composite RLC parts retain their resistance, inductance, and capacitance values in schematic metadata; transformers retain their turns ratio. `lpfGen()` inherits a cascade tree from the components it constructs. `mbend({turn: 'left'})` selects a left-turn drawing; the default is a right turn. The turn changes only the drawing, not the bend S-parameters. `cas()` and `cascade()` preserve their construction tree. `nodal()` records each component placement's port-to-node assignments and the external port order. When a completed nodal nPort is used as a component, the renderer gives it a `nodal` block with the matching number of ports. Two-port circuits with a series path and simple shunt branches are laid out from their port-to-node connections; tree-shaped multiport circuits use their node connections for placement. Nodal circuits with loops use automatic wiring or explicit routes.
 
 The automatic graph layout infers straight runs from uniquely opposed, connected
 terminal directions. It constrains their electrical axes before routing and uses
@@ -146,22 +151,18 @@ No new options or symbol-specific alignment settings are required.
 
 Constructor source calls `schematicPart(publicName, parameters)` instead of naming an SVG. The generated constructor map reads `schematics/symbol-catalog.json`, and the symbol check verifies that the selected runtime symbol has the same port count as the returned nPort.
 
-`nP.schematic(circuit, options)` accepts an optional `annotations` array for nodal networks and drawing objects. Measurement ports in the options affect only the drawing. The call mounts the drawing and returns `{svg, svgText, graph, topology, detected, error}`. `detected` remains null for compatibility. Route sentences define wiring. For unrouted networks, explicit shapes override named groups, whose boundaries are inferred from connections. Otherwise flat networks use generic layout. `error` is null on success; on failure the drawing properties are null and the error is returned so later JavaScript can continue. The `svg` property is the displayed SVG element. `graph` contains component placements, nodes, wires, port coordinates, and the viewBox; cascades also include their construction tree. `topology` contains parts and their connections: port-to-port for cascades, and node membership for the supported nodal layout. Both objects are plain, JSON-serializable snapshots; editing them does not change the circuit or drawing.
+`nP.schematic(circuit, options)` accepts `options.annotations` for nodal networks, cascades and drawing objects. The drawing object itself contains only `paths`. Each `paths` array requires exactly one `out` row, even with port annotations. Cascades generate series rows internally for the shared layout engine. Stage order sets node numbers starting at 1. Use `boxClearance` between stages and `wireClearance` between parallel runs on an open chain with bends. In `paths`, use integer nodes or names such as `input` and `output` with `['out', 'input', 'output']`. Use `['out']` for no external ports. Measurement ports in the options affect only the drawing. The call mounts the drawing and returns `{svg, svgText, graph, error}`. Route sentences define wiring. Flat and grouped networks share the same layout as drawing objects. The retired `shapes` option reports a migration error. `error` is null on success; on failure the drawing properties are null and the error is returned so later JavaScript can continue. The `svg` property is the displayed SVG element. `graph` contains component placements, nodes, wires, port coordinates, and the viewBox; cascades also include their construction tree. Inspect `graph.components` and their `ports` for node assignments. Editing the graph snapshot leaves the circuit and drawing unchanged.
 
-The newer one-RF-port `diodeDetector` and `differentialDetector` boards recognize
-loaded single junctions and shared-bias detector/reference pairs. Optional input
-coupling (single diode), L/R input return, and optional supply bypass (pair) are
-structural variants; separate load R and bypass C branches are required. They
-use existing canonical junction/Schottky/Zener/varactor symbols and measured
-relation layout. A terminal shape declares `{from:[1],to:[]}`; composed sections
-can use string/finite-number boundaries and `to:[]` when the interface permits.
+Draw a one-port detector with its actual RF input and internal DC measurement nodes. Use route sentences for the load and bypass branches.
 Simple R/L/C captions now use engineering SI prefixes, preserving significant
 digits and numerical data. Named/long node IDs use measured rounded enclosures
-rather than overflowing fixed circles. See [detector shapes](../schematics/detectorShapes.md).
+rather than overflowing fixed circles. See [schematic language](../schematics/schematicLanguage.md).
 
 `nP.schematic(network)` defaults to `dots: {ports: true, nodes: true, terminals: false}`. Set `dots: {terminals: true}` to add dots where wires meet component leads; fields omitted from `dots` keep their defaults. These boolean options change presentation only and work with nodal, grouped, cascade and signal-path drawings. Circled node-number labels, actual wire-junction dots and intrinsic canonical-symbol artwork remain visible. See [Dot options](../../docs/guide/schematics.md#dot-options).
 
-The default detail view expands completed cascade and nodal stages, including a one-port termination. A nodal stage retains its internal layout and designators, with a stage prefix on repeated names. The combined drawing uses numbered cascade connection nodes at stage boundaries. Its topology lists component ports and external ports by node when it includes an expanded nodal stage. With `view: 'blocks'`, completed stages supplied to `nP.cascade()` appear as blocks with their port counts and individual components keep their symbols. Block view supports stages whose ports have no clear straight-wire connection in detail view. Chained `.cas()` uses the binary construction tree and recognizes reused subcircuits for block view. Use `showBox: true` in either view for blue box outlines.
+Cascade draws each nodal stage as a single block in both views. A final one-port exposes only its input. Draw the original nodal network separately to see its components and routes. The cascade graph lists connections between visible terminals. Each stage supplied to a multi-stage `nP.cascade()` has one symbol by default (`view: 'blocks'`). Request `view: 'detail'` to expand nested cascades. Chained `.cas()` appends individual stages, preserving explicit cascade boundaries and reused subchains. Use `showBox: true` in either view for blue box outlines.
+
+The top-level `axes`, `junctions` and `flipVertical` options are retired. Mirror individual symbols with fields such as `CL1.1 mirror` and direct wires with route sentences. Use `R1.2 right corner down V1.1` for a horizontal resistor feeding a vertical source or `T1.1 down R1.1` for a downward tee branch. The `junction` endpoint routes a shared node and `dots.junctions` controls its dots.
 
 Named `nodal()` rows also accept from-to wire sentences after the terminal nodes. For example, `['R1', r1, 1, 2, 'R1.2 right R2.1']` gives the route on node 2. These strings remain drawing metadata. The electrical connection comes from the node list. See [from-to wire sentences](../schematics/schematicLanguage.md#from-to-wire-sentences) for the shared `paths` and `nodal()` syntax.
 
@@ -565,19 +566,20 @@ var v1 = nP.V(1);
 var r1 = nP.R(50);
 var r2 = nP.R(75);
 var r3 = nP.R(50);
-var short = nP.Short();
+var ground = nP.Ground();
 var network = nP.nodal(
     [c1, 6, 1],
     [t1, 8, 1, 2],
     [v1, 8, 9],
-    [short, 9],
+    [ground, 9],
     [r1, 2, 3],
     [r2, 3, 4],
     [t2, 10, 4, 5],
     [r3, 10, 11],
-    [short, 11],
+    [ground, 11],
     [c2, 5, 7],
-    ['out', 6, 7]
+    ['out', 6, 7],
+    {analysis: {dc: true}}
 );
 var rf = network.out('s11dB', 's21dB', 's12dB', 's22dB');
 var resistorCurrent = network.out('i1mA', {component: r1, label: 'R1'}); // table: 5.714285714 mA
@@ -629,22 +631,22 @@ var c2 = nP.C(1e-9);
 var t1 = nP.Tee4();
 var t2 = nP.Tee();
 var t3 = nP.Tee();
-var short = nP.Short();
+var ground = nP.Ground();
 var amplifier = nP.nodal(
     [c1, 6, 10],
     [t1, 11, 10, 12, 13],
     [r1, 14, 11],
     [r2, 12, 15],
-    [short, 15],
+    [ground, 15],
     [q1, 13, 20, 30], // base, collector, emitter
     [t2, 21, 20, 22],
     [r3, 23, 21],
     [c2, 22, 7],
     [r4, 30, 31],
-    [short, 31],
+    [ground, 31],
     [t3, 24, 14, 23],
     [v1, 24, 25],
-    [short, 25],
+    [ground, 25],
     ['out', 6, 7]
 );
 // DC bias has already converged before these RF results are combined.
@@ -671,6 +673,10 @@ The following constructors use no arguments for defaults; each also accepts an o
 nP.Open();
 // returns an nPort object
 ```
+
+### `Ground`
+
+`nP.Ground(options = {})` returns an ideal noiseless one-port with S11 = −1 and a DC connection to the common reference. It accepts a local `fList`. In schematics, a shared return can display one ground symbol per branch. Direct electrical connections to either through terminal of the `pa...` family or either terminal of `trf()` are rejected. Use `Short()` for intentional short-circuit tests.
 
 ### `Short`
 
@@ -2174,10 +2180,10 @@ renderer that wire 36 passes under wire 21. Place crossover rows before
 alignment rows and network options. The renderer requires exactly one existing
 intersection between the two wires. The row adds no electrical connection.
 
-`nodal()` also accepts shape-group objects, mixed with ordinary connection rows. Groups are flattened once before the existing electrical calculation and retained as occurrence metadata for schematics:
+`nodal()` also accepts component groups, mixed with ordinary connection rows. Groups are flattened once before the existing electrical calculation and retained as occurrence metadata for schematics:
 
 ```js
-// Grouped nodal: repeated shapes and component reuse
+// Grouped nodal: repeated groups and component reuse
 nP.global.fList = [2e9];
 var r1 = nP.R(75);
 var r2 = nP.R(50);
@@ -2194,7 +2200,7 @@ var network = nP.nodal(
 nP.schematic(network);
 ```
 
-The result is one nPort with the same S-parameters, noise and signal calculations as the equivalent flat rows. Each group records its shape name and component occurrence indices in `_schematic.groups`; reusing a component does not merge occurrences. Repeated shape names use separate objects. Keep one final output row outside groups. `{signal: tx, inputPort: 1}` remains an optional argument after the output row. Group names are drawing guidance and are checked by the renderer, so an incorrect name does not change the electrical calculation. All two-port rows must be grouped for composed drawing; direct junctions and one-port terminations can remain ordinary rows. See [Schematic shape vocabulary](../schematics/schematicShapeVocabulary.md) for supported names and interface-inference limits.
+The result is one nPort with the same S-parameters, noise and signal calculations as the equivalent flat rows. Each group records its name and occurrence indices. A group may contain both components and child groups. Keep one `out` and all drawing operations at the top level. Each component enters analysis once. Groups are listed parent first. A child records its immediate parent's zero-based index in `parent`. Parent membership includes descendants. Use unique group names for operations. Layout applies child operations before transforming the parent. Repeated names use separate objects. Keep one output row outside the groups. Group names do not select layouts. Routes can cross group boundaries.
 
 `nP.lineChart()`, `nP.lineTable()`, and `nP.smithChart()` are display functions, not electrical n-port constructors.
 

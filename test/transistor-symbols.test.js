@@ -1,4 +1,4 @@
-// Modified: 2026-11-15
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -38,7 +38,7 @@ test('NPN drawing rotations and reflections preserve all three numbered terminal
     try {
         for (const direction of ['right', 'down', 'left', 'up']) {
             for (const mirror of ['', ' mirror']) {
-                const input = {paths: [`11 ${direction} Q1=NPN[1,2,3] 11 22 33${mirror}`]};
+                const input = {paths: [`11 ${direction} Q1=NPN[1,2,3] 11 22 33${mirror}`, ['out']]};
                 const before = JSON.stringify(input), graph = schematicGraph(input);
                 assert.equal(graph.components.length, 1);
                 const part = graph.components[0];
@@ -67,7 +67,7 @@ test('PNP uses a distinct inward-arrow symbol with the same B/C/E terminal order
     assert.notEqual(schematicSymbols.pnp.geometry, schematicSymbols.npn.geometry);
     for (const direction of ['right', 'down', 'left', 'up']) {
         for (const mirror of ['', ' mirror']) {
-            const graph = schematicGraph({paths: [`11 ${direction} Q1=PNP[1,2,3] 11 22 33${mirror}`]});
+            const graph = schematicGraph({paths: [`11 ${direction} Q1=PNP[1,2,3] 11 22 33${mirror}`, ['out']]});
             assert.deepEqual(graph.components[0].ports.map(port => [port.port, port.node]),
                 [[1, 11], [2, 22], [3, 33]]);
         }

@@ -1,4 +1,4 @@
-// Modified: 2026-11-20
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -67,7 +67,7 @@ test('specialized artwork renders without an RF grid and retains all terminals t
             for (const direction of ['right', 'down', 'left', 'up']) {
                 for (const mirror of ['', ' mirror']) {
                     const list = nodes.length === 3 ? '[1,2,3]' : '[1,2]';
-                    const description = {paths: [`11 ${direction} X1=${name}(${name})${list} ${nodes.join(' ')}${mirror}`]};
+                    const description = {paths: [`11 ${direction} X1=${name}(${name})${list} ${nodes.join(' ')}${mirror}`, ['out']]};
                     const before = JSON.stringify(description), graph = schematicGraph(description);
                     assert.equal(graph.components.length, 1);
                     const part = graph.components[0];
@@ -89,7 +89,7 @@ test('specialized artwork renders without an RF grid and retains all terminals t
 });
 
 test('specialized diodes compose with their actual terminal spans and preserve the supplied wiring', () => {
-    const description = {paths: ['1 right D1=Schottky 2', '2 right D2=Zener 3', '3 right D3=Varactor 4']};
+    const description = {paths: ['1 right D1=Schottky 2', '2 right D2=Zener 3', '3 right D3=Varactor 4', ['out']]};
     const graph = schematicGraph(description);
     assert.deepEqual(graph.components.map(part => [part.id, part.symbol, part.ports.map(port => port.node)]),
         [['D1', 'schottky-diode', [1, 2]], ['D2', 'zener-diode', [2, 3]], ['D3', 'varactor-diode', [3, 4]]]);
@@ -103,7 +103,7 @@ test('HBT and PIN description captions reuse existing geometry without invoking 
         ['1 right Q1=PNP(HBT)[1,2,3] 1 2 3', 'pnp', [1, 2, 3]],
         ['1 right D1=D(PIN) 2', 'diode-1n4148', [1, 2]]
     ]) {
-        const description = {paths: [path]}, graph = schematicGraph(description);
+        const description = {paths: [path, ['out']]}, graph = schematicGraph(description);
         assert.equal(graph.components.length, 1);
         assert.equal(graph.components[0].symbol, symbol);
         assert.deepEqual(graph.components[0].ports.map(port => port.node), nodes);

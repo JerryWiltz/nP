@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 # The three-resistor 3 dB attenuator
 
 ## Three DC current loops
@@ -108,7 +108,7 @@ nP.global.Ro = 50;
 var r1 = nP.R(292.4);
 var r2 = nP.R(17.6);
 var r3 = nP.R(292.4);
-var ground = nP.Short();
+var ground = nP.Ground();
 
 var pad = nP.nodal(
     [r1, 2, 4],

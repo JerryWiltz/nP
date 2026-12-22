@@ -11,10 +11,30 @@ import {prepareDcBias, retainDcBias} from '../dcBias';
 import {analysisRequests, retainNetworkAnalysis} from './networkAnalysis';
 import {validateNetworkComponents} from './connectionValidation';
 
-// Modified: 2026-12-13
+// Modified: 2026-12-20
 
 export function nodal( ... componentConnections) {
 	return connectNodal(componentConnections, 'nodal');
+}
+
+// These two-ports already reference their internal branch or winding to ground.
+const groundedTwoPorts = new Set(['paR', 'paL', 'paC', 'paV', 'paSeRL', 'paSeRC', 'paSeLC', 'paSeRLC',
+    'paPaRL', 'paPaRC', 'paPaLC', 'paPaRLC', 'trf']);
+
+function validateGroundConnections(connections) {
+    const grounds = new Set();
+    for (const [part, node] of connections) {
+        if (part._dcModel?.constructorName === 'Ground') grounds.add(node);
+    }
+    if (!grounds.size) return;
+    for (const [part, ...nodes] of connections) {
+        const name = part._dcModel?.constructorName;
+        if (!groundedTwoPorts.has(name)) continue;
+        const port = nodes.findIndex(node => grounds.has(node));
+        if (port >= 0) {
+            throw new RangeError(`Ground() cannot connect directly to ${name}() terminal ${port + 1} on node ${JSON.stringify(nodes[port])}. Use Short() for an intentional short circuit.`);
+        }
+    }
 }
 
 export function connectNodal(componentConnections, name) {
@@ -22,6 +42,7 @@ export function connectNodal(componentConnections, name) {
 	var requests = analysisRequests(normalized.signalOptions);
 	var rows = normalized.connections, parts = rows.slice(0, -1).map(function (row) { return row[0]; });
 	validateNetworkComponents(parts, name + '()');
+	validateGroundConnections(rows.slice(0, -1));
 	var description = dcConnection(name, rows.slice(0, -1).map(function (row) {
 		return {part: row[0], nodes: row.slice(1)};
 	}), rows.at(-1).slice(1), normalized.groups, parts[0].global);
@@ -165,13 +186,14 @@ function nodalNetwork(normalized, description) {
 		externalNodes,
 		...(normalized.alignments.length ? {alignments: normalized.alignments} : {}),
 		...(normalized.crossovers.length ? {crossovers: normalized.crossovers} : {}),
+		...(normalized.moves.length ? {moves: normalized.moves} : {}),
 		...(normalized.groups.length ? {groups: normalized.groups} : {})
 	};
 	// Bias changes RF data, while the immutable DC topology stays the same.
 	network._dcModel = description;
 	var recipe = {connections: componentConnections.map(function (row) { return row.slice(); }),
 		junctions: normalized.junctions, groups: normalized.groups, placements: normalized.placements, alignments: normalized.alignments,
-		crossovers: normalized.crossovers};
+		crossovers: normalized.crossovers, moves: normalized.moves};
 	network._rfModel = rfConnection(componentConnections.slice(0, m).map(function (entry) { return entry[0]; }),
 		rebuildNodal.bind(null, recipe, description));
 	return applyInputSignal(network, normalized.signalOptions);

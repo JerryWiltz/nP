@@ -1,14 +1,15 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-20
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
 import {nodalConnections} from '../src/np-nport/src/combining/nodalConnections';
-import {schematicGraph} from '../src/np-chart/src/schematic';
-import {groupedSchematicShapes} from '../src/np-chart/src/schematicGroups';
-import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
-import {symbolForSchematicEntry} from '../src/np-chart/src/nodalBlockSymbol';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic';
 
-const geometry = {symbol: symbolForSchematicEntry};
+function groupedGeometry(network, options) {
+    const {groups, ...geometry} = schematicGraph(network, options);
+    assert.deepEqual(groups.map(group => group.name), network._schematic.groups.map(group => group.name));
+    return geometry;
+}
 
 function seriesLadderSeries() {
     nP.global.fList = [1e9, 2e9];
@@ -81,15 +82,14 @@ test('named nodal rows retain their designators across layout, reuse, rebuild an
     assert.deepEqual(named.out('resistorOhms', 'v12', 'i1mA'), unnamed.out('resistorOhms', 'v12', 'i1mA'));
     assert.equal(namedRows[0].series[1][0], 'R1');
 
-    for (const graph of [schematicGraph(named), schematicGraph(named, {shapes: ['series']}),
-        schematicGraph(named, {shapes: ['generic'], flipVertical: true}),
+    for (const graph of [schematicGraph(named), schematicGraph(named, {boxClearance: 60}),
         schematicGraph(named._rfModel.rebuild([resistor, resistor, load]))]) {
         const designators = Object.fromEntries(graph.components.map(part => [part.ports[0].node, part.id]));
         assert.deepEqual(designators, {1: 'R1', 2: 'R2', 3: 'R-load'});
         assert.ok(graph.labels.some(label => label.text === 'R1 = 5.67 kΩ'));
         assertWired(graph);
     }
-    const layout = schematicGraph(unnamed, {shapes: ['series']});
+    const layout = schematicGraph(unnamed);
     const byNode = Object.fromEntries(layout.components.map(part => [part.ports[0].node, part.id]));
     assert.deepEqual(byNode, {1: 'R2', 2: 'R1', 3: 'R3'});
     assert.throws(() => nP.nodal(['R1', resistor, 1, 2], {series: [['R1', load, 2, 3]]}, ['out', 1, 3]),
@@ -133,34 +133,13 @@ test('nodal drawing verbs share path placement and keep string nodes and analysi
         /unknown component terminal/);
 });
 
-test('shape groups infer boundaries and compose with no schematic options', () => {
-    const {grouped} = seriesLadderSeries();
-    const before = JSON.stringify(grouped._schematic);
-    const expected = {shapes: [{name: 'series', from: 1, to: 3},
-        {name: 'ladder', from: 3, to: 7}, {name: 'series', from: 7, to: 8}]};
-    assert.deepEqual(groupedSchematicShapes(grouped._schematic, schematicShapeBoards, geometry), expected);
-    const graph = schematicGraph(grouped);
-    assert.deepEqual(graph.shapes, expected.shapes);
-    assert.equal(graph.components.length, 7);
-    assert.equal(graph.board.sections.length, 3);
-    assertWired(graph);
-    assert.equal(JSON.stringify(grouped._schematic), before);
-});
-
-test('inline group boundaries use ordinary inter-component spacing without stacked external leads', () => {
-    const {grouped} = seriesLadderSeries();
-    const graph = schematicGraph(grouped);
-    const span = node => {
-        const ends = graph.components.flatMap(part => part.ports).concat(graph.externalPorts)
-            .filter(port => port.node === node);
-        assert.equal(ends.length, 2);
-        assert.equal(ends[0].at[1], ends[1].at[1]);
-        return Math.abs(ends[0].at[0] - ends[1].at[0]);
-    };
-    // Node 2 is inside the first group; 3 and 7 join different groups.
-    assert.equal(span(2), 80);
-    for (const node of [1, 3, 7, 8]) assert.equal(span(node), span(2));
-    assertWired(graph);
+test('group names leave automatic drawing geometry and spacing unchanged', () => {
+    const {grouped, flat, first, middle, last, output} = seriesLadderSeries();
+    const renamed = nP.nodal({input: first}, {bias: middle}, {output: last}, output);
+    for (const options of [{}, {boxClearance: 80}]) {
+        const expected = schematicGraph(flat, options);
+        for (const network of [grouped, renamed]) assert.deepEqual(groupedGeometry(network, options), expected);
+    }
 });
 
 test('two repeated series groups retain distinct occurrence sets even when every resistor is the same object', () => {
@@ -168,20 +147,17 @@ test('two repeated series groups retain distinct occurrence sets even when every
     const circuit = nP.nodal({series: [[r1, 1, 2], [r1, 2, 3]]},
         {series: [[r1, 3, 4], [r1, 4, 5]]}, ['out', 1, 5]);
     const graph = schematicGraph(circuit);
-    assert.equal(graph.board.sections.length, 2);
+    assert.deepEqual(graph.groups.map(g => g.components), [['R1', 'R2'], ['R3', 'R4']]);
     assert.equal(graph.components.length, 4);
     assert.equal(new Set(graph.components.map(part => part.id)).size, 4);
-    assert.deepEqual(graph.shapes, [{name: 'series', from: 1, to: 3}, {name: 'series', from: 3, to: 5}]);
     assertWired(graph);
 });
 
-test('group list order does not decide electrical flow and invalid names are rejected', () => {
+test('group list order does not decide electrical flow', () => {
     const {first, middle, last, output} = seriesLadderSeries();
     const circuit = nP.nodal({series: last}, {series: first}, {ladder: middle}, output);
     assertWired(schematicGraph(circuit));
-    circuit._schematic.groups[1].name = 'notAShape';
-    assert.throws(() => schematicGraph(circuit), /unknown shape "notAShape"/);
-    assert.equal(schematicGraph(circuit, {shapes: ['ladder']}).shape, 'ladder');
+    assert.deepEqual(groupedGeometry(circuit), schematicGraph(nP.nodal(...last, ...first, ...middle, output)));
 });
 
 test('raw junction rows can join independently grouped parallel paths', () => {
@@ -200,52 +176,16 @@ function dividerRows(common, upper, lower, base) {
         [tee, base + 31, base + 21, lower], [r1, base + 30, base + 31]];
 }
 
-test('group context supplies divider and combiner roles across two actual interface nodes', () => {
-    const circuit = nP.nodal({powerDivider: dividerRows(1, 40, 41, 0)},
-        {powerCombiner: dividerRows(2, 40, 41, 100)}, ['out', 1, 2]);
-    const declared = groupedSchematicShapes(circuit._schematic, schematicShapeBoards, geometry);
-    assert.deepEqual(declared, {shapes: [
-        {name: 'powerDivider', from: 1, to: [40, 41]},
-        {name: 'powerCombiner', from: [40, 41], to: 2}
-    ]});
-    assertWired(schematicGraph(circuit));
+test('a pair of grouped networks retains both interfaces', () => {
+    const first = dividerRows(1, 40, 41, 0), second = dividerRows(2, 40, 41, 100);
+    const grouped = nP.nodal({powerDivider: first}, {powerCombiner: second}, ['out', 1, 2]);
+    assert.deepEqual(groupedGeometry(grouped), schematicGraph(nP.nodal(...first, ...second, ['out', 1, 2])));
 });
 
-test('compatible horizontal interfaces stay level through asymmetric parallel path groups', () => {
-    const r1 = nP.R(75), tee = nP.Tee(), c1 = nP.C(1e-12), short = nP.Short();
-    for (const count of [1, 3]) {
-        const upper = Array.from({length: count}, (_, index) => [r1,
-            index ? 300 + index : 10, index === count - 1 ? 30 : 301 + index]);
-        const circuit = nP.nodal({powerDivider: dividerRows(1, 10, 20, 1000)},
-            {series: upper}, {ladder: [[tee, 21, 20, 22], [c1, 21, 23], [short, 23], [r1, 22, 40]]},
-            {powerCombiner: dividerRows(2, 30, 40, 2000)}, ['out', 1, 2]);
-        const graph = schematicGraph(circuit);
-        for (const node of [10, 20, 30, 40]) {
-            const terminals = graph.components.flatMap(part => part.ports).filter(port => port.node === node);
-            assert.equal(terminals.length, 2);
-            assert.equal(terminals[0].at[1], terminals[1].at[1], `stepped interface at node ${node}`);
-            assert.ok(graph.wires.filter(wire => wire.node === node).every(wire =>
-                wire.points.every(point => point[1] === terminals[0].at[1])));
-        }
-        assert.equal(graph.externalPorts[0].at[1], graph.externalPorts[1].at[1]);
-        assertWired(graph);
-    }
-});
-
-test('a single shape group keeps the original numbered external ports', () => {
+test('a single group keeps the original numbered external ports', () => {
     const r1 = nP.R(75);
     const circuit = nP.nodal({series: [[r1, 45, 37], [r1, 37, 1]]}, ['out', 45, 1]);
     assert.deepEqual(schematicGraph(circuit).externalPorts.map(port => port.node), [45, 1]);
-});
-
-test('shape labels affect drawings but not numerical simulation, and mistakes report clearly', () => {
-    const r1 = nP.R(75);
-    const circuit = nP.nodal({ladder: [[r1, 1, 2]]}, ['out', 1, 2]);
-    assert.deepEqual(circuit.spars, nP.nodal([r1, 1, 2], ['out', 1, 2]).spars);
-    assert.throws(() => schematicGraph(circuit), /does not fit its declared shape/);
-    const {grouped} = seriesLadderSeries();
-    grouped._schematic.groups[1].components.push(0);
-    assert.throws(() => groupedSchematicShapes(grouped._schematic, schematicShapeBoards, geometry), /overlapping/);
 });
 
 test('grouped nodal retains legacy signal options and frequency-aligned waves', () => {
@@ -268,4 +208,120 @@ test('malformed groups are rejected before building the electrical matrices', ()
         [{series: [r1]}, ['out', 1, 2]], [{}, ['out', 1, 2]], [{series: [[r1, 1, 2]]}]]) {
         assert.throws(() => nodalConnections(args), TypeError);
     }
+});
+
+test('path and nodal groups identify the same boundary and internal corner wires', () => {
+    const r = nP.R(75);
+    const lines = ['R1, R(75 ohm) 1 mid, R1.2 right corner down R2.1', 'R2, R(75 ohm) mid 3'];
+    const rows = [['R1', r, 1, 'mid', 'R1.2 right corner down R2.1'], ['R2', r, 'mid', 3]];
+    const end = ['R3', r, 3, 4], last = 'R3, R(75 ohm) 3 4', out = ['out', 1, 4];
+    const drawing = {paths: [{filter: lines}, last, out]};
+    const network = nP.nodal({filter: rows}, end, out);
+    const graph = schematicGraph(drawing);
+    assert.deepEqual(graph.groups, schematicGraph(network).groups);
+    const indices = graph.wires.flatMap((w, i) => w.node === 'mid' ? [i] : []);
+    assert.ok(indices.length >= 2);
+    const [{localLayout, ...membership}] = graph.groups;
+    assert.deepEqual(localLayout.terminals.map(t => t.direction), [[-1, 0], [0, 1]]);
+    assert.ok(localLayout.wires.every(wire => wire.node === 'mid'));
+    assert.deepEqual([membership], [{name: 'filter', components: ['R1', 'R2'], internalNodes: ['mid'],
+        internalWires: indices, externalTerminals: ['R1.1', 'R2.2']}]);
+    assert.equal(schematicSvg(drawing), schematicSvg({paths: [...lines, last, out]}));
+    assert.equal(schematicSvg(network), schematicSvg(nP.nodal(...rows, end, out)));
+});
+
+test('shared nodes at a port or another group expose every attached member terminal', () => {
+    const graph = schematicGraph({paths: [
+        {branch: ['R1, R 1 2', 'R2, R 2 3']},
+        {branch: ['R3, R 2 4', 'G1, Ground 4']}, ['out', 1, 3]
+    ]});
+    assert.deepEqual(graph.groups.map(g => g.externalTerminals),
+        [['R1.1', 'R1.2', 'R2.1', 'R2.2'], ['R3.1']]);
+    assert.deepEqual(graph.groups.map(g => g.internalNodes), [[], [4]]);
+    const port = schematicGraph({paths: [{pair: ['R1, R 1 2', 'R2, R 2 3']}, ['out', 1, 2, 3]]});
+    assert.deepEqual(port.groups[0].internalNodes, []);
+});
+
+test('a grouped three-section filter retains all rendered ground occurrences', () => {
+    const section = nP.Tclin(), ground = nP.Ground();
+    const rows = [['CL1', section, 1, 0, 2, 0], ['CL2', section, 2, 0, 3, 0],
+        ['CL3', section, 3, 0, 4, 0], ['G1', ground, 0]];
+    const out = ['out', 1, 4];
+    const network = nP.nodal({filter: rows}, out);
+    const graph = schematicGraph(network);
+    assert.equal(graph.groups[0].components.length, 9);
+    assert.deepEqual(graph.groups[0].externalTerminals, ['CL1.1', 'CL3.3']);
+    assert.deepEqual(graph.groups[0].internalNodes, [0, 2, 3]);
+    assert.deepEqual(groupedGeometry(network), schematicGraph(nP.nodal(...rows, out)));
+    assert.equal(network._schematic.groups[0].components.length, 4);
+});
+
+test('path groups reject invalid children and keep designators unique across groups', () => {
+    for (const bad of [{}, {' ': ['R1, R 1 2']}, {test: []}, {test: [['out']]},
+        {test: ['alignY R1 R2']}, {test: [{nested: []}]}]) {
+        assert.throws(() => schematicGraph({paths: [bad, ['out']]}), /Path line 1/);
+    }
+    assert.throws(() => schematicGraph({paths: [{a: ['R1, R 1 2']}, {b: ['R1, R 2 3']}, ['out']]}),
+        /duplicate component/);
+});
+
+function assertLocalGeometry(local, standalone, boundaryNodes) {
+    assert.equal(local.error, undefined);
+    assert.equal(local.unresolvedNodes, undefined);
+    const pivot = local.terminals[0].terminal;
+    const [id, port] = pivot.split('.');
+    const [x, y] = standalone.components.find(c => c.id === id).ports[port - 1].at;
+    const relative = ([a, b]) => [a - x, b - y];
+    for (const part of local.components) {
+        const original = standalone.components.find(c => c.id === part.id);
+        assert.equal(part.rotation, original.rotation);
+        assert.deepEqual(part.ports.map(p => p.at), original.ports.map(p => relative(p.at)));
+    }
+    const internal = standalone.wires.filter(wire => !boundaryNodes.includes(wire.node));
+    assert.deepEqual(local.wires, internal.map(w => ({node: w.node, points: w.points.map(relative)})));
+    const [left, top, right, bottom] = local.bounds;
+    for (const {at: [a, b]} of local.terminals) assert.ok(left <= a && a <= right && top <= b && b <= bottom);
+}
+
+test('local divider keeps its own alignments and ignores the external branch routes', () => {
+    const tee = nP.Tee(), line = nP.Tlin(), r = nP.R(100);
+    const rows = [
+        ['T1', tee, 1, 10, 11, 'T1.2 up corner right TL1.1', 'T1.3 down corner right TL2.1'],
+        ['TL1', line, 10, 20, 'TL1.2 right T2.2'],
+        ['TL2', line, 11, 21, 'TL2.2 right T3.2'],
+        ['T2', tee, 30, 20, 2, 'T2.1 down R1.1'],
+        ['T3', tee, 31, 21, 3, 'T3.1 up R1.2', 'T3.2 mirror'],
+        ['R1', r, 30, 31]
+    ];
+    const align = ['T1', 'R1', 'alignY'];
+    const standalone = schematicGraph(nP.nodal(...rows, ['out', 1, 2, 3], align));
+    const first = ['R2', r, 2, 4, 'R2.1 down corner left T2.3'];
+    const second = ['R3', r, 3, 5, 'R3.1 up corner left T3.3'];
+    const out = ['out', 1, 4, 5];
+    const graph = schematicGraph(nP.nodal({divider: rows}, first, second, out, align));
+    const local = graph.groups[0].localLayout;
+    assertLocalGeometry(local, standalone, [1, 2, 3]);
+    assert.deepEqual(local.terminals.map(t => t.terminal), ['T1.1', 'T2.3', 'T3.3']);
+    assert.deepEqual(local.terminals.map(t => t.direction), [[-1, 0], [1, 0], [1, 0]]);
+    const reordered = schematicGraph(nP.nodal(first, {divider: rows.slice().reverse()}, second, out, align));
+    assert.deepEqual(reordered.groups[0].localLayout.components, local.components);
+    assert.deepEqual(groupedGeometry(nP.nodal({divider: rows}, first, second, out, align)),
+        schematicGraph(nP.nodal(...rows, first, second, out, align)));
+});
+
+test('local coupled sections retain the six grounds, corners and original electrical labels', () => {
+    const cl = nP.Tclin(), ground = nP.Ground(), resistor = nP.R(75);
+    const rows = [
+        ['CL1', cl, 1, 0, 2, 0, 'CL1.3 right CL2.1', 'CL1.2 right corner up G1.1', 'CL1.4 left corner down G1.1'],
+        ['CL2', cl, 2, 0, 3, 0, 'CL2.3 right CL3.1', 'CL2.2 right corner up G1.1', 'CL2.4 left corner down G1.1'],
+        ['CL3', cl, 3, 0, 4, 0, 'CL3.2 right corner up G1.1', 'CL3.4 left corner down G1.1'],
+        ['G1', ground, 0]
+    ];
+    const standalone = schematicGraph(nP.nodal(...rows, ['out', 1, 4]));
+    const net = nP.nodal(['R1', resistor, 10, 1], {filter: rows}, ['R2', resistor, 4, 20], ['out', 10, 20]);
+    const local = schematicGraph(net).groups[0].localLayout;
+    assertLocalGeometry(local, standalone, [1, 4]);
+    assert.equal(local.components.length, 9);
+    assert.deepEqual(local.terminals.map(t => t.node), [1, 4]);
+    assert.equal(local.components.filter(c => c.ports.length === 1 && c.ports[0].node === 0).length, 6);
 });

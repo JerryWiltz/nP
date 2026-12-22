@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -13,7 +13,7 @@
 </head>
 <body>
   <h1>Edge-coupled filter schematic guidance</h1>
-  <p>Successive coupled sections step right and downward. flipVertical reverses
+  <p>Successive coupled sections step right and downward. Mirroring the coupled sections and reversing the open-end turns changes
     the vertical direction while preserving all electrical node and port numbers.</p>
   <section>
     <h2>Three ideal coupled sections</h2>
@@ -49,26 +49,35 @@
     var open = nP.Open();
     // Port 3 of each section feeds port 1 of the next. Ports 2 and 4 are open.
     var idealFilter = nP.nodal(
-      [coupled1, 1, 2, 3, 4],
-      [coupled2, 3, 5, 6, 7],
-      [coupled3, 6, 8, 9, 10],
-      [open, 2],
-      [open, 4],
-      [open, 5],
-      [open, 7],
-      [open, 8],
-      [open, 10],
+      ['CL1', coupled1, 1, 2, 3, 4, 'CL1.1 left port 1'],
+      ['CL2', coupled2, 3, 5, 6, 7, 'CL2.1 left CL1.3'],
+      ['CL3', coupled3, 6, 8, 9, 10, 'CL3.1 left CL2.3'],
+      ['O1', open, 2, 'O1.1 down corner left CL1.2'],
+      ['O2', open, 4, 'O2.1 up corner right CL1.4'],
+      ['O3', open, 5, 'O3.1 down corner left CL2.2'],
+      ['O4', open, 7, 'O4.1 up corner right CL2.4'],
+      ['O5', open, 8, 'O5.1 down corner left CL3.2'],
+      ['O6', open, 10, 'O6.1 up corner right CL3.4'],
       ['out', 1, 9]
     );
     var idealFilterDrawing = nP.schematic(idealFilter, {
-      shapes: ['edgeCoupledFilter'],
       mount: '#ideal-filter'
     });
 
     // Same electrical network, reflected vertically
-    var flippedFilterDrawing = nP.schematic(idealFilter, {
-      shapes: ['edgeCoupledFilter'],
-      flipVertical: true,
+    var flippedFilter = nP.nodal(
+      ['CL1', coupled1, 1, 2, 3, 4, 'CL1.1 left port 1', 'CL1.1 mirror'],
+      ['CL2', coupled2, 3, 5, 6, 7, 'CL2.1 left CL1.3', 'CL2.1 mirror'],
+      ['CL3', coupled3, 6, 8, 9, 10, 'CL3.1 left CL2.3', 'CL3.1 mirror'],
+      ['O1', open, 2, 'O1.1 up corner left CL1.2'],
+      ['O2', open, 4, 'O2.1 down corner right CL1.4'],
+      ['O3', open, 5, 'O3.1 up corner left CL2.2'],
+      ['O4', open, 7, 'O4.1 down corner right CL2.4'],
+      ['O5', open, 8, 'O5.1 up corner left CL3.2'],
+      ['O6', open, 10, 'O6.1 down corner right CL3.4'],
+      ['out', 1, 9]
+    );
+    var flippedFilterDrawing = nP.schematic(flippedFilter, {
       mount: '#flipped-filter'
     });
 
@@ -77,49 +86,47 @@
     var microstrip2 = nP.mclin();
     var microstrip3 = nP.mclin();
     var microstripFilter = nP.nodal(
-      [microstrip1, 1, 2, 3, 4],
-      [microstrip2, 3, 5, 6, 7],
-      [microstrip3, 6, 8, 9, 10],
-      [open, 2],
-      [open, 4],
-      [open, 5],
-      [open, 7],
-      [open, 8],
-      [open, 10],
+      ['CL1', microstrip1, 1, 2, 3, 4, 'CL1.1 left port 1'],
+      ['CL2', microstrip2, 3, 5, 6, 7, 'CL2.1 left CL1.3'],
+      ['CL3', microstrip3, 6, 8, 9, 10, 'CL3.1 left CL2.3'],
+      ['O1', open, 2, 'O1.1 down corner left CL1.2'],
+      ['O2', open, 4, 'O2.1 up corner right CL1.4'],
+      ['O3', open, 5, 'O3.1 down corner left CL2.2'],
+      ['O4', open, 7, 'O4.1 up corner right CL2.4'],
+      ['O5', open, 8, 'O5.1 down corner left CL3.2'],
+      ['O6', open, 10, 'O6.1 up corner right CL3.4'],
       ['out', 1, 9]
     );
     var microstripFilterDrawing = nP.schematic(microstripFilter, {
-      shapes: ['edgeCoupledFilter'],
       mount: '#microstrip-filter'
     });
 
     // Seven coupled sections, using individual component occurrences
     var longerFilter = nP.nodal(
-      [coupled1, 1, 2, 3, 4],
-      [coupled2, 3, 5, 6, 7],
-      [coupled3, 6, 8, 9, 10],
-      [coupled2, 9, 11, 12, 13],
-      [coupled3, 12, 14, 15, 16],
-      [coupled2, 15, 17, 18, 19],
-      [coupled1, 18, 20, 21, 22],
-      [open, 2],
-      [open, 4],
-      [open, 5],
-      [open, 7],
-      [open, 8],
-      [open, 10],
-      [open, 11],
-      [open, 13],
-      [open, 14],
-      [open, 16],
-      [open, 17],
-      [open, 19],
-      [open, 20],
-      [open, 22],
+      ['CL1', coupled1, 1, 2, 3, 4, 'CL1.1 left port 1'],
+      ['CL2', coupled2, 3, 5, 6, 7, 'CL2.1 left CL1.3'],
+      ['CL3', coupled3, 6, 8, 9, 10, 'CL3.1 left CL2.3'],
+      ['CL4', coupled2, 9, 11, 12, 13, 'CL4.1 left CL3.3'],
+      ['CL5', coupled3, 12, 14, 15, 16, 'CL5.1 left CL4.3'],
+      ['CL6', coupled2, 15, 17, 18, 19, 'CL6.1 left CL5.3'],
+      ['CL7', coupled1, 18, 20, 21, 22, 'CL7.1 left CL6.3'],
+      ['O1', open, 2, 'O1.1 down corner left CL1.2'],
+      ['O2', open, 4, 'O2.1 up corner right CL1.4'],
+      ['O3', open, 5, 'O3.1 down corner left CL2.2'],
+      ['O4', open, 7, 'O4.1 up corner right CL2.4'],
+      ['O5', open, 8, 'O5.1 down corner left CL3.2'],
+      ['O6', open, 10, 'O6.1 up corner right CL3.4'],
+      ['O7', open, 11, 'O7.1 down corner left CL4.2'],
+      ['O8', open, 13, 'O8.1 up corner right CL4.4'],
+      ['O9', open, 14, 'O9.1 down corner left CL5.2'],
+      ['O10', open, 16, 'O10.1 up corner right CL5.4'],
+      ['O11', open, 17, 'O11.1 down corner left CL6.2'],
+      ['O12', open, 19, 'O12.1 up corner right CL6.4'],
+      ['O13', open, 20, 'O13.1 down corner left CL7.2'],
+      ['O14', open, 22, 'O14.1 up corner right CL7.4'],
       ['out', 1, 21]
     );
     var longerFilterDrawing = nP.schematic(longerFilter, {
-      shapes: ['edgeCoupledFilter'],
       mount: '#longer-filter'
     });
 
@@ -127,16 +134,15 @@
     var short = nP.Short();
     var load = nP.Load();
     var terminatedSections = nP.nodal(
-      [coupled1, 1, 2, 3, 4],
-      [coupled2, 3, 5, 6, 7],
-      [open, 2],
-      [short, 4],
-      [load, 5],
-      [open, 7],
+      ['CL1', coupled1, 1, 2, 3, 4, 'CL1.3 right CL2.1'],
+      ['CL2', coupled2, 3, 5, 6, 7, 'CL2.3 right port 2'],
+      ['O1', open, 2, 'O1.1 down corner left CL1.2'],
+      ['S1', short, 4, 'S1.1 up corner right CL1.4'],
+      ['R1', load, 5, 'R1.1 left CL2.2'],
+      ['O2', open, 7, 'O2.1 up corner right CL2.4'],
       ['out', 1, 6]
     );
     var alternateTerminationsDrawing = nP.schematic(terminatedSections, {
-      shapes: ['edgeCoupledFilter'],
       mount: '#alternate-terminations'
     });
   </script>

@@ -1,9 +1,12 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Schematic shape vocabulary
+
+> **Historical design notes.** The named layout interpreter and registry described below were retired in December 2026. For current authoring, see [Schematic language](schematicLanguage.md). Group names organize rows only. Paths and nodal networks use `schematicInputLayout.js` for placement and routing. `schematicBoardGraph.js` handles automatic wiring. Cascade supplies ordered stages.
+
 
 A shape name expresses an RF engineer's intended layout. The network's connections and the canonical component symbols remain the electrical and drawing facts; a shape guides how those facts are arranged. A network is the named nPort produced by `nodal()` or a cascade. Shape names describe engineering layout intent; their current definitions determine which connections and component counts the renderer can actually handle.
 
-The implemented nodal board definitions live in [schematicShapeBoards.js](../../src/np-chart/src/schematicShapeBoards.js). This note records their engineering meaning and current coverage. The shared [schematicBoardInterpreter.js](../../src/np-chart/src/schematicBoardInterpreter.js), called ORI, interprets those data objects. They contain no shape-specific JavaScript matching or layout callbacks. [schematic.js](../../src/np-chart/src/schematic.js) selects the board, finishes the drawing graph and renders SVG. The earlier shape JSON files are retired.
+The implemented nodal board definitions live in `schematicShapeBoards.js`. This note records their engineering meaning and current coverage. The shared `schematicBoardInterpreter.js`, called ORI, interprets those data objects. They contain no shape-specific JavaScript matching or layout callbacks. [schematic.js](../../src/np-chart/src/schematic.js) selects the board, finishes the drawing graph and renders SVG. The earlier shape JSON files are retired.
 
 ## Start with shape groups in `nodal()`
 

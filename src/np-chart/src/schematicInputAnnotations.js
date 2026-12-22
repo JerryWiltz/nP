@@ -1,4 +1,5 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-21
+import {boxesClear} from './schematicBounds';
 import {drawingError} from './schematicInputParser';
 import {nodeLabelBounds, nodeLabelPosition} from './schematicNodeLabels';
 import {CAPTION_LINE_HEIGHT, portCaptionCandidates} from './schematicCaptions';
@@ -20,10 +21,6 @@ function arrowLabelAt(at, side, text) {
         side === 'left' ? [x - halfWidth - 20, y + 6] : [x + halfWidth + 20, y + 6];
 }
 
-function intersects(a, b, gap = 8) {
-    return a[0] < b[2] + gap && a[2] > b[0] - gap && a[1] < b[3] + gap && a[3] > b[1] - gap;
-}
-
 function compareDrawingPosition(a, b) {
     return a[1] - b[1] || a[0] - b[0];
 }
@@ -42,15 +39,10 @@ function rectangleEdges(rectangles) {
 // Group by geometric row/column and annotation role, never by label spelling
 // or component identity. A candidate contains all members, so the shared beam
 // search must accept or move the entire aligned group.
-function clearBoxes(boxes, occupied) {
-    return boxes.every((box, index) => !occupied.some(other => intersects(box, other)) &&
-        !boxes.slice(index + 1).some(other => intersects(box, other)));
-}
-
 function alignedCandidates(tasks, axis, occupied) {
     const nearDots = tasks.length > 1 && tasks[0].role === 'node';
     const available = tasks.map(task => {
-        const clear = task.candidates.filter(candidate => clearBoxes([candidate.bounds], occupied));
+        const clear = task.candidates.filter(candidate => boxesClear([candidate.bounds], occupied));
         if (!nearDots) return clear;
         const nearest = Math.min(...clear.map(candidate => candidate.distance));
         return clear.filter(candidate => candidate.distance <= nearest + NODE_LABEL_STEP);
@@ -64,7 +56,7 @@ function alignedCandidates(tasks, axis, occupied) {
                 .sort((a, b) => a.cost - b.cost).slice(0, 16);
             const next = [];
             for (const state of states) for (const candidate of candidates) {
-                if (clearBoxes([candidate.bounds], state.members.map(member => member.bounds))) {
+                if (boxesClear([candidate.bounds], state.members.map(member => member.bounds))) {
                     next.push({members: state.members.concat({...candidate, task: tasks[index]}), cost: state.cost + candidate.cost});
                 }
             }
@@ -190,7 +182,7 @@ function alignArrowStacks(tasks, choices, occupied) {
         });
         for (const first of rows[0]) {
             const aligned = rows.map(row => row.find(c => c[along] === first[along]));
-            if (aligned.every(Boolean) && clearBoxes(aligned.map(c => c.bounds), fixed)) {
+            if (aligned.every(Boolean) && boxesClear(aligned.map(c => c.bounds), fixed)) {
                 stack.forEach((task, index) => choices.set(task, aligned[index]));
                 break;
             }
@@ -214,7 +206,7 @@ function rectangle(annotation, graph, geometry) {
     for (const {index, caption, current} of captions) {
         if (inside(current, interior)) continue;
         const choice = geometry.captionCandidates(caption.lines, bodies[index]).find(candidate =>
-            inside(candidate.bounds, interior) && clearBoxes([candidate.bounds], occupied.concat(reserved)));
+            inside(candidate.bounds, interior) && boxesClear([candidate.bounds], occupied.concat(reserved)));
         if (choice) caption.at = [choice.x, choice.y];
         reserved.push(choice?.bounds ?? current);
     }
@@ -321,14 +313,6 @@ export function annotateSchematicInput(model, parsed, geometry) {
     const captionChoices = geometry.space(captionTasks, occupied, CAPTION_LINE_HEIGHT);
     captionChoices.forEach((choice, index) => { captionTasks[index].caption.at = [choice.x, choice.y]; });
     graph.annotations = annotations;
-    const extra = annotations.map(item => item.bounds)
-        .concat(graph.labels.map(label => geometry.textBounds(label.lines ?? label.text, ...label.at)),
-            graph.nodes.map(node => nodeLabelBounds(node.id, ...node.numberAt)))
-        .map(box => [box[0] - 40, box[1] - 40, box[2] + 40, box[3] + 40]);
-    const [x, y, width, height] = graph.viewBox;
-    const extent = union([[x, y, x + width, y + height], ...extra]);
-    const left = Math.floor(extent[0] / 10) * 10, top = Math.floor(extent[1] / 10) * 10;
-    graph.viewBox = [left, top, Math.ceil(extent[2] / 10) * 10 - left, Math.ceil(extent[3] / 10) * 10 - top];
     return model;
 }
 

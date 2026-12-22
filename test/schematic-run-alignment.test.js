@@ -1,9 +1,8 @@
-// Modified: 2026-12-01
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicTopology} from '../src/np-chart/src/schematic';
-import {schematicShapeBoards} from '../src/np-chart/src/schematicShapeBoards';
+import {schematicGraph} from '../src/np-chart/src/schematic';
 import {captionBounds} from '../src/np-chart/src/schematicCaptions';
 
 function overlap(a, b) {
@@ -35,28 +34,18 @@ function straight(graph, flow) {
     readable(graph);
 }
 
-function withFlow(flow, action) {
-    const definition = structuredClone(schematicShapeBoards.generic), name = 'testRunFlow';
-    definition.name = name;
-    definition.board.flow = flow;
-    definition.board.branches = ['left', 'right'].includes(flow) ? 'down' : 'right';
-    schematicShapeBoards[name] = definition;
-    try { action({shapes: [name]}); }
-    finally { delete schematicShapeBoards[name]; }
-}
-
-for (const flow of ['right', 'left', 'down', 'up']) test(`automatic straight runs respect terminal axes and clearance; flow ${flow}`, () => {
+test('automatic straight runs respect terminal axes and clearance', () => {
     nP.global.fList = [10e9];
-    for (const reversed of [false, true]) withFlow(flow, options => {
+    for (const reversed of [false, true]) {
         const parts = [nP.Attn(10), nP.R(123456789), nP.C(.123456e-12), nP.L(5e-9), nP.Short()];
         const nodes = reversed ? [907, 613, 829, 193, 307] : [1, 2, 3, 4, 5];
         const rows = parts.map((part, index) => index === parts.length - 1 ? [part, nodes[index]] : [part, nodes[index], nodes[index + 1]]);
         const network = nP.nodal(...(reversed ? rows.reverse() : rows), ['out', nodes[0]]);
-        const before = JSON.stringify(network), topology = schematicTopology(network);
-        straight(schematicGraph(network, options), flow);
+        const before = JSON.stringify(network), graph = schematicGraph(network);
+        straight(schematicGraph(network), 'right');
         assert.equal(JSON.stringify(network), before);
-        assert.deepEqual(schematicTopology(network), topology);
-    });
+        assert.deepEqual(schematicGraph(network), graph);
+    }
 });
 
 test('changing only a supplied part name cannot introduce a jog into the noise-source run', () => {
@@ -67,21 +56,6 @@ test('changing only a supplied part name cannot introduce a jog into the noise-s
         const network = nP.nodal([d, 1, 2], [short, 1], [pad, 2, 3], ['out', 3]);
         straight(schematicGraph(network), 'right');
     }
-});
-
-for (const flow of ['right', 'left', 'down', 'up']) test(`straight-run spacing depends on occupied geometry, not coarse packing; ${flow}`, () => {
-    nP.global.fList = [10e9];
-    const parts = [nP.R(75), nP.Attn(10), nP.C(1e-12), nP.Load()];
-    const network = nP.nodal([parts[0], 1, 2], [parts[1], 2, 3], [parts[2], 3, 4], [parts[3], 4], ['out', 1]);
-    const spans = [];
-    for (const gap of [120, 1200]) withFlow(flow, options => {
-        schematicShapeBoards.testRunFlow.board.componentGap = gap;
-        const graph = schematicGraph(network, options);
-        straight(graph, flow);
-        const points = graph.components.flatMap(part => part.ports).map(port => port.at);
-        spans.push([0, 1].map(axis => Math.max(...points.map(point => point[axis])) - Math.min(...points.map(point => point[axis]))));
-    });
-    assert.deepEqual(spans[0], spans[1], 'unused coarse-packing gaps survived compaction');
 });
 
 test('reused cascade and nodal blocks align with direct parts in the automatic fallback', () => {
@@ -99,7 +73,7 @@ test('a perpendicular junction branch retains its own axis while the through run
     nP.global.fList = [10e9];
     const tee = nP.Tee(), pad = nP.Attn(10), r = nP.R(1e12), short = nP.Short();
     const network = nP.nodal([tee, 4, 1, 2], [pad, 2, 3], [r, 4, 5], [short, 5], ['out', 1, 3]);
-    const graph = schematicGraph(network, {shapes: ['generic']});
+    const graph = schematicGraph(network);
     const junction = graph.components.find(part => part.symbol === 'tee');
     const a = junction.ports[1].at, b = junction.ports[2].at, branch = junction.ports[0].at;
     assert.equal(a[1], b[1]);

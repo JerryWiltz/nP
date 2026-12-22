@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 # Maximum power transfer and conjugate matching
 
 Suppose the source has some inductance. Can we get the same power into a 50 ohm resistor that we got before we added the inductor? Let’s put a capacitor in series with the load.
@@ -19,7 +19,7 @@ For a fixed positive source resistance the most power reaches the load when the 
 
 ## Where does the match occur?
 
-Borrow the 5 nH and 1 pF values from the book’s LC filter. Here we connect them in series. Let the two 50 ohm reference terminations in nPort represent Rs and RL. Only Ls and CL belong in the two-port.
+Connect a 5 nH inductor and a 1 pF capacitor in series. Let the two 50 ohm reference terminations in nPort represent Rs and RL. Only Ls and CL belong in the two-port.
 
 ```js
 nP.global.Ro = 50;

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-09 -->
+<!-- Modified: 2026-12-18 -->
 # Charts, tables, and logs
 
 For input formats and a single example that draws S11 as a line plot, Smith chart, and table, see the [Charts, tables, and logs reference](./reference/charts-and-tables.md).
@@ -419,7 +419,7 @@ PNG copy needs browser image clipboard support; clipboard access also depends on
 
 ## Schematics
 
-See [Schematics](./schematics.md) for circuit drawings, shape guidance, node dots, and drawing controls.
+See [Schematics](./schematics.md) for circuit drawings, route sentences, node dots, and drawing controls.
 
 ## Quick output with `nP.log()`
 

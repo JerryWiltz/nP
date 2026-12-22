@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Modified: 2026-11-16
+// Modified: 2026-12-19
 'use strict';
 
 const fs = require('fs');
@@ -17,11 +17,27 @@ function publicNames(relativePath) {
     .filter(Boolean);
 }
 
+function checkGroundMarks(symbols, constructors) {
+  const geometry = new Map(symbols.map(symbol => [symbol.filename, symbol.geometry]));
+  for (const [name, filename] of Object.entries(constructors)) {
+    if (name !== 'Ground' && !/^pa[A-Z]/.test(name)) continue;
+    const paths = geometry.get(filename);
+    const matches = [...paths.matchAll(/M(\d+) (\d+) V/g)];
+    const found = matches.some(([, left, top]) => {
+      const x = Number(left), y = Number(top) + 20;
+      const bars = [10, 6, 2].map((half, i) => 'M' + (x - half) + ' ' + (y + i * 8) + ' H' + (x + half));
+      return paths.includes('M' + x + ' ' + top + ' V' + y + ' ' + bars.join(' '));
+    });
+    if (!found) throw new Error(filename + ' must use the standard ground lead and three bars');
+  }
+}
+
 try {
   const symbols = listCanonicalSymbols(symbolRoot);
   const symbolNames = new Set(symbols.map(symbol => symbol.filename));
   const catalog = JSON.parse(fs.readFileSync(
     path.join(repositoryRoot, 'schematics/symbol-catalog.json'), 'utf8'));
+  checkGroundMarks(symbols, catalog.constructors);
   const documentedHelpers = new Set([
     'chebyLPgk', 'chebyLPLCs', 'chebyLPNsec'
   ]);

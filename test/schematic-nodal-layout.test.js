@@ -1,8 +1,8 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic.js';
 import {buildSchematicStressCases} from '../dev/schematicStressCases.js';
 import {buildSchematicCases} from '../dev/schematicCases.js';
 import {drawingNetwork} from './fixtures/schematic-topology';
@@ -55,7 +55,7 @@ test('a multiport tree uses connected couplers, inductor, and termination branch
         ['coupler-180', 'coupler-180', 'inductor', 'coupler-180']);
     assert.ok(graph.components.slice(0, 4).every((part, index, parts) =>
         index === 0 || part.ports[0].at[0] > parts[index - 1].ports[0].at[0]));
-    assert.equal(graph.board.interpreter, 'ORI');
+    assert.equal(graph.board.interpreter, 'paths');
     assert.ok(graph.viewBox[2] > 0 && graph.viewBox[3] > 0);
     assertNodesOnWires(graph);
     assert.match(schematicSvg(vnaFixture()), /COUPLER3/);
@@ -66,7 +66,7 @@ test('multiport layout follows connections when entries and node numbers change'
     const graph = schematicGraph(circuit);
     assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),
         circuit._schematic.components.map(entry => entry.nodes));
-    assert.equal(graph.board.interpreter, 'ORI');
+    assert.equal(graph.board.interpreter, 'paths');
     assert.deepEqual(graph.externalPorts.map(port => port.node), [101, 104, 106, 111]);
     assertNodesOnWires(graph);
 });
@@ -85,13 +85,9 @@ test('a three-port tree places two transmission branches without node rails', ()
     const graph = schematicGraph(circuit);
     assert.equal(graph.components.length, 3);
     assert.equal(graph.externalPorts.length, 3);
-    assert.equal(graph.board.interpreter, 'ORI');
+    assert.equal(graph.board.interpreter, 'paths');
     assertNodesOnWires(graph);
-    const analysis = schematicTopology(circuit).loopAnalysis;
-    assert.equal(analysis.hasLoops, false);
-    assert.equal(analysis.spanningTree.length, 7);
-    assert.deepEqual(analysis.closingEdges, []);
-    assert.deepEqual(analysis.cycles, []);
+    assert.equal(graph.board.regions.length, 0);
 });
 
 test('a standalone four-port sends each external wire outward without joining ports', () => {
@@ -123,12 +119,7 @@ test('a loop connects both branches between its tee junctions', () => {
     );
 
     const graph = schematicGraph(circuit);
-    const loops = schematicTopology(circuit).loopAnalysis;
-    assert.equal(loops.hasLoops, true);
-    assert.equal(loops.closingEdges.length, 1);
-    assert.deepEqual(loops.cycles[0].at(-1), loops.closingEdges[0]);
-    assert.deepEqual(new Set(loops.cycles[0].map(edge => edge.component)), new Set([1, 2, 3, 4]));
-    assert.equal(graph.layout, 'generic');
+    assert.equal(graph.layout, 'nodal-paths');
     assert.deepEqual(graph.components.map(component => component.ports.map(port => port.node)),
         circuit._schematic.components.map(entry => entry.nodes));
     assert.deepEqual(graph.externalPorts.map(port => port.node), circuit._schematic.externalNodes);
@@ -144,7 +135,7 @@ test('a loop connects both branches between its tee junctions', () => {
     assert.match(schematicSvg(circuit), /TEE1/);
 });
 
-test('drawing-only loop analysis finds multiple cycles through shared nodes without needing tees', () => {
+test('drawing-only parallel branches retain both shared nodes without tees', () => {
     nP.global.fList = [2e9];
     const circuit = drawingNetwork(
         [nP.R(50), 45, 37],
@@ -152,28 +143,20 @@ test('drawing-only loop analysis finds multiple cycles through shared nodes with
         [nP.R(100), 45, 37],
         ['out', 45, 37]
     );
-    const analysis = schematicTopology(circuit).loopAnalysis;
-    assert.equal(schematicGraph(circuit).layout, 'generic');
-    assert.equal(analysis.hasLoops, true);
-    assert.equal(analysis.spanningTree.length, 4);
-    assert.deepEqual(analysis.closingEdges, [
-        {component: 2, port: 2, node: 37},
-        {component: 3, port: 2, node: 37}
-    ]);
-    assert.equal(analysis.cycles.length, 2);
-    assert.ok(analysis.cycles.every(cycle => cycle.length === 4));
-    assert.deepEqual(JSON.parse(JSON.stringify(analysis)), analysis);
-    const explicitMesh = {shapes: ['mesh']};
-    assertNodesOnWires(schematicGraph(circuit, explicitMesh));
-    assert.deepEqual(schematicTopology(circuit, explicitMesh).loopAnalysis, analysis);
+    const graph = schematicGraph(circuit);
+    assert.equal(graph.layout, 'nodal-paths');
+    assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),
+        [[45, 37], [45, 37], [45, 37]]);
+    assert.deepEqual(graph.externalPorts.map(port => port.node), [45, 37]);
+    assertNodesOnWires(graph);
 });
 
 test('a ring stays closed when its component rows and node numbers change', () => {
     const circuit = buildSchematicStressCases(nP)
         .find(item => item.id === 'branch-reordered').circuit;
-    const graph = schematicGraph(circuit, {shapes: ['branchline']});
-    assert.equal(graph.layout, 'branchline');
-    assert.equal(schematicTopology(circuit).loopAnalysis.cycles.length, 1);
+    const graph = schematicGraph(circuit);
+    assert.equal(graph.layout, 'nodal-paths');
+    assert.equal(graph.board.regions.length, 1);
     assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),
         circuit._schematic.components.map(entry => entry.nodes));
     assertNodesOnWires(graph);
@@ -184,7 +167,7 @@ test('three and four paths run between their actual multiport junction terminals
     for (const id of ['three-lanes', 'four-lanes']) {
         const circuit = cases.find(item => item.id === id).circuit;
         const graph = schematicGraph(circuit);
-        assert.equal(graph.layout, 'generic');
+        assert.equal(graph.layout, 'nodal-paths');
         assert.deepEqual(graph.components.map(part => part.ports.map(port => port.node)),
             circuit._schematic.components.map(entry => entry.nodes));
         assertNodesOnWires(graph);

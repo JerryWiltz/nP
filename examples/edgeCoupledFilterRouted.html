@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 
 <head>
@@ -62,13 +62,14 @@
         'O4, Open 7, O4.1 up corner right CL2.4',
         'O5, Open 8, O5.1 down corner left CL3.2',
         'O6, Open 10, O6.1 up corner right CL3.4',
-      ],
-      annotations: [
-        { type: 'port', number: 1, node: 1, side: 'left' },
-        { type: 'port', number: 2, node: 9, side: 'right' }
+        ['out', 1, 9],
       ]
     };
-    var idealFilterDrawing = nP.schematic(idealFilterDescription, { mount: '#ideal-filter' });
+    var idealFilterDescriptionAnnotations = [
+      { type: 'port', number: 1, node: 1, side: 'left' },
+      { type: 'port', number: 2, node: 9, side: 'right' }
+    ];
+    var idealFilterDrawing = nP.schematic(idealFilterDescription, { annotations: idealFilterDescriptionAnnotations, mount: '#ideal-filter' });
 
     var flippedFilterDescription = {
       paths: [
@@ -82,13 +83,14 @@
         'O4, Open 7, O4.1 down corner right CL2.1',
         'O5, Open 8, O5.1 up corner left CL3.3',
         'O6, Open 10, O6.1 down corner right CL3.1',
-      ],
-      annotations: [
-        { type: 'port', number: 1, node: 1, side: 'left' },
-        { type: 'port', number: 2, node: 9, side: 'right' }
+        ['out', 1, 9],
       ]
     };
-    var flippedFilterDrawing = nP.schematic(flippedFilterDescription, { mount: '#flipped-filter' });
+    var flippedFilterDescriptionAnnotations = [
+      { type: 'port', number: 1, node: 1, side: 'left' },
+      { type: 'port', number: 2, node: 9, side: 'right' }
+    ];
+    var flippedFilterDrawing = nP.schematic(flippedFilterDescription, { annotations: flippedFilterDescriptionAnnotations, mount: '#flipped-filter' });
 
     var microstripFilterDescription = {
       paths: [
@@ -102,13 +104,14 @@
         'O4, Open 7, O4.1 up corner right CL2.4',
         'O5, Open 8, O5.1 down corner left CL3.2',
         'O6, Open 10, O6.1 up corner right CL3.4',
-      ],
-      annotations: [
-        { type: 'port', number: 1, node: 1, side: 'left' },
-        { type: 'port', number: 2, node: 9, side: 'right' }
+        ['out', 1, 9],
       ]
     };
-    var microstripFilterDrawing = nP.schematic(microstripFilterDescription, { mount: '#microstrip-filter' });
+    var microstripFilterDescriptionAnnotations = [
+      { type: 'port', number: 1, node: 1, side: 'left' },
+      { type: 'port', number: 2, node: 9, side: 'right' }
+    ];
+    var microstripFilterDrawing = nP.schematic(microstripFilterDescription, { annotations: microstripFilterDescriptionAnnotations, mount: '#microstrip-filter' });
 
     var longerFilterDescription = {
       paths: [
@@ -134,13 +137,14 @@
         'O12, Open 19, O12.1 up corner right CL6.4',
         'O13, Open 20, O13.1 down corner left CL7.2',
         'O14, Open 22, O14.1 up corner right CL7.4',
-      ],
-      annotations: [
-        { type: 'port', number: 1, node: 1, side: 'left' },
-        { type: 'port', number: 2, node: 21, side: 'right' }
+        ['out', 1, 21],
       ]
     };
-    var longerFilterDrawing = nP.schematic(longerFilterDescription, { mount: '#longer-filter' });
+    var longerFilterDescriptionAnnotations = [
+      { type: 'port', number: 1, node: 1, side: 'left' },
+      { type: 'port', number: 2, node: 21, side: 'right' }
+    ];
+    var longerFilterDrawing = nP.schematic(longerFilterDescription, { annotations: longerFilterDescriptionAnnotations, mount: '#longer-filter' });
 
     var alternateTerminationsDescription = {
       paths: [
@@ -148,16 +152,17 @@
         'CL2, Tclin 3 5 6 7, CL2.3 right port 2',
 
         'O1, Open 2, O1.1 down corner left CL1.2',
-        'S1, Short 4, S1.1 up corner right CL1.4',
+        'G1, Ground 4, G1.1 up corner right CL1.4',
         'R1, Load 5, R1.1 left CL2.2',
         'O2, Open 7, O2.1 up corner right CL2.4',
-      ],
-      annotations: [
-        { type: 'port', number: 1, node: 1, side: 'left' },
-        { type: 'port', number: 2, node: 6, side: 'right' }
+        ['out', 1, 6],
       ]
     };
-    var alternateTerminationsDrawing = nP.schematic(alternateTerminationsDescription, { mount: '#alternate-terminations' });
+    var alternateTerminationsDescriptionAnnotations = [
+      { type: 'port', number: 1, node: 1, side: 'left' },
+      { type: 'port', number: 2, node: 6, side: 'right' }
+    ];
+    var alternateTerminationsDrawing = nP.schematic(alternateTerminationsDescription, { annotations: alternateTerminationsDescriptionAnnotations, mount: '#alternate-terminations' });
   </script>
 </body>
 

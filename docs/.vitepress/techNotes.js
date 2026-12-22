@@ -1,4 +1,4 @@
-// Modified: 2026-12-14
+// Modified: 2026-12-15
 // Each entry gives the source directory, sidebar label and stable URL suffix.
 const sections = [
     ['1-dc-and-resistors', '1. DC and resistors', [
@@ -13,8 +13,8 @@ const sections = [
         ['2.5-inductors-and-capacitors', '2.5 S-parameters of inductors and capacitors', 's-parameters-for-the-novice'],
         ['2.6-ideal-transformers', '2.6 S-parameters of ideal transformers', 'ideal-transformers'],
         ['2.7-multiport-junctions', '2.7 S-parameters of multiport junctions', 'multiport-junctions'],
-        ['2.8-butterworth-filters', '2.8 Butterworth low-pass, band-pass, and high-pass filter synthesis', 'butterworth-filters'],
-        ['2.9-chebyshev-filters', '2.9 Chebyshev low-pass, band-pass, and high-pass filter synthesis', 'chebyshev-filters'],
+        ['2.8-chebyshev-filters', '2.8 Chebyshev low-pass, band-pass, and high-pass filter synthesis', 'chebyshev-filters'],
+        ['2.9-butterworth-filters', '2.9 Butterworth low-pass, band-pass, and high-pass filter synthesis', 'butterworth-filters'],
     ]],
     ['3-transmission-lines-and-microwave-circuits', '3. Transmission lines and microwave circuits', [
         ['3.1-transmission-line-fundamentals', '3.1 Transmission-line fundamentals', 'transmission-line-fundamentals'],

@@ -1194,13 +1194,13 @@ export const schematicSymbols = {
             106,
             66,
             174,
-            192
+            188
         ],
         "bodyBounds": [
             110,
             70,
             170,
-            190
+            186
         ],
         "leads": [
             [
@@ -1232,7 +1232,7 @@ export const schematicSymbols = {
             1,
             0
         ],
-        "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M120 70 H160 M140 70 V90 M140 150 V170\"/>\n    <circle cx=\"140\" cy=\"70\" r=\"4\" fill=\"#202020\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n    <path d=\"M130 170 H150 M134 180 H146 M138 190 H142\"/>\n  </g>"
+        "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M120 70 H160 M140 70 V90\"/>\n    <circle cx=\"140\" cy=\"70\" r=\"4\" fill=\"#202020\"/>\n    <circle cx=\"140\" cy=\"120\" r=\"30\"/>\n    <path d=\"M135 105 H145 M140 100 V110 M135 135 H145\"/>\n    <path d=\"M140 150 V170 M130 170 H150 M134 178 H146 M138 186 H142\"/>\n  </g>"
     },
     "current-source": {
         "ports": [
@@ -2083,6 +2083,47 @@ export const schematicSymbols = {
             0
         ],
         "geometry": "<g transform=\"translate(0 -10)\">\n<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M80 90 H100 M120 90 H140\"/><path d=\"M100 80 L120 90 L100 100 Z\"/><path d=\"M120 80 V100\"/></g>\n  </g>"
+    },
+    "ground": {
+        "ports": [
+            [
+                120,
+                60
+            ]
+        ],
+        "automatic": {
+            "rotations": [
+                0
+            ],
+            "mirrorX": false,
+            "mirrorY": false,
+            "externalPorts": "flow"
+        },
+        "bounds": [
+            106,
+            56,
+            134,
+            100
+        ],
+        "bodyBounds": [
+            110,
+            80,
+            130,
+            96
+        ],
+        "leads": [
+            [
+                [
+                    120,
+                    60
+                ],
+                [
+                    120,
+                    80
+                ]
+            ]
+        ],
+        "geometry": "<g fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M120 60 V80 M110 80 H130 M114 88 H126 M118 96 H122\"/>\n  </g>"
     },
     "short": {
         "ports": [
@@ -3733,7 +3774,7 @@ export const schematicSymbols = {
             160,
             80,
             240,
-            286
+            296
         ],
         "leads": [
             [
@@ -3761,7 +3802,7 @@ export const schematicSymbols = {
             1,
             0
         ],
-        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V290 M200 290 H220 M204 298 H216 M208 306 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M250 120 V140 M250 240 V260\"/>\n    <g transform=\"translate(250 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n  </g>"
+        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V280 M200 280 H220 M204 288 H216 M208 296 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M250 120 V140 M250 240 V260\"/>\n    <g transform=\"translate(250 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n  </g>"
     },
     "se-parallel-rl": {
         "ports": [
@@ -3835,7 +3876,7 @@ export const schematicSymbols = {
             160,
             80,
             240,
-            286
+            296
         ],
         "leads": [
             [
@@ -3863,7 +3904,7 @@ export const schematicSymbols = {
             1,
             0
         ],
-        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V290 M200 290 H220 M204 298 H216 M208 306 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M250 120 V160 M250 220 V260\"/>\n    <g transform=\"translate(250 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
+        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V280 M200 280 H220 M204 288 H216 M208 296 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M250 120 V160 M250 220 V260\"/>\n    <g transform=\"translate(250 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
     },
     "se-parallel-rc": {
         "ports": [
@@ -3937,7 +3978,7 @@ export const schematicSymbols = {
             160,
             80,
             240,
-            286
+            296
         ],
         "leads": [
             [
@@ -3965,7 +4006,7 @@ export const schematicSymbols = {
             1,
             0
         ],
-        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V290 M200 290 H220 M204 298 H216 M208 306 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n    <path d=\"M250 120 V160 M250 220 V260\"/>\n    <g transform=\"translate(250 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
+        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M170 120 H250 M170 260 H250 M210 260 V280 M200 280 H220 M204 288 H216 M208 296 H212\"/>\n    <path d=\"M170 120 V140 M170 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(170 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n    <path d=\"M250 120 V160 M250 220 V260\"/>\n    <g transform=\"translate(250 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
     },
     "se-parallel-lc": {
         "ports": [
@@ -4039,7 +4080,7 @@ export const schematicSymbols = {
             160,
             80,
             240,
-            286
+            296
         ],
         "leads": [
             [
@@ -4067,7 +4108,7 @@ export const schematicSymbols = {
             1,
             0
         ],
-        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M140 120 H280 M140 260 H280 M210 260 V290 M200 290 H220 M204 298 H216 M208 306 H212\"/>\n    <path d=\"M140 120 V140 M140 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(140 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M210 120 V140 M210 240 V260\"/>\n    <g transform=\"translate(210 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n    <path d=\"M280 120 V160 M280 220 V260\"/>\n    <g transform=\"translate(280 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
+        "geometry": "<g transform=\"translate(-10 0)\" fill=\"none\" stroke=\"#202020\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n    <path d=\"M190 80 H230 M210 80 V120 M140 120 H280 M140 260 H280 M210 260 V280 M200 280 H220 M204 288 H216 M208 296 H212\"/>\n    <path d=\"M140 120 V140 M140 240 V260\"/>\n    <circle cx=\"210\" cy=\"80\" r=\"4\" fill=\"#202020\"/>\n    <g transform=\"translate(140 140) rotate(90)\"><path d=\"M0 0 H20 L25 -10 L35 10 L45 -10 L55 10 L65 -10 L75 10 L80 0 H100\"/></g>\n    <path d=\"M210 120 V140 M210 240 V260\"/>\n    <g transform=\"translate(210 140) rotate(90)\"><path d=\"M0 0 H20 C20 -20 35 -20 35 0 C35 -20 50 -20 50 0 C50 -20 65 -20 65 0 C65 -20 80 -20 80 0 H100\"/></g>\n    <path d=\"M280 120 V160 M280 220 V260\"/>\n    <g transform=\"translate(280 160) rotate(90)\"><path d=\"M0 0 H25 M35 0 H60 M25 -10 V10 M35 -10 V10\"/></g>\n  </g>"
     },
     "se-parallel-rlc": {
         "ports": [

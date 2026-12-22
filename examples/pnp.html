@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-03 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -24,10 +24,10 @@
             qPoint: {ib: -20e-6, vce: -5},
             temperature: g.Temp
         });
-        var short = nP.Short();
+        var ground = nP.Ground();
         var ce = nP.nodal(
             ['PNP1', q1, 1, 2, 3, 'PNP1.2 up corner right port 2'],
-            ['SHORT1', short, 3, 'SHORT1.1 up PNP1.3'],
+            ['G1', ground, 3, 'G1.1 up PNP1.3'],
             ['out', 1, 2],
             {analysis: {noise: true, intermodulation: {products: ['OIP2sum', 'OIP3lower']}}}
         );

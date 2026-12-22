@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-08 -->
+<!-- Modified: 2026-12-18 -->
 # Tutorial
 
 These examples assume that the `nP` browser bundle has been loaded or the package has been imported as `nP`. The [Introduction](./introduction.md) explains the two analysis paths.
@@ -23,7 +23,7 @@ nP.schematic(circuit);
 nP.lineChart({inputTable: [response], title: 'Series R-L response'});
 ```
 
-`nP.schematic(circuit)` draws the connected resistor and inductor, including the node numbers used above. `response` is a table whose first row names the columns. You can also pass it to `nP.lineTable()`. The [Schematics guide](./schematics.md) explains the drawing controls and shape guidance.
+`nP.schematic(circuit)` draws the connected resistor and inductor, including the node numbers used above. `response` is a table whose first row names the columns. You can also pass it to `nP.lineTable()`. The [Schematics guide](./schematics.md) explains the drawing controls and route sentences.
 
 ## Send a digital signal through a circuit
 

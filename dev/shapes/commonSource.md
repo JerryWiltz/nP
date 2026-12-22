@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Self-biased JFET common-source amplifier
 
 Open `examples/commonSource.html` against the rebuilt browser bundle. The NJF uses the
@@ -7,15 +7,10 @@ drain/source resistors set the operating point before RF composition. All four
 external capacitors are 10 nF and open during DC. Expect Id ≈ 0.950882 mA,
 Vgs ≈ −2.091939 V and Vds ≈ 7.816121 V.
 
-The chart shows 50 Ω S-parameters from 1 to 100 MHz. Negative S21 is expected for
+The component rows route the gate, drain, source and supply without a shape request. The chart shows 50 Ω S-parameters from 1 to 100 MHz. Negative S21 is expected for
 this high-impedance, low-transconductance stage in a 50 Ω system; voltage gain and
 matched power gain are different quantities. The supply is RF-open and its
 separate bypass capacitor supplies the RF return.
-
-`commonSource` supports both JFET polarities, split R/C, combined `sePaRC`, or
-unbypassed source resistance, with optional supply bypass. The shape states
-engineering organization; the shared relational solver chooses U-turn direction,
-clearance and related branch baselines. No example coordinates are supplied.
 
 The DC table comes directly from `network.out('vgs', 'vds',
 'idmA', {component: q1, label: 'Q1'})`; the library selects the placement and

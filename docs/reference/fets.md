@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # Field-effect transistors
 
 **Signature**
@@ -217,23 +217,23 @@ With the default 50 Ω reference impedance, expect about −2.09 V gate–source
         var c2 = nP.C(10e-9);
         var c3 = nP.C(10e-9);
         var c4 = nP.C(10e-9);
-        var ground = nP.Short();
+        var ground = nP.Ground();
 
         var amplifier = nP.nodal(
             ['C1', c1, 100, 3],
             ['R1', r1, 3, 4],
-            ['S1', ground, 4],
+            ['G1', ground, 4],
             ['Q1', q1, 3, 7, 6],
             ['R2', r2, 16, 7],
             ['C2', c2, 7, 101],
             ['R3', r3, 6, 12],
-            ['S2', ground, 12],
+            ['G2', ground, 12],
             ['C3', c3, 6, 14],
-            ['S3', ground, 14],
+            ['G3', ground, 14],
             ['C4', c4, 16, 17],
-            ['S4', ground, 17],
+            ['G4', ground, 17],
             ['V1', v1, 16, 10],
-            ['S5', ground, 10],
+            ['G5', ground, 10],
             ['out', 100, 101],
             {analysis: {dc: true}}
         );

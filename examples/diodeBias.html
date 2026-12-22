@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <!-- Request: Find the DC operating point of an externally biased diode and use that bias for its RF response. -->
 <html lang="en">
 <head>
@@ -17,17 +17,17 @@
         var r2 = nP.R(100);
         var v1 = nP.V(1);
         var d1 = nP.D({temperature: 300.15});
-        var short1 = nP.Short();
-        var short2 = nP.Short();
+        var ground1 = nP.Ground();
+        var ground2 = nP.Ground();
 
         var network = nP.nodal(
             [c1, 100, 3],
             [r1, 4, 3],
             [v1, 4, 5],
-            [short1, 5],
+            [ground1, 5],
             [d1, 3, 8],
             [r2, 8, 9],
-            [short2, 9],
+            [ground2, 9],
             [c2, 8, 101],
             ['out', 100, 101]
         );

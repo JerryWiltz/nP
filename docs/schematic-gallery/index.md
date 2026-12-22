@@ -1,8 +1,11 @@
 ---
 aside: false
+sidebar: false
+prev: false
+next: false
 ---
 
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-16 -->
 
 <script setup>
 import SchematicGallery from '../.vitepress/theme/SchematicGallery.vue'

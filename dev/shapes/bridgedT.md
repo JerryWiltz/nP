@@ -1,11 +1,10 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Bridged-T schematic guidance
 
-Open `examples/bridgedT.html` for five networks using the same shape request:
+Open `examples/bridgedT.html` for five networks with routes in the component rows:
 
 ```js
 nP.schematic(network, {
-  shapes: ['bridgedT'],
   mount: '#drawing'
 });
 ```
@@ -16,19 +15,6 @@ The main path runs left to right. One or more two-port objects connect an unused
 
 The ideal examples use shared nodes for their bridges and shunts, including four-way junctions where a bridge and shunt meet the same part of the main path. The physical microstrip example retains `mtee()` and its numbered through ports 2 and 3. Its common port 1 turns upward for a bridge or downward for a shunt.
 
-## Board data and shared operations
+## Routing
 
-`schematicShapeBoards.bridgedT` supplies the path predicates, repeated component/wire tiles, `connections` directed upward, and terminated `attachments` directed downward. No bridged-T JavaScript matching or drawing callback is present in the definition.
-
-ORI binds the main path first, then traces connections between its unused numbered ports. It marks both bridge endpoints and every bridge component as consumed before tracing the remaining terminated shunts. Full coverage is required; extra components and dangling or mismatched connections are errors.
-
-The shared path-spacing operation measures bridge symbol spans and wire boxes. If a bridge needs more horizontal space, it grows the main path's flexible wire boxes in grid steps. It does not shrink symbols or insert placeholder components. Straight canonical terminal pairs are required along these paths; bend-following bridged layouts are outside this first definition.
-
-The shared connection operation reserves upper tracks from actual component bounds and the declared clearance. Disjoint intervals can share a track. Shorter intervals take inner tracks first, leaving enclosing bridges farther out. It places bridge components with ORI's existing tile operation and joins each end using the existing corner-wire operation. Every corner has no dot and is separated from symbols by straight wire boxes. Grid alignment, labels, node numbers, SVG rendering and PNG copying use the common code.
-
-The same operations can draw connections below and shunts above by changing the data directions; a test exercises that arrangement under another board name. `interface: {from: [1], to: [2]}` also makes the board available to the shared node-bounded composition operation. The same board can be selected explicitly or detected from an unhinted complete network.
-
-
-## Layout selection
-
-The unrouted examples request `{shapes: ['bridgedT']}`. Route sentences specify their own layout.
+The example specifies wire routes directly on the component rows. Follow the numbered terminals and shared nodes across rows. The group names and the filename do not select a layout.

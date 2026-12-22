@@ -1,11 +1,10 @@
-// Modified: 2026-11-14
+// Modified: 2026-12-18
 import {readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import * as nP from '../../src/index.js';
 import {schematicSvg} from '../../src/np-chart/src/schematic.js';
 
 const previewRoot = new URL('../shapes/previews/', import.meta.url);
-const shape = {shapes: ['series']};
 
 const r1 = nP.R(50), r2 = nP.R(50);
 const reference = nP.nodal(
@@ -46,10 +45,10 @@ const ladder = nP.nodal(
 );
 
 const previews = [
-    ['seriesOf2Ports.svg', schematicSvg(reference, shape)],
-    ['seriesOf2PortsBend.svg', schematicSvg(turned, shape)],
-    ['seriesOf2PortsExpanded.svg', schematicSvg(d, {...shape, expand: true})],
-    ['ladder.svg', schematicSvg(ladder, {shapes: ['ladder']})]
+    ['seriesOf2Ports.svg', schematicSvg(reference)],
+    ['seriesOf2PortsBend.svg', schematicSvg(turned)],
+    ['seriesOf2PortsExpanded.svg', schematicSvg(d)],
+    ['ladder.svg', schematicSvg(ladder)]
 ];
 
 for (const [name, svg] of previews) {

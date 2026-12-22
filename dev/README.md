@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 # Development pages
 
 Open the [example gallery](../examples/index.html) to search the runnable HTML files.
@@ -15,9 +15,7 @@ automatic DC bias, RF response and the shared commonSource schematic.
 `examples/mesfetNe760.html` shows the Intusoft-published commercial-family NE760
 model with automatic DC bias, RF response and the shared commonSource schematic.
 
-The HTML files in this directory are executable browser harnesses. Top-level
-pages load `../dist/nP.js`; individual shape pages under `shapes/` load
-`../../dist/nP.js`. Library behavior is defined under `src/`; the Markdown
+Runnable HTML files in `examples/` load `../dist/nP.js`. Library behavior is defined under `src/`; the Markdown
 files explain the analysis and record worked examples. Rebuild the bundle
 after source changes, then keep a changed harness and its companion note
 aligned.
@@ -49,7 +47,7 @@ aligned.
 | `examples/visualization.html` | Line chart, line table, and Smith chart smoke harness | `visualization.md` |
 | `examples/watkinsJohnsonAmplifierExamples.html` | Cascaded amplifier gain and noise examples from application data | — |
 
-Individual schematic-shape harnesses live in `shapes/`:
+Circuit examples live in `examples/`. Their companion notes are under `dev/shapes/`.
 
 | Harness | Focus | Companion note |
 | --- | --- | --- |
@@ -57,12 +55,12 @@ Individual schematic-shape harnesses live in `shapes/`:
 | `examples/bridgedT.html` | Upper bridges, downward shunts, variable component counts, Tee4 junctions and microstrip parts | `shapes/bridgedT.md` |
 | `examples/commonEmitter.html` | Divider-biased NPN, automatic DC-before-RF and common-emitter layout with supply/emitter bypass capacitors | `shapes/commonEmitter.md` |
 | `examples/edgeCoupledFilterShape.html` | Ideal/microstrip staircases, vertical flip, variable section counts and actual terminations | `shapes/edgeCoupledFilter.md` |
-| `examples/parallelComposition.html` | Sequential, parallel and nested shape sections; direct tees, separate outputs and deferred-crossover errors | `shapes/parallelComposition.md` |
-| `examples/groupedNetworks.html` | Shape groups in nodal: inferred boundaries, series–ladder–series, component reuse, divider/combiner paths and terminal-dot comparison | `shapes/groupedNetworks.md` |
+| `examples/parallelComposition.html` | Sequential, parallel and nested routes; direct tees, separate outputs and deferred-crossover errors | `shapes/parallelComposition.md` |
+| `examples/groupedNetworks.html` | Grouped component rows, series–ladder–series, component reuse, divider/combiner paths and terminal-dot comparison | `shapes/groupedNetworks.md` |
 | `examples/series.html` | `series` and generic layouts for two-port chains, bends, and nested networks | `shapes/series.md` |
 | `examples/ladder.html` | Explicit `ladder` layout for ideal and microstrip line networks | `shapes/ladder.md` |
-| `examples/powerDivider.html` | Wilkinson variants and a divider/combiner/ladder in one nodal network with three guided shapes | `shapes/powerDivider.md` |
-| `examples/powerCombiner.html` | Explicit reflected views, microstrip symbols and variable arm lengths | `shapes/powerCombiner.md` |
+| `examples/powerDivider.html` | Wilkinson variants and a divider/combiner/ladder in one nodal network with routes across three sections | `shapes/powerDivider.md` |
+| `examples/powerCombiner.html` | Combiner routes, microstrip symbols and variable arm lengths | `shapes/powerCombiner.md` |
 
 The diode, matrix, nodal, and visualization notes mirror their harness scripts. The time-domain note contains the PN7 signal setup; its harness adds logging and plots. The microstrip note keeps equivalent standalone examples with different chart mount IDs. The noise and intermodulation notes are worked derivations with different example settings from their harnesses; they share the [Gupta connection-scattering derivation](../developmentDocs/analysis/guptaConnectionScattering.md).
 

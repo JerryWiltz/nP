@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # Engineering math
 
 Use `nP.complex()` for complex quantities such as impedance, reflection coefficients, and phasors. Use `nP.matrix()` for real or complex arrays and linear systems. These numerical functions work in the browser or Node.js. For Fourier transform signatures and sampling rules, see [Sampled waveforms and FFT](./signals.md#sampled-waveforms-and-fft).
@@ -155,13 +155,13 @@ The solution is **2.50 A** in the left loop and **1.00 A** in the right loop, wi
         var r1 = nP.R(leftOhms);
         var r2 = nP.R(rightOhms);
         var r3 = nP.R(sharedOhms);
-        var ground = nP.Short();
+        var ground = nP.Ground();
         var network = nP.nodal(
             ['V1', v1, 1, 6],
             ['R1', r1, 1, 3],
             ['R2', r2, 3, 6],
             ['R3', r3, 3, 6],
-            ['S1', ground, 6],
+            ['G1', ground, 6],
             ['out'],
             {analysis: {dc: true}}
         );

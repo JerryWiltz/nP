@@ -1,9 +1,9 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-21
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicTopology, schematicSvg} from '../src/np-chart/src/schematic';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic';
 import {schematicSymbols} from '../src/np-chart/src/schematicSymbols';
 import {MIN_STRAIGHT_WIRE_LENGTH} from '../src/np-chart/src/schematicPlacementConstraints';
 import {drawingNetwork} from './fixtures/schematic-topology';
@@ -23,9 +23,9 @@ function circuits() {
 
 test('default dot presentation shows external ports and nodes with no component-terminal dots', () => {
     for (const circuit of circuits()) {
-        const graph = schematicGraph(circuit), svg = schematicSvg(circuit);
+        const svg = schematicSvg(circuit);
         assert.equal(circles(svg, 'port').length, 2);
-        assert.equal(circles(svg, 'node').length, graph.kind === 'rf-nodal' ? 3 : 1);
+        assert.equal(circles(svg, 'node').length, 3);
         assert.equal(circles(svg, 'terminal').length, 0);
         assert.equal(circles(svg, 'label').length, 3);
     }
@@ -33,16 +33,15 @@ test('default dot presentation shows external ports and nodes with no component-
 
 test('dot switches act independently for nodal and cascade drawings without changing layout or connectivity', () => {
     for (const circuit of circuits()) {
-        const graph = schematicGraph(circuit), topology = schematicTopology(circuit);
+        const graph = schematicGraph(circuit);
         for (const ports of [false, true]) for (const nodes of [false, true]) for (const terminals of [false, true]) {
             const dots = Object.freeze({ports, nodes, terminals}), options = Object.freeze({dots});
             const svg = schematicSvg(circuit, options);
             assert.equal(circles(svg, 'port').length, ports ? 2 : 0);
-            assert.equal(circles(svg, 'node').length, nodes ? graph.kind === 'rf-nodal' ? 3 : 1 : 0);
+            assert.equal(circles(svg, 'node').length, nodes ? 3 : 0);
             assert.equal(circles(svg, 'terminal').length, terminals ? 4 : 0);
             assert.equal(circles(svg, 'label').length, 3);
             assert.deepEqual(schematicGraph(circuit, options), graph);
-            assert.deepEqual(schematicTopology(circuit, options), topology);
         }
     }
 });

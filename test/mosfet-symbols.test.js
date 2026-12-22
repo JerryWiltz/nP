@@ -1,4 +1,4 @@
-// Modified: 2026-11-30
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -79,7 +79,7 @@ test('MOSFET drawing rotations/reflections preserve every external terminal with
             if (separateBody) expected.push([4, 44]);
             for (const direction of ['right', 'down', 'left', 'up']) {
                 for (const mirror of ['', ' mirror']) {
-                    const description = {paths: [`11 ${direction} M1=${name}${assignments}${mirror}`]};
+                    const description = {paths: [`11 ${direction} M1=${name}${assignments}${mirror}`, ['out']]};
                     const before = JSON.stringify(description);
                     const graph = schematicGraph(description);
                     assert.equal(graph.components.length, 1);
@@ -104,16 +104,16 @@ test('MOSFET drawing rotations/reflections preserve every external terminal with
 test('four-terminal MOSFET descriptions retain independent body nodes and reject unsupported self-connections', () => {
     for (const [name, , , separateBody] of variants) {
         if (!separateBody) continue;
-        const description = {paths: [`44 left M1=${name}[1,2,3,4] 11 22 33 44`]};
+        const description = {paths: [`44 left M1=${name}[1,2,3,4] 11 22 33 44`, ['out']]};
         const graph = schematicGraph(description);
         assert.deepEqual(graph.components[0].ports.map(port => [port.port, port.node]),
             [[1, 11], [2, 22], [3, 33], [4, 44]]);
         assert.equal(graph.nodes.length, 4);
         assert.equal(graph.components.length, 1); // No invented termination or tie component.
         // Existing description layout cannot close a net back onto the same component.
-        assert.throws(() => schematicGraph({paths: [`11 right M1=${name}[1,2,3,4] 11 22 33 33`]}),
+        assert.throws(() => schematicGraph({paths: [`11 right M1=${name}[1,2,3,4] 11 22 33 33`, ['out']]}),
             /Path line 1: wire 33 must leave M1\.3 going down and enter M1\.4 going left/);
     }
-    assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS4[1,2,3] 1 2 3']}));
-    assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS[1,2,3,4] 1 2 3 4']}));
+    assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS4[1,2,3] 1 2 3', ['out']]}));
+    assert.throws(() => schematicGraph({paths: ['1 right M1=NMOS[1,2,3,4] 1 2 3 4', ['out']]}));
 });

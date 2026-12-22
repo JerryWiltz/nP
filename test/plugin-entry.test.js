@@ -1,11 +1,11 @@
-// Modified: 2026-11-09
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as nP from '../src/index.js';
 import * as pluginNPort from '../src/plugin.js';
 
-const workerSchematicHelpers = ['schematicGraph', 'schematicTopology', 'schematicSvg'];
+const workerSchematicHelpers = ['schematicGraph', 'schematicSvg'];
 
 const legacyBrowserHelpers = new Set([
 	'bodyWidth',

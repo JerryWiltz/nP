@@ -1,10 +1,11 @@
-// Modified: 2026-12-04
+// Modified: 2026-12-21
 import test from 'node:test';
+import {componentNodes} from './fixtures/schematic-connectivity';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DOMParser} from '@xmldom/xmldom';
 import * as nP from '../src/index.js';
-import {schematicGraph, schematicSvg, schematicTopology} from '../src/np-chart/src/schematic.js';
+import {schematicGraph, schematicSvg} from '../src/np-chart/src/schematic.js';
 import {schematicSymbols} from '../src/np-chart/src/schematicSymbols.js';
 import {nodalBlockSymbol} from '../src/np-chart/src/nodalBlockSymbol.js';
 
@@ -49,13 +50,20 @@ test('a cascade terminates its last wire at the one-port symbol in detail and bl
     nP.global.fList = [2e9];
     const line = nP.R(75), bend = nP.mbend(), short = nP.Short();
     const customLoad = nP.nodal([line, 7, 9], [short, 9], ['out', 7]);
-    for (const termination of [short, nP.Open(), nP.Load(), customLoad, nP.cascade(line, short)]) {
+    const wrapped = nP.cascade(customLoad);
+    assert.deepEqual(schematicGraph(wrapped), schematicGraph(customLoad));
+    for (const termination of [short, nP.Open(), nP.Load(), customLoad, wrapped, nP.cascade(line, short)]) {
         const chain = nP.cascade(line, bend, termination);
+        const visible = schematicGraph(chain);
+        assert.equal(visible.components.length, 3);
+        assert.equal(visible.components.at(-1).ports.length, 1);
+        if (termination._schematic.kind === 'cascade') assert.equal(visible.components.at(-1).symbol, 'cascade');
         for (const view of ['detail', 'blocks']) {
             const graph = schematicGraph(chain, {view});
             const last = graph.components.at(-1);
             assert.equal(graph.externalPorts.length, 1);
             assert.equal(last.ports.length, 1);
+            if (termination === customLoad || termination === wrapped) assert.equal(last.symbol, 'nodal');
             assert.ok(graph.wires.some(wire => wire.node === last.ports[0].node &&
                 wire.points.some(point => point.every((value, axis) => value === last.ports[0].at[axis]))));
             assert.doesNotMatch(schematicSvg(chain, {view}), />Port 2</);
@@ -114,20 +122,8 @@ test('a cascaded resistor pair and right bend retains its parts and renders one 
     assert.equal(graph.construction.left.kind, 'cascade');
     assert.equal(graph.construction.right.id, 'MB1');
 
-    const topology = schematicTopology(circuit);
-    assert.deepEqual(topology.parts, [
-        {id: 'R1', type: 'resistor', value: 25},
-        {id: 'R2', type: 'resistor', value: 5670},
-        {id: 'MB1', type: 'microstrip-right-bend', value: null}
-    ]);
-    assert.deepEqual(topology.connections, [
-        ['Port 1', 'R1.1'],
-        ['R1.2', 'R2.1'],
-        ['R2.2', 'MB1.1'],
-        ['MB1.2', 'Port 2']
-    ]);
-    assert.deepEqual(Object.keys(topology), ['parts', 'connections']);
-    assert.deepEqual(JSON.parse(JSON.stringify(topology)), topology);
+    assert.deepEqual(graph.components.map(part => part.value), [25, 5670, null]);
+    assert.deepEqual(componentNodes(graph), [['R1', 1, 2], ['R2', 2, 3], ['MB1', 3, 4]]);
     assert.deepEqual(JSON.parse(JSON.stringify(graph)), graph);
 });
 
@@ -158,7 +154,7 @@ test('two uses of a completed cascade render as separate two-port blocks', () =>
     const doubled = circuit.cas(circuit);
     const options = {view: 'blocks'};
     const graph = schematicGraph(doubled, options);
-    const topology = schematicTopology(doubled, options);
+    assert.deepEqual(schematicGraph(doubled), graph);
     const svg = schematicSvg(doubled, options);
 
     assert.deepEqual(graph.components.map(component => component.id), ['CAS1', 'CAS2']);
@@ -169,13 +165,8 @@ test('two uses of a completed cascade render as separate two-port blocks', () =>
         kind: 'cascade', left: {kind: 'component', id: 'CAS1'},
         right: {kind: 'component', id: 'CAS2'}
     });
-    assert.deepEqual(topology.parts, [
-        {id: 'CAS1', type: 'cascade', value: null},
-        {id: 'CAS2', type: 'cascade', value: null}
-    ]);
-    assert.deepEqual(topology.connections, [
-        ['Port 1', 'CAS1.1'], ['CAS1.2', 'CAS2.1'], ['CAS2.2', 'Port 2']
-    ]);
+    assert.deepEqual(componentNodes(graph), [['CAS1', 1, 2], ['CAS2', 2, 3]]);
+    assert.deepEqual(graph.externalPorts.map(port => port.node), [1, 3]);
     assert.equal((svg.match(/>cascade<\/text>/g) || []).length, 2);
     assert.equal(schematicSvg(circuit), detailedSvg);
     assert.throws(() => schematicSvg(doubled, {view: 'nodal'}), /view must be/);
@@ -191,8 +182,6 @@ test('a bend between reused cascade blocks rotates the second block', () => {
         ['cascade', 'microstrip-left-bend', 'cascade']);
     assert.deepEqual(graph.components.map(component => component.rotation), [0, 0, 270]);
     assertCascadeWires(graph, schematicSvg(circuit, {view: 'blocks'}));
-    assert.deepEqual(schematicTopology(circuit, {view: 'blocks'}).parts.map(part => part.type),
-        ['cascade', 'microstrip-left-bend', 'cascade']);
 });
 
 test('a left bend turns the drawing upward without changing the RF model', () => {
@@ -222,8 +211,7 @@ test('a left bend turns the drawing upward without changing the RF model', () =>
     graph.nodeNumbers.slice(3).forEach((number, index) =>
         assert.equal(number.at[1], graph.nodes[index + 3].at[1]));
     assert.ok(schematicSvg(circuit).includes(schematicSymbols['microstrip-left-bend'].geometry));
-    assert.deepEqual(schematicTopology(circuit).parts[2],
-        {id: 'MB1', type: 'microstrip-left-bend', value: null});
+    assert.equal(graph.components[2].symbol, 'microstrip-left-bend');
 });
 
 test('reusing a resistor after a bend creates a rotated second placement', () => {
@@ -233,18 +221,17 @@ test('reusing a resistor after a bend creates a rotated second placement', () =>
     const bend = nP.mbend();
     const circuit = r1.cas(r2).cas(bend).cas(r1);
     const graph = schematicGraph(circuit);
-    const topology = schematicTopology(circuit);
 
     assert.deepEqual(graph.components.map(component => component.id), ['R1', 'R2', 'MB1', 'R3']);
     assert.equal(graph.components[3].value, 25);
     assert.equal(graph.components[3].rotation, 90);
     assert.ok(graph.components[3].ports[1].at[1] > graph.components[3].ports[0].at[1]);
     assert.equal(graph.construction.right.id, 'R3');
-    assert.deepEqual(topology.parts[3], {id: 'R3', type: 'resistor', value: 25});
-    assert.deepEqual(topology.connections.slice(-2), [
-        ['MB1.2', 'R3.1'],
-        ['R3.2', 'Port 2']
-    ]);
+    assert.equal(graph.components[3].symbol, 'resistor');
+    assert.deepEqual(graph.connections.at(-1), {
+        node: 4, from: {component: 'MB1', port: 2}, to: {component: 'R3', port: 1}
+    });
+    assert.equal(graph.externalPorts[1].node, graph.components[3].ports[1].node);
     const svg = schematicSvg(circuit);
     assert.match(svg, /R3 = 25 Ω/);
     assert.equal(graph.nodeNumbers.length, graph.nodes.length);
@@ -272,9 +259,9 @@ function assertCascadeWires(graph, svg) {
         assert.equal(node, end.node);
         assert.ok(from[0] === to[0] || from[1] === to[1]);
         assert.ok(Math.abs(from[0] - to[0]) + Math.abs(from[1] - to[1]) >= 40);
-        if (index && index < graph.components.length) {
-            assert.deepEqual(graph.nodes[index].at, from.map((value, axis) => (value + to[axis]) / 2));
-        }
+        const grid = graph.board.grid;
+        assert.deepEqual(graph.nodes[index].at, from.map((value, axis) =>
+            Math.round((value + to[axis]) / (2 * grid)) * grid));
         assert.ok(svg.includes(`<line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}"/>`));
     }
 }
@@ -295,7 +282,7 @@ test('cascade boxes outline the same straight wires and component bodies as the 
     assert.deepEqual(schematicGraph(circuit, {showBox: true}), graph);
 });
 
-test('block view follows the operands supplied to cascade()', () => {
+test('default drawings preserve the operands supplied to cascade()', () => {
     nP.global.fList = [2e9];
     const resistor = nP.R(25), inductor = nP.L(5e-9), capacitor = nP.C(1e-12);
     const stage1 = nP.cascade(resistor, inductor);
@@ -312,105 +299,54 @@ test('block view follows the operands supplied to cascade()', () => {
     ]) {
         const circuit = nP.cascade(...stages);
         const graph = schematicGraph(circuit, options);
-        const detail = schematicGraph(circuit);
+        const detail = schematicGraph(circuit, {view: 'detail'});
+        assert.deepEqual(schematicGraph(circuit), graph);
+        assertCascadeWires(graph, schematicSvg(circuit));
         assert.deepEqual(graph.components.map(component => component.symbol), symbols);
-        assert.deepEqual(schematicTopology(circuit), schematicTopology(stages.reduce((chain, stage) => chain.cas(stage))));
+        const chained = schematicGraph(stages.reduce((chain, stage) => chain.cas(stage)));
+        assert.deepEqual(componentNodes(graph), componentNodes(chained));
+        assert.deepEqual(graph.connections, chained.connections);
         assertCascadeWires(graph, schematicSvg(circuit, options));
-        if (stages.includes(stage3)) {
-            assert.equal(detail.layout, 'cascade-detail');
-            assert.ok(detail.components.every(part => part.symbol !== 'nodal'));
-        } else assertCascadeWires(detail, schematicSvg(circuit));
+        assert.equal(detail.components.filter(part => part.symbol === 'nodal').length,
+            stages.filter(stage => stage === stage3).length);
+        assertCascadeWires(detail, schematicSvg(circuit, {view: 'detail'}));
     }
 });
 
-test('cascade detail places the same hinted nodal wiring as a rotated stage and preserves its topology', () => {
+test('nodal internals stay private in both cascade views and remain drawable separately', () => {
     nP.global.fList = [2e9];
-    const tee = nP.Tee(), capacitor = nP.C(2e-12), ground = nP.Short();
-    const inductor = nP.L(4e-9), bend = nP.mbend(), resistor = nP.R(25);
+    const resistor = nP.R(25), capacitor = nP.C(1e-12);
     const stage = nP.nodal(
-        ['T7', tee, 'branch', 'in', 'through', 'T7.2 right'],
-        ['C7', capacitor, 'branch', 'return', 'down'],
-        ['S7', ground, 'return', 'down'],
-        ['L7', inductor, 'through', 'out', 'right'],
+        ['R1', resistor, 'in', 'middle', 'R1.2 right corner down C2.1'],
+        ['C2', capacitor, 'middle', 'out', 'C2.2 down port 2'],
         ['out', 'in', 'out']
     );
-    const circuit = nP.cascade(bend, stage, resistor);
-    const rf = circuit.out('s21mag');
     const original = schematicGraph(stage);
-    const detail = schematicGraph(circuit);
-    const [x, y] = original.components.find(part => part.id === 'T7').at;
-    const [startX, startY] = detail.components.find(part => part.id === 'T7').at;
-    const rotateStage = ([px, py]) => [startX - (py - y), startY + (px - x)];
-    assert.equal(detail.kind, 'rf-cascade');
-    assert.equal(detail.layout, 'cascade-detail');
-    assert.deepEqual(detail.components.map(part => part.id), ['MB1', ...original.components.map(part => part.id), 'R1']);
-    for (const part of original.components) {
-        assert.deepEqual(detail.components.find(item => item.id === part.id).ports.map(port => port.at),
-            part.ports.map(port => rotateStage(port.at)));
-    }
-    for (const wire of original.wires) {
-        const points = wire.points.map(rotateStage);
-        assert.ok(detail.wires.some(({points: [from, to]}) => points.every(point =>
-            point.every((value, axis) => value >= Math.min(from[axis], to[axis]) &&
-                value <= Math.max(from[axis], to[axis])))), 'the stage wire remains on its original route');
-    }
-    assert.equal(detail.wires.length, original.wires.length + 2, 'stage port leads merge into two joining wires');
-    assert.ok(detail.wires.filter(wire => wire.boardTile.id.startsWith('seam:'))
-        .every(wire => wire.boardTile.kind === 'wire' && wire.boardTile.length >= 40));
-    assert.deepEqual(schematicTopology(circuit).connections.find(connection => connection.node === 2).ports, ['MB1.2', 'T7.2']);
-    assert.deepEqual(schematicTopology(circuit).connections.find(connection => connection.node === 3).ports, ['L7.2', 'R1.1']);
-    const svg = schematicSvg(circuit, {showBox: true});
-    assert.equal((svg.match(/data-box-kind=/g) || []).length, detail.board.boxes.length);
-    assert.equal((svg.match(/data-schematic-dot="port"/g) || []).length, 2);
-    assert.equal((svg.match(/data-schematic-dot="node"/g) || []).length, detail.nodes.length - 2);
-    assert.deepEqual(schematicGraph(circuit, {view: 'blocks'}).components.map(part => part.symbol),
-        ['microstrip-right-bend', 'nodal', 'resistor']);
-    assert.deepEqual(schematicGraph(stage), original);
-    assert.deepEqual(circuit.out('s21mag'), rf);
-
-    const repeated = schematicGraph(nP.cascade(stage, stage));
-    assert.ok(repeated.components.some(part => part.id === 'stage2.T7'));
-    const [first, second] = ['T7', 'stage2.T7'].map(id => repeated.components.find(part => part.id === id));
-    assert.notEqual(first.ports[0].node, second.ports[0].node, 'same local branch labels stay electrically distinct');
-});
-
-test('cascade detail keeps a from-to corner within a rotated nodal stage', () => {
-    nP.global.fList = [2e9];
-    const tee = nP.Tee(), inductor = nP.L(4e-9), ground = nP.Short();
-    const bypass = nP.C(2e-12), resistor = nP.R(25), capacitor = nP.C(1e-12);
-    const first = nP.nodal(
-        ['T1', tee, 3, 1, 2, 'T1.3 right L1.1'],
-        ['L1', inductor, 2, 5, 'L1.2 right port 2'],
-        ['C1', bypass, 3, 4, 'C1.1 up T1.1'],
-        ['S1', ground, 4, 'S1.1 up C1.2'],
-        ['out', 1, 5]
-    );
-    const second = nP.nodal(
-        ['R1', resistor, 1, 2, 'R1.2 right corner down C2.1'],
-        ['C2', capacitor, 2, 3, 'C2.2 down port 2'],
-        ['out', 1, 3]
-    );
-    const original = schematicGraph(second);
-    const [x, y] = original.components.find(part => part.id === 'R1').at;
-    const originalCorner = original.wires.filter(wire => wire.boardTile.kind === 'cornerWire');
-    assert.equal(originalCorner.length, 2);
-
-    for (const [turn, sign] of [['right', 1], ['left', -1]]) {
+    // A single-stage analysis wrapper has no interstage connection.
+    assert.deepEqual(schematicGraph(nP.cascade(stage)), original);
+    assert.equal(original.wires.filter(wire => wire.boardTile.kind === 'cornerWire').length, 2);
+    for (const turn of ['left', 'right']) {
         const bend = nP.mbend({turn});
-        const circuit = nP.cascade(first, bend, second);
-        const detail = schematicGraph(circuit);
-        const [startX, startY] = detail.components.find(part => part.id === 'R1').at;
-        const rotateStage = ([px, py]) => [startX - sign * (py - y), startY + sign * (px - x)];
-        const corner = detail.wires.filter(wire => wire.boardTile.kind === 'cornerWire');
-        assert.deepEqual(corner.map(wire => wire.points),
-            originalCorner.map(wire => wire.points.map(rotateStage)));
-        assert.notEqual(corner[0].node, detail.components.find(part => part.id === 'L1').ports[0].node);
-        const {connections} = schematicTopology(circuit);
-        assert.deepEqual(connections.find(connection => connection.node === 2).ports, ['L1.2', 'MB1.1']);
-        assert.deepEqual(connections.find(connection => connection.node === 3).ports, ['MB1.2', 'R1.1']);
-        assert.deepEqual(schematicGraph(circuit, {view: 'blocks'}).components.map(part => part.id),
-            ['NODAL1', 'MB1', 'NODAL2']);
-        assert.deepEqual(circuit.out('s21mag'), first.cas(bend).cas(second).out('s21mag'));
+        const circuit = nP.cascade(stage, bend, stage, resistor);
+        const before = circuit.out('s21mag');
+        for (const view of ['detail', 'blocks']) {
+            const options = {view, showBox: true};
+            const graph = schematicGraph(circuit, options);
+            assert.deepEqual(graph.components.map(part => part.id), ['NODAL1', 'MB1', 'NODAL2', 'R1']);
+            assert.deepEqual(graph.components.map(part => part.rotation),
+                [0, 0, turn === 'left' ? 270 : 90, turn === 'left' ? 270 : 90]);
+            assert.deepEqual(graph.nodes.map(node => node.id), [1, 2, 3, 4, 5]);
+            assert.deepEqual(componentNodes(graph), [
+                ['NODAL1', 1, 2], ['MB1', 2, 3], ['NODAL2', 3, 4], ['R1', 4, 5]
+            ]);
+            assert.deepEqual(graph.externalPorts.map(port => port.node), [1, 5]);
+            const svg = schematicSvg(circuit, options);
+            assertCascadeWires(graph, svg);
+            assert.equal((svg.match(/data-box-kind=/g) || []).length, graph.board.boxes.length);
+            assert.doesNotMatch(svg, />(C2|middle)</);
+        }
+        assert.deepEqual(circuit.out('s21mag'), before);
+        assert.deepEqual(schematicGraph(stage), original);
     }
 });
 
@@ -438,7 +374,7 @@ test('a folded cascade keeps its output lead clear of the drawing before it', ()
             assert.deepEqual(outputWire.to, outputPort.at);
             assert.equal(outputWire.node, outputPort.node);
             assert.notEqual(outputPort.node, graph.externalPorts[0].node);
-            assert.deepEqual(schematicTopology(circuit).connections.at(-1), [lastComponent.id + '.2', 'Port 2']);
+            assert.equal(lastComponent.ports[1].node, outputPort.node);
             assert.deepEqual(circuit.out('s21mag'), table);
         }
     }
@@ -451,12 +387,16 @@ test('folded cascades keep blocked port captions beside their own dots', () => {
         for (const middle of [nP.R(25), nP.C(1e-12)]) {
             const circuit = nP.cascade(bend, bend, middle, bend, bend);
             const graph = schematicGraph(circuit);
+            const [first, last] = graph.externalPorts;
+            const midpointBlocked = Math.abs(first.at[0] - last.at[0]) < 2 * 24 +
+                graph.labels.at(-1).bounds[2] - graph.labels.at(-1).bounds[0];
             const labels = graph.externalPorts.map(port => {
                 const label = graph.labels.find(item => item.text === `Port ${port.port}`);
                 const point = [...port.at, ...port.at];
                 const gap = boundsGap(label.bounds, point);
                 assert.ok(gap >= 24 && gap <= 64, 'caption remains near its port dot');
-                assert.equal(label.at[0], port.at[0], 'blocked horizontal labels align vertically with their own ports');
+                // With shorter leads the wider part can leave room on the port axis.
+                if (midpointBlocked) assert.equal(label.at[0], port.at[0], 'blocked labels align vertically with their own ports');
                 return label;
             });
             assert.ok(!overlaps(labels[0].bounds, labels[1].bounds, 8));
@@ -552,4 +492,86 @@ test('schematic labels default to three significant digits without changing circ
     assert.ok(detailedGraph.labels.some(label => label.text === 'L1 = 45.654 nH'));
     assert.equal(defaultGraph.components[0].value, 4.565360855435164e-8);
     assert.throws(() => schematicSvg(inductor, {significantDigits: 0}), /significantDigits/);
+});
+
+test('cascade, nodal and paths share series terminals and wire spacing', () => {
+    nP.global.fList = [2e9];
+    const r = nP.R(75), b = nP.mbend();
+    const chain = nP.cascade(r, b, r, b, r);
+    const before = JSON.stringify(chain);
+    const nodal = nP.nodal(['R1', r, 1, 2], ['MB1', b, 2, 3], ['R2', r, 3, 4],
+        ['MB2', b, 4, 5], ['R3', r, 5, 6], ['out', 1, 6]);
+    const paths = ['R1, R(75 ohm) 1 2', 'MB1, mbend 2 3', 'R2, R(75 ohm) 3 4',
+        'MB2, mbend 4 5', 'R3, R(75 ohm) 5 6', ['out', 1, 6]];
+    for (const options of [{}, {boxClearance: 150}, {wireClearance: 400}]) {
+        const graph = schematicGraph(chain, options);
+        for (const input of [nodal, {paths}]) {
+            const other = schematicGraph(input, options);
+            assert.deepEqual(graph.components.map(c => c.ports), other.components.map(c => c.ports));
+            assert.deepEqual(graph.externalPorts, other.externalPorts);
+            assert.deepEqual(graph.nodes.map(n => n.at), other.nodes.map(n => n.at));
+        }
+        assertCascadeWires(graph, schematicSvg(chain, options));
+        if (options.wireClearance) {
+            assert.ok(Math.abs(graph.externalPorts[1].at[1] - graph.externalPorts[0].at[1]) >= options.wireClearance);
+        }
+        if (options.boxClearance) {
+            for (const [i, part] of graph.components.entries()) {
+                for (const other of graph.components.slice(i + 1)) {
+                    assert.ok(boundsGap(part.bodyBounds, other.bodyBounds) >= options.boxClearance);
+                }
+            }
+        }
+    }
+    assert.equal(JSON.stringify(chain), before);
+});
+
+test('cascade annotations use visible stage nodes without changing electrical ports', () => {
+    nP.global.fList = [2e9];
+    const r = nP.R(50), pair = nP.nodal([r, 11, 12], [r, 12, 13], ['out', 11, 13]);
+    for (const network of [nP.cascade(r), r.cas(r), nP.cascade(pair, r), nP.cascade(r, nP.Short())]) {
+        const before = JSON.stringify(network);
+        for (const view of ['detail', 'blocks']) {
+            const options = {view, boxClearance: 140, annotations: [
+                {type: 'label', node: 2, label: 'Test point'}, {type: 'port', number: 3, node: 2}
+            ]};
+            const graph = schematicGraph(network, options);
+            assert.equal(graph.externalPorts.at(-1).node, 2);
+            assert.match(schematicSvg(network, options), /Test point/);
+            assert.deepEqual(componentNodes(graph), componentNodes(schematicGraph(network, {view})));
+            assert.throws(() => schematicGraph(network, {annotations: [{type: 'port', number: 1, node: 2}]}),
+                /Port 1 is connected/);
+        }
+        assert.equal(JSON.stringify(network), before);
+    }
+});
+
+test('equivalent inputs share node dots, measured frames and drawing records', () => {
+    nP.global.fList = [1e9];
+    const r = nP.R(75), out = ['out', 1, 3];
+    const input = {paths: ['R1, R(75 ohm) 1 2', 'R2, R(75 ohm) 2 3', out]};
+    const nodal = nP.nodal(['R1', r, 1, 2], ['R2', r, 2, 3], out);
+    const cascade = nP.cascade(r, r);
+    for (const options of [{}, {boxClearance: 80}, {annotations: [{type: 'label', node: 2, label: 'Test point'}]}]) {
+        const expected = schematicGraph(input, options);
+        for (const network of [nodal, cascade]) {
+            const actual = schematicGraph(network, options);
+            for (const key of ['viewBox', 'nodes', 'nodeNumbers', 'labels', 'annotations', 'externalPorts']) {
+                assert.deepEqual(actual[key], expected[key], key);
+            }
+            for (const c of actual.components) {
+                assert.equal(c.portCount, c.ports.length);
+                assert.equal(c.part.symbol, c.symbol);
+                assert.ok(c.bodyBounds && c.bounds && c.inkBounds);
+            }
+            for (const w of actual.wires) {
+                assert.deepEqual(w.from, w.points[0]);
+                assert.deepEqual(w.to, w.points.at(-1));
+            }
+        }
+    }
+    for (const c of [input, nodal, cascade]) {
+        assert.throws(() => schematicGraph(c, {boxClearence: 80}), /unknown option "boxClearence"/);
+        assert.throws(() => schematicGraph(c, {view: false}), /view/);
+    }
 });

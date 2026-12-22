@@ -1,7 +1,7 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-20
 // Normalize once, before nodal builds Gamma and the frequency-dependent W matrices.
 import {validateDcNode} from '../dcModel';
-import {parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields} from '../../../schematicDirections';
+import {readComponentGroup, parseAlignmentRow, parseCrossoverRow, parseComponentDrawingFields, parseGroupOperation, validateGroupOperations} from '../../../schematicDirections';
 
 function drawingSuffix(fields, name, portCount) {
     return parseComponentDrawingFields(fields, name, portCount, (message, kind) => {
@@ -16,7 +16,7 @@ function connectionRow(row, placements, usedDesignators) {
     const offset = name === undefined ? 0 : 1;
     if (!Array.isArray(row) || row.length < offset + 2 || name === 'out' ||
         !Array.isArray(row[offset]?.spars)) {
-        throw new TypeError('nodal() needs [nPort, node, ...] or [designator, nPort, node, ...]; shape groups contain only component rows.');
+        throw new TypeError('nodal() needs [nPort, node, ...] or [designator, nPort, node, ...]; groups contain component rows or other groups.');
     }
     if (name !== undefined) {
         if (!/^[A-Za-z_][\w-]*$/.test(name)) {
@@ -73,34 +73,23 @@ export function nodalConnections(input) {
     const args = packed ? [...input[0], ...input.slice(1)] : input.slice();
     const connections = [], groups = [], placements = [], usedDesignators = new Set();
     const signalOptions = args.length > 1 && !Array.isArray(args.at(-1)) ? args.pop() : undefined;
+    const moves = popDrawingRows(args, parseGroupOperation);
     const alignments = popDrawingRows(args, parseAlignmentRow);
     const crossovers = popDrawingRows(args, parseCrossoverRow);
     const output = args.pop();
     if (!Array.isArray(output) || output[0] !== 'out') {
-        throw new TypeError('nodal() needs an ["out", ...nodes] row, optionally followed by crossovers, alignments and network options.');
+        throw new TypeError('nodal() needs an ["out", ...nodes] row, optionally followed by crossovers, alignments, group operations and network options.');
     }
+    const append = row => connections.push(connectionRow(row, placements, usedDesignators));
     for (const argument of args) {
-        if (Array.isArray(argument)) {
-            connections.push(connectionRow(argument, placements, usedDesignators));
-            continue;
-        }
-        if (!argument || typeof argument !== 'object' || !Object.keys(argument).length) {
-            throw new TypeError('nodal() shape groups must be nonempty objects containing arrays of component rows.');
-        }
-        for (const [name, rows] of Object.entries(argument)) {
-            if (!name.trim() || !Array.isArray(rows) || !rows.length) {
-                throw new TypeError('nodal() shape groups need a name and a nonempty array of component rows.');
-            }
-            const components = [];
-            for (const row of rows) {
-                components.push(connections.length);
-                connections.push(connectionRow(row, placements, usedDesignators));
-            }
-            groups.push({name, components});
-        }
+        if (Array.isArray(argument)) append(argument);
+        else readComponentGroup(argument, groups, connections, append, message => {
+            throw new TypeError('nodal() ' + message);
+        });
     }
     if (!connections.length) throw new TypeError('nodal() requires at least one component row.');
+    validateGroupOperations(groups, moves, message => { throw new TypeError('nodal() ' + message); });
     connections.push(output.slice());
     const junctions = validateConnectionLabels(connections);
-    return {connections, junctions, groups, placements, alignments, crossovers, signalOptions};
+    return {connections, junctions, groups, placements, alignments, crossovers, moves, signalOptions};
 }

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-06 -->
+<!-- Modified: 2026-12-19 -->
 # Basic components
 
 These constructors take SI values and return an nPort. Create each component before connecting it with [`nodal()` or `cascade()`](./networks.md). For numbered terminals on the drawings, see the [Symbol library](../canonical-symbols.md).
@@ -25,7 +25,7 @@ Every constructor in this table has two ports. A series part sits between ports 
 | `seC(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`capacitance = 1e-12,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options = {}`<br>`)` | Series capacitance in F | Open between the ports |
 | `paC(`<br>&nbsp;&nbsp;&nbsp;&nbsp;`capacitance = 1e-12,`<br>&nbsp;&nbsp;&nbsp;&nbsp;`options = {}`<br>`)` | Shunt capacitance in F | Through connection with an open shunt branch |
 
-Values must be finite, nonnegative numbers. Examples of SI values are `75` for 75 Ω, `5e-9` for 5 nH, and `1e-12` for 1 pF. Zero resistance or inductance gives a short, and zero capacitance gives an open.
+Values must be finite, nonnegative numbers. Examples of SI values are `75` for 75 Ω, `5e-9` for 5 nH, and `1e-12` for 1 pF. Zero resistance or inductance gives a ground, and zero capacitance gives an open.
 
 At RF, the element impedances are $R$, $j\omega L$, and $1/(j\omega C)$, where $\omega = 2\pi f$. The resistor temperature is in kelvin and sets its thermal noise. Ideal inductors and capacitors are lossless.
 
@@ -84,8 +84,13 @@ Each termination has one port. In `nodal()`, connect that terminal to the node b
 | Constructor | RF reflection `s11` | DC path from port 1 to ground |
 | --- | --- | --- |
 | `Open(options = {})` | +1 | Open circuit |
+| `Ground(options = {})` | −1 | Common reference at 0 V |
 | `Short(options = {})` | −1 | Short circuit |
 | `Load(options = {})` | 0 | Resistance equal to `nP.global.Ro` at construction |
+
+Use `Ground()` for a common reference and `Short()` for a deliberate short-circuit termination. Both are ideal, noiseless one-ports. Ground uses three tapered bars. Short uses a square. The number 0 by itself is just a node label.
+
+In `nodal()` and terminated cascades, a direct connection from `Ground()` to either terminal of `paR()`, `paL()`, `paC()`, `paV()`, any `paSe...` or `paPa...` component, or `trf()` throws an error. Each already has a reference connection. For a discrete shunt, connect a series part such as `R()` between the signal node and `Ground()`. The three-terminal `trfAuto()` and four-terminal `trf4Port()` expose winding terminals that can be grounded.
 
 `Load()` is the matched termination for the construction reference impedance. Its argument is the options object with `fList`.
 
@@ -124,7 +129,7 @@ The expected values are `s11mag ≈ 0.332` and `s21dB ≈ −3.73 dB`.
 
 “Connect a 12 V supply to a 120 Ω resistor with a grounded return. Show the voltages at the resistor and its current.”
 
-Terminal 1 of the resistor is at 12 V, terminal 2 is at 0 V, and 100 mA enters terminal 1. The trailing `Short()` connects the return to ground.
+Terminal 1 of the resistor is at 12 V, terminal 2 is at 0 V, and 100 mA enters terminal 1. The trailing `Ground()` connects the return to ground.
 
 ```html
 <!doctype html>
@@ -140,8 +145,8 @@ Terminal 1 of the resistor is at 12 V, terminal 2 is at 0 V, and 100 mA enters t
 
         var v1 = nP.paV(12);
         var r1 = nP.R(120);
-        var short = nP.Short();
-        var network = nP.cascade(v1, r1, short, {analysis: {dc: true}});
+        var ground = nP.Ground();
+        var network = nP.cascade(v1, r1, ground, {analysis: {dc: true}});
 
         var table = network.out('v1', 'v2', 'i1mA', {component: r1});
         nP.schematic(network);

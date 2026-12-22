@@ -1,4 +1,4 @@
-// Modified: 2026-12-14
+// Modified: 2026-12-19
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -67,7 +67,7 @@ ${divMarkup}
         var r1 = nP.R(0.6);
         var l1 = nP.L(56.4e-9);
         var c2 = nP.C(23.55e-12);
-        var Short = nP.Short();
+        var ground = nP.Ground();
 
         // 3. Combine components into a larger high-pass n-port object.
         var hp = nP.nodal(
@@ -76,7 +76,7 @@ ${divMarkup}
             [c2, 3, 4],
             [r1, 5, 6],
             [l1, 6, 7],
-            [Short, 7],
+            [ground, 7],
             ['out', 1, 4]
         );
 

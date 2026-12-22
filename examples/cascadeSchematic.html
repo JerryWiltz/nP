@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -9,16 +9,20 @@
 </head>
 <body>
     <h1>Cascade schematic</h1>
-    <h2>Detail view</h2>
-    <div id="detail"></div>
-    <h2>Block view</h2>
+    <h2>Block view (default)</h2>
     <div id="blocks"></div>
+    <h2>Detail view (requested)</h2>
+    <div id="detail"></div>
+    <h2>First nodal stage</h2>
+    <div id="firstStage"></div>
+    <h2>Second nodal stage</h2>
+    <div id="secondStage"></div>
 
     <script>
         nP.global.fList = [2e9];
 
         var c1 = nP.C(2e-12);
-        var short = nP.Short();
+        var ground = nP.Ground();
         var l1 = nP.L(4e-9);
         var bend = nP.mbend();
         var r1 = nP.R(25);
@@ -26,7 +30,7 @@
 
         var firstStage = nP.nodal(
             ['C1', c1, 1, 4, 'junction 1 down C1.1'],
-            ['S1', short, 4, 'S1.1 up C1.2'],
+            ['G1', ground, 4, 'G1.1 up C1.2'],
             ['L1', l1, 1, 5, 'L1.1 left port 1', 'L1.2 right port 2'],
             ['out', 1, 5]
         );
@@ -37,9 +41,12 @@
             ['out', 1, 3]
         );
 
-        var network = nP.cascade(firstStage, bend, secondStage);
-        nP.schematic(network, {mount: '#detail'});
-        nP.schematic(network, {mount: '#blocks', view: 'blocks'});
+        var inputSection = nP.cascade(firstStage, bend);
+        var network = nP.cascade(inputSection, secondStage);
+        nP.schematic(network, {mount: '#blocks'});
+        nP.schematic(network, {mount: '#detail', view: 'detail'});
+        nP.schematic(firstStage, {mount: '#firstStage'});
+        nP.schematic(secondStage, {mount: '#secondStage'});
     </script>
 </body>
 </html>

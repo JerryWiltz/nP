@@ -1,10 +1,10 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-20 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shape groups in nodal networks</title>
+  <title>Routing across nodal component groups</title>
   <script src="../dist/nP.js"></script>
   <style>
     body { margin: 0; padding: 2rem; font-family: Arial, Helvetica, sans-serif; color: #202020; }
@@ -12,8 +12,8 @@
   </style>
 </head>
 <body>
-  <h1>Shape groups in nodal networks</h1>
-  <p>Shape groups keep related rows together. Directions and alignments on those rows guide the drawing.</p>
+  <h1>Routing across nodal component groups</h1>
+  <p>Component groups keep related rows together. Directions and alignments on those rows guide the drawing.</p>
   <section>
     <h2>Series–ladder–series</h2>
     <div id="series-ladder-series"></div>
@@ -32,14 +32,24 @@
     <p>Only the terminal-dot option changes. Component positions, wires and node labels are identical.</p>
     <div id="parallel-terminal-dots"></div>
   </section>
+  <section>
+    <h2>The four resistors as grouped path lines</h2>
+    <p>These two pairs have the same layout as the repeated resistor example above.</p>
+    <div id="path-groups"></div>
+  </section>
+  <section>
+    <h2>Move the output pair 100 units to the right</h2>
+    <p>Compare the gap between R2 and R3. The distance between R3 and R4 stays the same.</p>
+    <div id="moved-pair"></div>
+  </section>
   <script>
-    // Series–ladder–series with shape names beside the electrical connections
+    // Series–ladder–series with grouped component rows
     var g = nP.global;
     g.fList = [2e9];
     var r1 = nP.R(75);
     var r2 = nP.R(50);
     var c1 = nP.C(1e-12);
-    var short1 = nP.Short();
+    var ground1 = nP.Ground();
     var network = nP.nodal(
       {series: [
         ['R1', r1, 1, 2, 'R1.1 left port 1'],
@@ -47,7 +57,7 @@
       ]},
       {ladder: [
         ['C1', c1, 3, 6, 'junction 3 down C1.1'],
-        ['S1', short1, 6, 'S1.1 up C1.2'],
+        ['G1', ground1, 6, 'G1.1 up C1.2'],
         ['R3', r2, 3, 7]
       ]},
       {series: [
@@ -71,7 +81,7 @@
     );
     var reusedDrawing = nP.schematic(reused, {mount: '#reused-resistor'});
 
-    // Wilkinson power divider and combiner with independently shaped paths
+    // Wilkinson power divider and combiner with independently routed paths
     var dividerInputTee = nP.Tee();
     var combinerOutputTee = nP.Tee();
     // Quarter wavelength in free space at 2 GHz, in meters.
@@ -90,7 +100,7 @@
       ]},
       {ladder: [
         ['C1', c1, 20, 23, 'junction 20 down C1.1'],
-        ['S1', short1, 23, 'S1.1 up C1.2'],
+        ['G1', ground1, 23, 'G1.1 up C1.2'],
         ['R3', r2, 20, 40, 'R3.2 right TL4.2']
       ]},
       {powerCombiner: [
@@ -108,6 +118,34 @@
       mount: '#parallel-terminal-dots',
       dots: {terminals: true}
     });
+
+    var pairPaths = {
+      paths: [
+        {inputPair: [
+          'R1, R(75 ohm) 1 2, R1.1 left port 1',
+          'R2, R(75 ohm) 2 3, R2.1 left R1.2'
+        ]},
+        {outputPair: [
+          'R3, R(75 ohm) 3 4, R3.1 left R2.2',
+          'R4, R(75 ohm) 4 5, R4.1 left R3.2'
+        ]},
+        ['out', 1, 5]
+      ]
+    };
+    var pathDrawing = nP.schematic(pairPaths, {mount: '#path-groups'});
+    // Inspect pathDrawing.graph.groups[0].localLayout for the input pair alone.
+
+    var movedPair = nP.nodal(
+      ['R1', r1, 1, 2, 'R1.1 left port 1'],
+      ['R2', r1, 2, 3, 'R2.1 left R1.2'],
+      {outputPair: [
+        ['R3', r1, 3, 4, 'R3.1 left R2.2'],
+        ['R4', r1, 4, 5, 'R4.1 left R3.2']
+      ]},
+      ['out', 1, 5],
+      ['outputPair', 100, 0, 'move']
+    );
+    var movedDrawing = nP.schematic(movedPair, {mount: '#moved-pair'});
   </script>
 </body>
 </html>

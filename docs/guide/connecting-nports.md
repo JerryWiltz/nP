@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-21 -->
 # Connecting nPorts
 
 Constructors such as `nP.R()`, `nP.L()`, and `nP.Tee()` return [nPort objects](./nport-object.md). Connect those objects to make a larger circuit, then call `.out()` on the result. Set the [analysis frequencies](./global-settings.md#frequency-list) before creating the components.
@@ -15,12 +15,12 @@ For the signatures, connection rules, and analysis options for both functions, s
 
 Each method returns an nPort with the combined S-parameters. The result also carries the combined noise and any compatible attached signal or known intermodulation sources. See [Noise](./noise.md) and [Intermodulation](./intermodulation.md) for those measurements.
 
-## Shape groups for schematics
+## Component groups for schematics {#shape-groups-for-schematics}
 
-When a network will be drawn, you can place shape names around its connection rows. The final result is still one nodal nPort:
+When a network will be drawn, you can group related connection rows under a name. The final result is still one nodal nPort:
 
 ```js
-// Two shaped sections, one nodal analysis
+// Two groups, one nodal analysis
 nP.global.fList = [2e9];
 var r1 = nP.R(75);
 var r2 = nP.R(50);
@@ -39,9 +39,32 @@ var network = nP.nodal(
 nP.schematic(network);
 ```
 
-Shape names guide the drawing; the node numbers determine connectivity. Repeated names use separate objects. A component can be reused across groups because each row records its own occurrence. The existing flat syntax remains supported, and both forms use the same electrical matrices. Optional signal options still follow the output row.
+Group names organize the code. Node numbers determine connectivity. Repeated names use separate objects. A component can be reused across groups because each row records its own occurrence. The existing flat syntax remains supported, and both forms use the same electrical matrices. Put network options last, after any drawing rows. Pass display settings separately to `nP.schematic()`.
 
-See [Schematics](./schematics.md) for the shape vocabulary, series–ladder–series workflow, independent detection results and current composition limits.
+### Nested groups
+
+You can turn a pair of resistors within a larger section, then mirror the whole section. Keep the output row outside the groups. Each resistor enters the electrical calculation once.
+
+```js
+nP.global.fList = [2e9];
+var r = nP.R(75);
+var network = nP.nodal(
+    {section: [
+        {pair: [
+            ['R1', r, 1, 2],
+            ['R2', r, 2, 3]
+        ]},
+        ['R3', r, 3, 4]
+    ]},
+    ['R4', r, 4, 5],
+    ['out', 1, 5],
+    ['pair', 'R1.1', 'R2.2', 45, 'rotate'],
+    ['section', 'horizontal', 'mirror']
+);
+var result = nP.schematic(network);
+```
+
+See the [same drawing in paths](./reference/schematics.md#nested-groups) and [Schematics](./schematics.md) for automatic layout, routes and alignments.
 
 ## Wire components with `nodal()`
 
@@ -49,11 +72,11 @@ Give each component one connection label for **each of its ports**, in that comp
 
 Use `['R1', r1, 1, 2]` to give a row an explicit schematic designator.
 `R1` names that occurrence. The renderer reads the resistance from `r1`.
-Named and unnamed rows can be mixed, including within shape groups. Use a
+Named and unnamed rows can be mixed, including within component groups. Use a
 unique designator starting with a letter or underscore, followed by letters,
 digits, underscores, or hyphens. `out` is reserved for the external-port row.
 
-Drawing directions can follow the node labels, as in `['R1', r1, 1, 2, 'right']`.
+A route sentence follows the node labels. Here `R1.2 right L1.1` draws the wire on node 2 from R1 to L1.
 Alignment rows such as `['R1', 'L1', 'alignY']` follow the `out` row and
 precede any analysis options. The [schematic guide](./schematics.md#put-directions-and-alignments-in-a-nodal-network)
 shows a complete example.
@@ -65,12 +88,13 @@ var r1 = nP.R(25);
 var l1 = nP.L(2e-9);
 
 var circuit = nP.nodal(
-    ['R1', r1, 1, 2],
-    [l1, 2, 3],
+    ['R1', r1, 1, 2, 'R1.2 right L1.1'],
+    ['L1', l1, 2, 3],
     ['out', 1, 3]
 );
 
 var response = circuit.out('s11dB', 's21dB');
+nP.schematic(circuit);
 nP.lineChart({inputTable: [response], title: 'Series R-L response'});
 ```
 
@@ -82,19 +106,19 @@ Here, label `2` joins port 2 of `r1` to port 1 of `l1`. Labels `1` and `3` becom
 
 ## Add a shunt branch
 
-Use the same node label on the main path and on the shunt component. Connect the far end of the shunt component to `nP.Short()`.
+Use the same node label on the main path and on the shunt component. Connect the far end of the shunt component to `nP.Ground()`.
 
 ```js
 nP.global.fList = nP.global.fGen(100e6, 2e9, 51);
 
-var short = nP.Short();
+var ground = nP.Ground();
 var r1 = nP.R(25);
 var c1 = nP.C(3.17e-12);
 
 var lowPass = nP.nodal(
     [r1, 1, 2],
     [c1, 2, 5],
-    [short, 5],
+    [ground, 5],
     ['out', 1, 2]
 );
 

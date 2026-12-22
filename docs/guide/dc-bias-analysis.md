@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 # DC bias analysis
 
 DC analysis determines voltages and currents from the circuit's sources, components and connections. nP retains that information when you use `nodal()`, `.cas()` or `cascade()`, so DC and RF share one network description.
@@ -14,7 +14,8 @@ The current standalone bundle supports linear DC networks and bias solving for t
 | External ideal inductor | Short circuit. |
 | `V(voltage)` | Constrains terminal 1 minus terminal 2 to the supplied voltage. |
 | `paV(voltage)` | Holds both through terminals at the supplied voltage relative to ground. |
-| `Short()` | Provides a ground reference. |
+| `Ground()` | Sets the connected node to zero volts. |
+| `Short()` | Terminates a port with an ideal short to the reference. |
 | `Load()` | Supplies its captured reference resistance to ground. |
 | External measurement ports and `Ro` | Add no DC sources or load resistors. |
 
@@ -31,13 +32,13 @@ g.fList = [1e6];
 
 var v1 = nP.V(1);
 var r1 = nP.R(100);
-var short1 = nP.Short();
+var ground1 = nP.Ground();
 
 var network = nP.nodal(
     [v1, 2, 4],
-    [short1, 4],
+    [ground1, 4],
     [r1, 2, 5],
-    [short1, 5],
+    [ground1, 5],
     ['out', 2],
     {analysis: {dc: true}}
 );
@@ -62,10 +63,10 @@ drawn and sets the bias for supported nonlinear devices.
 ```js
 nP.global.fList = [1e9];
 var r1 = nP.R(75);
-var s1 = nP.Short();
+var ground = nP.Ground();
 var network = nP.nodal(
     [r1, 1, 2],
-    [s1, 2],
+    [ground, 2],
     ['out', 1],
     {analysis: {dc: {port: 1, voltage: 75}}}
 );
@@ -73,7 +74,7 @@ var current = network.out('i1', {component: r1});
 nP.lineTable({inputTable: [current], metricPrefix: 'none'});
 ```
 
-The DC current entering the resistor is **1 A**. The short supplies the
+The DC current entering the resistor is **1 A**. Ground supplies the
 return path.
 
 ## Solve a closed circuit with no external ports
@@ -134,7 +135,7 @@ A supported network containing an explicit `V()` supply and nonlinear devices au
 
 Read `network.operatingPoint` for that result. The original transistor object retains its construction state; the solved operating point belongs to its placement in the network. Networks using a prescribed transistor Q point without an explicit DC supply retain that fixed-Q RF workflow.
 
-The [NPN constructor Tech Note](./tech-notes-npn-constructor.md#let-an-external-network-determine-the-bias) contains a complete divider-biased amplifier example. It shows the coupling capacitors, emitter bypass, voltage source and retained resistor paths in one `nodal()` description.
+The [Gummel–Poon Tech Note](./tech-notes-npn-constructor.md#let-an-external-network-determine-the-bias) contains a complete divider-biased amplifier example. It shows the coupling capacitors, emitter bypass, voltage source and retained resistor paths in one `nodal()` description.
 
 ## Supply behavior and supported models
 

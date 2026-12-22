@@ -1,4 +1,4 @@
-// Modified: 2026-12-10
+// Modified: 2026-12-18
 
 export function buildSchematicCases(nP) {
     nP.global.fList = [2e9];
@@ -66,11 +66,8 @@ export function buildSchematicCases(nP) {
         ['out', 1, 11]
     );
     cases.push({id: 'series-then-ladder',
-        title: 'Two shapes in one network: series (1→4), ladder (4→11)',
-        circuit: seriesLadder, shapes: [
-            {name: 'series', from: 1, to: 4},
-            {name: 'ladder', from: 4, to: 11}
-        ]});
+        title: 'Series section (1→4) and ladder (4→11)',
+        circuit: seriesLadder});
 
     const rcR = nP.R(50);
     const rcTee = nP.Tee();

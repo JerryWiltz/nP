@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 # Complex numbers in RF engineering
 
 In [section 1.1](./tech-notes-series-resistor.md) we put 75 ohms **in series** with the load. Now put the same resistor **across** the load. Which way will the reflected voltage point?
@@ -11,7 +11,7 @@ In [section 1.1](./tech-notes-series-resistor.md) we put 75 ohms **in series** w
 
 A complex voltage $V=x+jy$ keeps two pieces of information together. The real part is in phase with our reference and the imaginary part is in quadrature. Its magnitude is $\sqrt{x^2+y^2}$ and its angle tells us where it is in the cycle.
 
-In this example the imaginary part is zero. That makes it a good place to check the arithmetic before we add a capacitor. Listings 2.2 and 2.3 of the book use a 1 volt source and two 50 ohm terminations.
+In this example the imaginary part is zero. That makes it a good place to check the arithmetic before we add a capacitor. We’ll use a 1 volt source and two 50 ohm terminations.
 
 ```js
 var source = nP.complex(1, 0);

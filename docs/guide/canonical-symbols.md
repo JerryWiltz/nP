@@ -2,7 +2,7 @@
 aside: false
 ---
 
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 
 <script setup>
 import CanonicalSymbols from '../.vitepress/theme/CanonicalSymbols.vue'
@@ -22,7 +22,7 @@ their shared through node, with its negative terminal grounded.
 
 ```js
 var description = {
-    paths: ['1 right J1=NJF[1,2,3] 1 2 3']
+    paths: ['1 right J1=NJF[1,2,3] 1 2 3', ['out']]
 };
 
 var drawing = nP.schematic(description);

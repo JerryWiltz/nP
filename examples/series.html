@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-18 -->
 <html lang="en">
 
 <head>
@@ -24,11 +24,11 @@
 <body>
   <h1>Series schematic guidance</h1>
   <section>
-    <h2>Two resistors with the series shape</h2>
+    <h2>Two resistors with explicit routes</h2>
     <div id="reference"></div>
   </section>
   <section>
-    <h2>Repeat drawing of the same network</h2>
+    <h2>Same circuit with automatic layout</h2>
     <div id="automatic"></div>
   </section>
   <section>
@@ -40,24 +40,28 @@
     <div id="expanded"></div>
   </section>
   <script>
-    // Two resistors with the series shape
+    // Two resistors with explicit routes
     var g = nP.global;
     g.fList = [2e9];
 
     var r1 = nP.R(50);
     var r2 = nP.R(50);
     var reference = nP.nodal(
+      ['R1', r1, 1, 2, 'R1.1 left port 1'],
+      ['R2', r2, 2, 3, 'R2.1 left R1.2'],
+      ['out', 1, 3]
+    );
+    var referenceDrawing = nP.schematic(reference, {
+      mount: '#reference'
+    });
+
+    // The same series network without routes
+    var a = nP.nodal(
       [r1, 1, 2],
       [r2, 2, 3],
       ['out', 1, 3]
     );
-    var referenceDrawing = nP.schematic(reference, {
-      shapes: ['series'],
-      mount: '#reference'
-    });
-
-    // The same series network without a shape hint
-    var automaticDrawing = nP.schematic(reference, {
+    var automaticDrawing = nP.schematic(a, {
       mount: '#automatic'
     });
 
@@ -66,23 +70,17 @@
     var bend = nP.mbend();
     var inductor = nP.L(5e-9);
     var turned = nP.nodal(
-      [resistor, 1, 2],
-      [bend, 2, 3],
-      [inductor, 3, 4],
+      ['R1', resistor, 1, 2, 'R1.2 right B1.1'],
+      ['B1', bend, 2, 3, 'B1.2 down L1.1'],
+      ['L1', inductor, 3, 4, 'L1.2 down port 2'],
       ['out', 1, 4]
     );
     var turnedDrawing = nP.schematic(turned, {
-      shapes: ['series'],
       mount: '#bend'
     });
 
-    // Nested resistor networks with the series shape
+    // Nested resistor networks with explicit routes
     var r3 = nP.R(50), r4 = nP.R(50), r5 = nP.R(50);
-    var a = nP.nodal(
-      [r1, 1, 2],
-      [r2, 2, 3],
-      ['out', 1, 3]
-    );
     var b = nP.nodal(
       [a, 1, 2],
       [r3, 2, 3],
@@ -94,12 +92,11 @@
       ['out', 1, 3]
     );
     var d = nP.nodal(
-      [c, 1, 2],
-      [r5, 2, 3],
+      ['N1', c, 1, 2, 'N1.1 left port 1'],
+      ['R5', r5, 2, 3, 'R5.1 left N1.2'],
       ['out', 1, 3]
     );
     var nestedDrawing = nP.schematic(d, {
-      shapes: ['series'],
       mount: '#expanded'
     });
   </script>

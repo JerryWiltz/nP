@@ -1,4 +1,4 @@
-// Modified: 2026-11-15
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -105,7 +105,7 @@ test('D embeds through nodal/cascade with active noise and the canonical two-ter
     const graph = schematicGraph(nodal);
     assert.equal(graph.components[0].symbol, 'diode-1n4148');
     assert.deepEqual(graph.externalPorts.map(port => port.node), [45, 1]);
-    assert.match(schematicSvg({paths: ['1 right D1=D 2']}), /<svg/);
+    assert.match(schematicSvg({paths: ['1 right D1=D 2', ['out']]}), /<svg/);
 });
 
 test('D nonlinear products have the expected slopes and survive a following attenuator', () => {

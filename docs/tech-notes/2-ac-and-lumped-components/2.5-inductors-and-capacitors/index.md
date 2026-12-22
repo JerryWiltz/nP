@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 # S-parameters of inductors and capacitors
 
 ## S-parameters for the novice
@@ -107,7 +107,7 @@ The dB values are $20\log_{10}|S|$. With matched reference impedances, the refle
 
 ## Put the capacitor across the line
 
-Let’s go back to the 16.42 pF capacitor in Listing 2.4. The current now divides at the junction. Both ports have the same voltage, so $S_{21}=1+S_{11}$. For a shunt admittance $Y=j\omega C$ and equal reference resistances $R_0$,
+Let’s go back to the 16.42 pF capacitor. The current now divides at the junction. Both ports have the same voltage, so $S_{21}=1+S_{11}$. For a shunt admittance $Y=j\omega C$ and equal reference resistances $R_0$,
 
 $$
 S_{11}=\frac{-YR_0}{2+YR_0},\qquad S_{21}=\frac{2}{2+YR_0}.
@@ -119,7 +119,7 @@ $$
 
 ## Put the inductor in series
 
-Listing 2.5 uses a larger inductor than our first example. For a 1 volt generator, the current is $1/(50+j\omega L+50)$ amperes. The same current passes through the source resistor, the inductor and the load. Here $S_{21}=1-S_{11}$.
+Now replace the 5 nH inductor in Figure 2-4 with a 45.65 nH inductor. For a 1 volt generator, the current is $1/(50+j\omega L+50)$ amperes. The same current passes through the source resistor, the inductor and the load. Here $S_{21}=1-S_{11}$.
 
 ![45.65 nH in series between ports 1 and 2](./figures/fig2-6.svg)
 

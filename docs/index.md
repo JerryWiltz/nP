@@ -1,5 +1,5 @@
 ---
-# Modified: 2026-12-10
+# Modified: 2026-12-21
 layout: home
 
 hero:
@@ -72,13 +72,13 @@ Supply the appropriate nP library and ask your coding assistant to read `AGENTS.
 
 The current browser bundle includes `nP.V()` and network DC solving using the same `nodal()` or cascade connections as RF analysis. External capacitors open at DC, inductors short, and supported resistive paths remain. Request `{analysis: {dc: true}}` when building the network and read the DC table with `network.out('i1mA', {component: r1})`.
 
-For a supported network containing voltage supplies and NPN/PNP transistors, nP solves the external bias network before building its RF response. Read the returned `network.operatingPoint` for the solved state. Fixed-Q transistor construction remains available. Diode network DC adapters are not yet supported.
+For supported bipolar transistors, FETs and diodes, nP solves the external bias network before calculating the RF response. Read `network.operatingPoint` for the solved state. You can also specify a transistor’s operating point directly. The noise diode requires a separate physical DC model.
 
 Start with the [DC bias analysis guide](./dc-bias-analysis.md). See the [DC analysis details](https://github.com/JerryWiltz/nP/blob/master/developmentDocs/analysis/dcAnalysis.md) and [active-device guide](./diodes-and-active-components.md). Published npm and Obsidian builds have their own update schedules; use the APIs present in the bundle you supply.
 
 ## What's new in nP 0.50.0
 
-Shared nodes take the place of tees used solely to join wires. See [What's new in nP 0.50.0](./whats-new-0-50-0.md).
+Shared nodes take the place of tees used solely to join wires. See [the 0.50.0 release highlights](./whats-new-0-50-0.md).
 
 ## Start here
 
@@ -107,6 +107,6 @@ The browser bundle is also available as `dist/nP.js` and exposes the global `nP`
 
 The [Schematics guide](./schematics.md) explains how the network's connections become a drawing, how to use its controls, and how to guide the layout of larger circuits.
 
-Start with the [Introduction](./introduction.md), then follow the [Tutorial](./tutorial.md) for RF and digital signal examples. The [RF Constructors](./rf-constructors.md) page introduces the component families; [Circuit examples](./circuit-examples.md) shows complete RF networks. Physical-model design notes and equation provenance are maintained in the repository's [`developmentDocs/`](https://github.com/JerryWiltz/nP/tree/master/developmentDocs) directory.
+Start with the [Introduction](./introduction.md), then follow the [Tutorial](./tutorial.md) for RF and digital signal examples. The [RF constructors](./rf-constructors.md) page introduces the component families; [Circuit examples](./circuit-examples.md) shows complete RF networks. Physical-model design notes and equation provenance are maintained in the repository's [`developmentDocs/`](https://github.com/JerryWiltz/nP/tree/master/developmentDocs) directory.
 
 For noise figure and output noise density, see [Noise](./noise.md). For IP2, IP3, and harmonics, see [Intermodulation](./intermodulation.md).

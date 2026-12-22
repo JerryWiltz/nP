@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
-<!-- Request: Draw four 75 ohm resistors with two in series and two shunts from their junction to a common short. Show the boxes and tabulate S11 and S21 magnitudes at 1 GHz with a 50 ohm reference. -->
+<!-- Modified: 2026-12-19 -->
+<!-- Request: Draw four 75 ohm resistors with two in series and two shunts from their junction to a common ground. Show the boxes and tabulate S11 and S21 magnitudes at 1 GHz with a 50 ohm reference. -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -19,14 +19,14 @@
         var r2 = nP.R(75);
         var r3 = nP.R(75);
         var r4 = nP.R(75);
-        var short = nP.Short();
+        var ground = nP.Ground();
 
         var network = nP.nodal(
             ['R1', r1, 1, 2, 'R1.2 right R4.1'],
-            ['R2', r2, 2, 4, 'junction 2 down R2.1', 'R2.2 down S1.1'],
-            ['R3', r3, 2, 4, 'junction 2 down R3.1', 'R3.2 down corner left junction 4'],
+            ['R2', r2, 2, 4, 'junction 2 down R2.1'],
+            ['R3', r3, 2, 4, 'junction 2 down R3.1'],
             ['R4', r4, 2, 3],
-            ['S1', short, 4],
+            ['G1', ground, 4],
             ['out', 1, 3]
         );
 

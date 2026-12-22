@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-13 -->
+<!-- Modified: 2026-12-20 -->
 
 ## Read this complete file first
 
@@ -106,8 +106,9 @@ do not prevent explicit execution.
 nP.schematic computes SVG/graph/topology in the worker for controlled host
 rendering. Its adapter returns `.svg` as a string, `.graph`, `.topology` and
 `.error:null` on success; invalid input can throw. There is no real SVG DOM
-handle, browser `.svgText` contract or implied toolbar. Pure schematicSvg,
-schematicGraph and schematicTopology return data without displaying it.
+handle, browser `.svgText` contract or implied toolbar. Use schematicSvg and schematicGraph for data without display.
+The pinned adapter still provides .topology and schematicTopology().
+Avoid relying on either because newer builds omit both.
 
 ## Settings, units and data
 
@@ -158,6 +159,7 @@ impedances between their terminals, not automatic connections to ground.
 | `seR`, `seL`, `seC` | Established series aliases with corresponding arguments. |
 | `paR`, `paL`, `paC` | Through two-ports with that component shunted to reference; corresponding R/L/C arguments. |
 | `Tee()`, `Tee4()`, `Tee5()` | Ideal junctions with 3, 4 or 5 terminals. |
+| `Ground()` | Newer standalone bundles only. The pinned worker uses `Short()` for a ground reference. |
 | `Open()`, `Short()`, `Load()` | One-port open, short to reference, or matched resistance to reference equal to captured `Ro`. |
 | `Thru()` | Matched ideal two-port through. |
 | `seriesTee()` | Series-branch junction; ports 1/2 through, port 3 accepts a one-port in series. |
@@ -1053,10 +1055,27 @@ parasitics; obtain data when needed.
 
 ## Optional newer schematic-description object and grammar
 
+In bundles supporting progressive routing, path lines and nodal rows can
+omit a from-to destination when only one other terminal or port shares
+the node. An unfinished turn or terminal can show a dashed wire. Write
+complete endpoints in delivered code to distinguish routes from older
+approach hints and to identify junction rails unambiguously.
+
+In supporting standalone bundles, path lines accept integer nodes and names.
+Pair `'R1, R(75 ohm) input output'` with `['out', 'input', 'output']`.
+Double-quote names with spaces or numeric spellings inside a path line.
+In bundles with Ground support, declare a shared reference once with
+`['G1', ground, 0]` or `'G1, Ground 0'`. A separate ground symbol can appear
+at each return. Keep `Short()` for a square termination. Direct connections
+from Ground to a paR, paL, paC, paV, paSe..., paPa... or trf terminal are
+rejected in electrical networks. Ground is valid on trfAuto and trf4Port.
+Current standalone bundles require exactly one `out` row in every `paths` array,
+even with port annotations. Put it after the components and before crossovers
+and alignments. Use `['out']` for no external ports. Drawing runs no analysis.
+
 This section requires a bundle supporting drawing descriptions; the inspected
 plugin pin does not. New standalone bundles can also use comma-form component
-lines and an `out` row inside `paths`. A drawing object contains `paths` and optional `annotations`
-(records). Name it before `var drawing = nP.schematic(description)`.
+lines and an `out` row inside `paths`. A drawing object contains only `paths`. Pass `annotations` in the second argument. Name it before `var drawing = nP.schematic(description)`.
 For an analyzed network use `var drawing = nP.schematic(network)`.
 With a bundle that supports from-to sentences, use `R1.2 right R2.1` after
 the terminal nodes in a named nodal row or a comma-form paths line. Write each
@@ -1067,33 +1086,41 @@ Use `out` for straight port leads. A cornered lead can use
 requires its existing drawing syntax.
 In supporting drawing bundles, `R1.1 left open` draws an unlabeled free end.
 
+In supporting bundles, Paths and flat nodal drawings share display options.
+Use booleans for `showBox` (default false), `showLabels` and `showNodeNumbers`
+(both default true), and each `dots` switch. Quoted booleans are invalid.
+
 With a compatible newer bundle, set `showBox: true` to show blue box outlines
-on cascade, nodal or paths drawings. Current bundles use `view: 'blocks'` to
-give each completed cascade passed to `cascade()` its own block. Check the
-installed runtime before generating either option for an Obsidian note.
-Current detail view can expand two-port nodal stages with their layout hints.
-Use block view for stages without clear straight connections at their ports
-when supported by the installed bundle.
+on cascade, nodal or paths drawings.
+In current standalone bundles, a multi-stage cascade draws each supplied
+stage as one symbol by default. Draw a stage separately for its wiring.
+Explicit `view: 'detail'` expands nested cascades while nodal stages stay
+as blocks. Check the pinned worker before relying on this default or view option.
 In current bundles, crowded port labels can use nearby space beside their
 dots. An explicit port annotation with `side` keeps the requested side.
 
+In current standalone renderers, cascades use the shared layout. For annotations,
+use node 1 at the input, node 2 between the first two stages, and the visible
+numbering in the selected view. Physical bends turn the chain.
+Check the installed worker before using cascade annotations or wireClearance.
+
 Supporting newer standalone browser bundles accept `boxClearance: 60` to
 request at least 60 drawing units between symbol bodies for drawing objects
-and routed nodal networks. Use a finite nonnegative number, or `0` for ordinary
+and flat nodal networks or cascades. Use a finite nonnegative number, or `0` for ordinary
 spacing. The pinned Obsidian worker does not support this option.
 
-In current browser bundles, `nP.schematic(network, {junctions: [{component: t1,
-port1: 'south'}]})` points port 1 of a single placement of the original
-`Tee()` or `Tee4()` in the nodal rows. Directions are north, east, south and
-west. Use a direction only where the drawing needs it. A fixed shape must
-accommodate it. Use `shapes: ['generic']` for automatic layout if needed.
+In renderers supporting route sentences, use `T1.1 down R1.1` on T1's row
+to direct its first terminal toward R1. Omit the retired top-level `junctions`
+option. Keep `junction` for shared wire taps and `dots.junctions` for visibility.
 
-For a straight two-terminal part such as a resistor or V() source, use
-`axes: [{component: r1, axis: 'horizontal'}, {component: v1, axis: 'vertical'}]`
-in the same schematic options. Each original component must occur once in the
-nodal rows. The renderer chooses which way the part faces along that axis and
-preserves its numbered terminals and source polarity.
-The pinned Obsidian worker lacks these orientation options.
+Omit the retired `flipVertical` option. To reverse an edge-coupled filter's
+vertical progression, mirror each section with its own field such as
+`CL1.1 mirror` and swap `up` and `down` on the open-end routes.
+
+Omit the retired `axes` option. In a route such as `R1.2 right corner down V1.1`,
+R1 is horizontal and V1 is vertical with terminal 1 on top. Keep the electrical
+node order and source polarity intact.
+Check the pinned Obsidian worker for route support before using this syntax.
 
 A two-terminal path is `'start direction instance=symbol(caption) end'`, e.g.
 `'10 right L1=L(5 nH) 20'`. Captions are display text, not constructor calls
@@ -1136,15 +1163,19 @@ var description = {
         '1 right R1=R(50 ohm) 2',
         '2 right T1=Tee[1,2,3] 4 2 3',
         '4 down C1=C(10 pF) 5',
-        '5 down S1=Short'
-    ],
+        '5 down S1=Short',
+        ['out', 1, 3]
+    ]
+};
+
+var options = {
     annotations: [
         {type: 'port', number: 1, node: 1, side: 'left'},
         {type: 'port', number: 2, node: 3, side: 'right'}
     ]
 };
 
-var drawing = nP.schematic(description);
+var drawing = nP.schematic(description, options);
 ```
 
 Annotation forms (targets must exist):
@@ -1162,8 +1193,7 @@ analysis. Never emit nP.I() or dependent-source analysis calls.
 V terminal 1 is positive relative to 2; I artwork points 2 to 1.
 A control caption describes a drawing without creating numerical source behavior.
 
-The plugin’s currently pinned nP bundle lacks these JFET numerical APIs and
-commonSource layout. Do not emit the following calls for that bundle. Use them
+The plugin’s currently pinned nP bundle lacks these JFET numerical APIs. Do not emit the following calls for that bundle. Use them
 only after confirming an updated plugin runtime actually supplies them.
 
 JFET numerical models require an updated bundle exporting NJF and PJF.
@@ -1219,16 +1249,10 @@ No gate/drain breakdown, self-heating or trapping is modeled.
 
 Drawing descriptions can use '1 right J1=NJF[1,2,3] 1 2 3' or PJF without
 running a numerical constructor. MESFET has reference and NE760 records in updated bundles; HEMT supports ATF35143_DIE and ATF35143 models in updated bundles.
-For newer standalone renderers request {shapes:['commonSource']}.
-It covers self-bias with gate resistor to reference, drain load, V supply,
-AC-coupled ports and source resistance with separate R/C, combined sePaRC,
-or no bypass; supply bypass is optional. Both polarities retain G/D/S roles.
-The source and its ground appear right of the supply bypass. Three-terminal
-FET divider bias is also supported by newer renderers; common-gate/common-drain
-and multiple-FET boards remain future work.
+For a common-source drawing, use gate, drain and source terminal order.
+Route the gate return, drain load and source resistance at their actual nodes.
 
-The plugin's currently pinned nP bundle lacks NMOS/PMOS numerical APIs and
-the new commonSource layouts. Do not emit those calls unless an updated actual
+The plugin's currently pinned nP bundle lacks NMOS/PMOS numerical APIs . Do not emit those calls unless an updated actual
 plugin runtime has been verified to provide them. The reference below describes
 newer supplied bundles only.
 
@@ -1288,13 +1312,9 @@ ESD clamps, avalanche, explicit package L/C, self-heating and inter-channel
 coupling. Direct Taylor IM2/IM3 omits quadratic remixing, compression and switching.
 MOS3/BSIM/EKV and generic model-text import are not implemented.
 
-Updated commonSource boards support three-terminal MOSFET/FET divider bias with
-a Tee4 gate junction, two bias resistors, drain load, V supply, AC-coupled ports,
-optional supply bypass and source R, split R/C or sePaRC. Both rail orders share
-the divider-amplifier layout rules with BJTs; do not add corrective coordinates.
-Self-bias drawings also work, but an enhancement FET returned to zero gate bias
-can remain off. Independent-body amplifier boards remain unsupported; standalone
-four-terminal drawings work. Do not change topology to force a named shape.
+For divider bias, connect both resistors to the gate node. An enhancement
+device with the gate returned to zero can remain off. Keep an independent
+body terminal explicit when the circuit requires it.
 
 Drawing descriptions use NMOS/PMOS or NMOS4/PMOS4 aliases, with G/D/S/B order.
 There are no NMOS4()/PMOS4() constructors: use NMOS/PMOS({body:'external'}).
@@ -1346,8 +1366,7 @@ channel/contact thermal noise is approximate; KF=0. Gate shot/induced noise,
 measured NF, package L/C, trapping, dispersion, avalanche, self-heating,
 compression and large-signal/harmonic-balance behavior are not supplied.
 Direct IM2/IM3 includes differential C(V)*dV/dt sources, without quadratic
-remixing. Use the existing commonSource shape for supported self/divider bias;
-there is no MESFET-specific coordinate adjustment.
+remixing.
 
 A minimal fixed-Q MESFET result, when the bundle supports the NE760 record:
 
@@ -1386,29 +1405,12 @@ The plugin adapter displays the SVG and returns its string in `.svg`, plus
 `.graph`, `.topology`, `.error:null`. Errors can throw; no DOM or .svgText
 contract/toolbar is implied. Do not alter the circuit to force a drawing.
 
-Network shape guidance is optional: series, ladder, mesh, bridgedT,
-edgeCoupledFilter, branchline, powerDivider, powerCombiner; generic fallback.
-Shapes affect drawing geometry. Current standalone renderers use generic layout for flat
-unrouted networks without explicit shapes. Newer
-nP renderers add
-commonEmitter, but the plugin's current pinned bundle does not provide it.
-Only after confirming a newer installed renderer, request {shapes:['commonEmitter']}. It covers one NPN/PNP, Tee4 base junction,
-two divider resistors, collector resistor/Tee, grounded V supply/Tee and two
-coupling capacitors. The emitter is R to Short, sePaRC to Short, or Tee-led
-separate R/C branches with a Short on each. Supply bypass is optional via
-another Tee/C/Short. Newer renderers support the original source-first rail and
-an R1-to-collector-Tee-to-bypass-Tee-to-V rail; preserve actual terminal assignments.
-The collector Tee common branch can carry the output or
-collector resistor. Other bias arrangements are outside this first board.
-Do not promise this layout or NPN/PNP/V analysis on the existing plugin pin.
-Current standalone renderers consider `mesh` when one region with at least two
-independent loops contains all multi-terminal junctions, with at least three
-junctions. Standalone renderers also accept
-`{shapes:['mesh']}` as a request. External leads route after internal connections.
-Confirm the installed Obsidian renderer includes the feature before using it.
-Nodal groups such as `{series:[[r1,1,2],[l1,2,3]]}` can guide sections in one
-network; repeated groups need separate objects. Complex routing has limits;
-a layout error does not establish that the electrical circuit is invalid.
+The pinned plugin does not provide the newer browser contract for grouped
+path lines or `result.graph.groups`. Use flat path lines and flat nodal rows in the plugin. Avoid nested groups. Omit group `move`, `rotate` and `mirror` rows and group-name alignments.
+Omit the retired `shapes` option.
+Start with automatic layout and add route sentences on individual rows
+to direct wires, including connections between groups.
+Check the pinned plugin runtime before supplying route sentences.
 
 Preserve topology when diagnosing layout. Never add spacer components, tuned
 coordinates, SVG edits or graph postprocessing to force a picture. State a
@@ -1489,7 +1491,7 @@ includes gm/gds, ggs/ggd, cgs/cgd and rg/rd/rs; it is not the full terminal Y.
 V()-driven nodal/cascade networks solve external bias before RF/noise/weak
 nonlinear rebuilding; inspect network.operatingPoint. Reused templates keep
 independent placement biases. Without a supply, RF uses the selected Q point
-and analysis.dc is a snapshot. Use the existing commonSource layout.
+and analysis.dc is a snapshot.
 
 A minimal fixed-Q HEMT result, when supported by the supplied bundle:
 
@@ -1522,27 +1524,12 @@ the measured 2 V/15 mA table shows up to about 2.1 dB S21 magnitude and 28° pha
 difference over 0.5–6 GHz. Do not promise a close measured-data fit, packaged
 NF or large-signal behavior. Existing nominal-temperature limitations apply.
 
-### Detector shapes and measured schematic labels (newer renderer)
+### Detector drawings and measured schematic labels
 
-For current standalone browser renderers request `nP.schematic(network,{shapes:['diodeDetector']})` and the corresponding
-differentialDetector name. They have one RF input; the DC measurement uses
-internal nodes and does not need another RF port.
-
-Single diode: optional series input C, Tee with L/R-to-Short input return,
-anode-to-cathode diode and output Tee with separate R-to-Short and C-to-Short
-load/bypass branches. Pair: coupled RF input to one diode, separate bias chokes,
-a common bias Tee/R and V/Short supply, and separate R/C output branches for
-both diodes. A supply Tee/C/Short bypass is optional. Junction, Schottky, Zener
-and varactor symbols preserve their numbered anode/cathode terminals. Other
-bias circuits or combined RC parts need another supported layout; do not alter
-the circuit to make this shape match.
-
-The shared engine places RF left, common bias above and related output/load
-branches on aligned baselines. Do not supply tuned coordinates, compensating
-spacing or graph/SVG corrections. Grouped/composed paths may end in these
-one-port boards: their interface is from:[1],to:[], so explicit sections use
-from:inputNode,to:[]. Boundaries accept string/finite-number labels; numeric
-and string IDs remain distinct. Two-port boards still require their output.
+Keep the detector's single RF input. Use internal nodes to measure the DC
+output, including the reference node in a differential pair. Preserve diode
+polarity and route the load and bypass branches from the same output node.
+Keep the common bias connection explicit in paired detector drawings.
 
 Current standalone schematics center the designator above its value, for
 example R1 above 5.67K. Inductors and capacitors retain units such as 1 µH
@@ -1551,6 +1538,6 @@ place annotations in the same spatial order and use significantDigits for
 numeric R/L/C captions. Named/wide node IDs use measured rounded
 enclosures; ordinary short numeric IDs keep circles. These presentation rules
 preserve the analysis and node identities. Verify availability in the supplied
-bundle. The pinned Obsidian runtime does not acquire these shapes from this guide.
+bundle. The pinned Obsidian runtime does not acquire new features from this guide.
 
 <!-- End of nP obsidian agent instructions -->

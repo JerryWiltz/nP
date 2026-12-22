@@ -1,12 +1,10 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 
 # Cascade schematic
 
-Open [cascadeSchematic.html](../examples/cascadeSchematic.html) to compare two drawings of
-the same cascade. The detail view shows each two-port `nodal()` stage with its
-from-to routes. The microstrip bend turns the second stage as a unit, including
-the corner in the wire from R1.2 to C2.1. The block view shows the two stages as
-blocks with the bend between them.
+Open [cascadeSchematic.html](../examples/cascadeSchematic.html) to compare two views of the same network.
 
-Write the internal wire routes in each `nodal()` stage. The order of arguments
-to `cascade()` sets the interstage connections.
+- By default, the first nodal stage and bend appear together as one cascade block. The second nodal stage gets its own block.
+- With `view: 'detail'`, the first nodal block, microstrip bend and second nodal block appear separately.
+
+The last two drawings call `nP.schematic()` on each nodal network separately so you can see its components, node numbers and wire routes.

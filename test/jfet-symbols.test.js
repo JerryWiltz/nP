@@ -1,4 +1,4 @@
-// Modified: 2026-11-19
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -57,7 +57,7 @@ test('JFET descriptions render without RF data and preserve terminal identity th
         for (const name of ['NJF', 'PJF']) {
             for (const direction of ['right', 'down', 'left', 'up']) {
                 for (const mirror of ['', ' mirror']) {
-                    const description = {paths: [`11 ${direction} J1=${name}[1,2,3] 11 22 33${mirror}`]};
+                    const description = {paths: [`11 ${direction} J1=${name}[1,2,3] 11 22 33${mirror}`, ['out']]};
                     const before = JSON.stringify(description);
                     const graph = schematicGraph(description);
                     assert.equal(graph.components.length, 1);

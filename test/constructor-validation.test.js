@@ -1,4 +1,4 @@
-// Modified: 2026-11-26
+// Modified: 2026-12-19
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as nP from '../src/index.js';
@@ -100,7 +100,7 @@ test('line impedances stay positive while zero length and signed/zero transforme
 
 test('shared settings reject corrupt contexts and lists without breaking empty/signed grids or aliases', () => {
     const g = setup();
-    const names = ['R', 'L', 'C', 'trf', 'trf4Port', 'trfAuto', 'Tlin', 'Tclin', 'Open', 'Short',
+    const names = ['R', 'L', 'C', 'trf', 'trf4Port', 'trfAuto', 'Tlin', 'Tclin', 'Open', 'Short', 'Ground',
         'Thru', 'Load', 'Shift90', 'Tee', 'Tee4', 'Tee5', 'seriesTee', 'Coupler180', 'Attn', 'Amp'];
     for (const field of ['Ro', 'Temp']) {
         const previous = g[field];
@@ -122,7 +122,7 @@ test('shared settings reject corrupt contexts and lists without breaking empty/s
     assert.deepEqual(nP.paR({resistance: 25}).spars, nP.paR(25).spars);
     assert.throws(() => nP.L(1e-9, null), /options/);
     assert.throws(() => nP.C(1e-12, []), /options/);
-    for (const name of ['Load', 'Open', 'Short', 'Tee', 'trfAuto']) {
+    for (const name of ['Load', 'Open', 'Short', 'Ground', 'Tee', 'trfAuto']) {
         assert.throws(() => nP[name](50), /options must be an object/);
     }
 });

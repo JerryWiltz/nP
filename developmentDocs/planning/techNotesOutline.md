@@ -1,5 +1,5 @@
 # Tech Notes outline
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-15 -->
 
 I would retain the original progression from DC to AC to distributed circuits to active devices. It is an excellent foundation for the Tech Notes.
 
@@ -23,8 +23,8 @@ Each Tech Note should be a self-contained engineering discussion.
 | 2.5 | S-parameters of inductors and capacitors |
 | 2.6 | S-parameters of ideal transformers |
 | 2.7 | S-parameters of multiport junctions |
-| 2.8 | Butterworth low-pass, band-pass, and high-pass filter synthesis (new nP functions needed) |
-| 2.9 | Chebyshev low-pass, band-pass, and high-pass filter synthesis (new nP functions needed) |
+| 2.8 | Chebyshev low-pass, band-pass, and high-pass filter synthesis (new nP functions needed) |
+| 2.9 | Butterworth low-pass, band-pass, and high-pass filter synthesis (new nP functions needed) |
 
 ## 3. Transmission lines and microwave circuits
 

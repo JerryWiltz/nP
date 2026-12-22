@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 
 <head>
@@ -137,7 +137,7 @@
     var l1 = nP.L(5e-9);
     var l2 = nP.L(5e-9);
     var c2 = nP.C(1e-12);
-    var ladderShort = nP.Short();
+    var ladderGround = nP.Ground();
     // Reuse individual parts from the first example, not the idealDivider network.
     // Nodes 40 and 41 join the divider outputs to the combiner inputs.
     // Node 50 joins the combiner output to the ladder input.
@@ -152,7 +152,7 @@
       ['TL4', combinerLowerLine, 111, 41],
       ['L1', l1, 50, 60, 'L1.1 left T4.1', 'L1.2 right L2.1'],
       ['C1', c2, 60, 63, 'junction 60 down C1.1'],
-      ['S1', ladderShort, 63, 'S1.1 up C1.2'],
+      ['G1', ladderGround, 63, 'G1.1 up C1.2'],
       ['L2', l2, 60, 2],
       ['out', 1, 2],
       ['T1', 'T4', 'R1', 'R2', 'alignY']

@@ -1,5 +1,5 @@
 {
-  "modified": "2026-12-04",
+  "modified": "2026-12-19",
   "schemaVersion": 1,
   "constructors": {
     "cascade": "cascade.svg",
@@ -42,6 +42,7 @@
     "Tee5": "tee5.svg",
     "seriesTee": "series-tee.svg",
     "Open": "open.svg",
+    "Ground": "ground.svg",
     "Short": "short.svg",
     "Load": "load.svg",
     "Shift90": "shift-90.svg",

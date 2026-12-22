@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-09-30 -->
+<!-- Modified: 2026-12-19 -->
 <html>
 
 <head>
@@ -34,13 +34,13 @@
             pngBackground: 'white'
         });
 
-        var Short = nP.Short();
+        var ground = nP.Ground();
         var Tee = nP.Tee();
 
         var rParallel = nP.nodal(
             [r, 3, 0],
             [Tee, 3, 1, 2],
-            [Short, 0],
+            [ground, 0],
             ['out', 1, 2]
         );
 

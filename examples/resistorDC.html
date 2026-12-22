@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Modified: 2026-12-10 -->
+<!-- Modified: 2026-12-19 -->
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -38,17 +38,17 @@
         var r2 = nP.R(75);
         var r3 = nP.R(50);
         var v1 = nP.V(1);
-        var short = nP.Short();
+        var ground = nP.Ground();
 
         // Case 1: The voltage source and its ground are present.
         var withSupply = nP.nodal(
             [c1, 6, 8],
             [v1, 8, 9],
-            [short, 9],
+            [ground, 9],
             [r1, 8, 3],
             [r2, 3, 10],
             [r3, 10, 11],
-            [short, 11],
+            [ground, 11],
             [c2, 10, 7],
             ['out', 6, 7],
             {analysis: {dc: true}}
@@ -72,7 +72,7 @@
             [r1, 2, 3],
             [r2, 3, 10],
             [r3, 10, 11],
-            [short, 11],
+            [ground, 11],
             [c2, 10, 7],
             ['out', 6, 7]
         );
