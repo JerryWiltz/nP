@@ -1,2 +1,2 @@
-// Modified: 2026-12-21
-export const version = '0.50.0';
+// Modified: 2026-12-23
+export const version = '0.50.1';

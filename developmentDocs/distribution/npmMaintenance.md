@@ -1,8 +1,8 @@
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 # npm package maintenance
 
 `@jerrywiltz/np` is already published. The current source release version is
-`0.50.0`; confirm registry publication with `npm view @jerrywiltz/np version`.
+`0.50.1`; confirm registry publication with `npm view @jerrywiltz/np version`.
 This note records maintenance and release checks for the package.
 
 ## Published surface
@@ -17,7 +17,7 @@ dist/nP.js         UMD browser bundle and global `nP`
 ```
 
 The `files` field in `package.json` publishes the three `dist/` bundles,
-`README.md`, `CHANGELOG.md`, and `LICENSE`. Development pages, research notes, and the
+`README.md`, `CHANGELOG.md`, `LICENSE`, the `scripts/np-init.js` executable and the HTML, Node.js and website guides under `nP-agents/`. Verify `npx np-init` for each environment from a fresh install of the packed archive. Development pages, research notes, and the
 host-safe plugin bundle are deliberately outside the npm package.
 
 The normal library-release checks are:

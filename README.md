@@ -1,9 +1,9 @@
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 # nP
 
 JavaScript tools for RF and microwave network analysis. Build n-port circuits, draw schematics, calculate S-parameters, model sampled signals, and display results as line charts, tables, or Smith charts. nP runs in browsers and is distributed as ESM, CommonJS, and UMD bundles.
 
-The current version is `0.50.0`. APIs may evolve before a stable release.
+The current version is `0.50.1`. APIs may evolve before a stable release.
 
 ## What's new in nP 0.50.0
 
@@ -16,6 +16,17 @@ See [What's new in nP 0.50.0](https://jerrywiltz.github.io/nP/whats-new-0-50-0.h
 ```sh
 npm install @jerrywiltz/np
 ```
+
+To have a coding assistant write your circuits, choose one guide with nP 0.50.1 or later. For standalone HTML, run the following in your project folder.
+
+```sh
+npx np-init html
+codex
+```
+
+Use `npx np-init nodejs` for Node.js or `npx np-init websites` for an existing site. The command creates `AGENTS.md` and preserves existing files. Start your preferred assistant in the same folder. See [Agentic nPort](https://jerrywiltz.github.io/nP/agentic-nport.html).
+
+An HTML page in the project root can load the installed bundle with `<script src="./node_modules/@jerrywiltz/np/dist/nP.js"></script>`.
 
 For a plain HTML page, download the [browser bundle](https://raw.githubusercontent.com/JerryWiltz/nP/master/dist/nP.js) as `nP.js` and load it with a script tag. The bundle exposes the global `nP` object.
 

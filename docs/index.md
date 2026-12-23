@@ -1,5 +1,5 @@
 ---
-# Modified: 2026-12-21
+# Modified: 2026-12-23
 layout: home
 
 hero:
@@ -58,6 +58,8 @@ features:
 ## Agentic nPort
 
 **Describe your circuit. Let your agent write the nP code.** Give Codex, Claude or another coding assistant a typed request, existing code, or a scanned or hand-drawn schematic. It supplies the nP syntax and writes explicit, readable code with named components and connections.
+
+With nP 0.50.1 or later, run `npx np-init html` after installing the npm package to start a standalone HTML project.
 
 Follow the [Agentic nPort guide](./agentic-nport.md) for environment setup, or choose the instructions below and save them as `AGENTS.md` in your working folder:
 

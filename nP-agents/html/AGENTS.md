@@ -1,5 +1,5 @@
 # nP HTML code-writing agent
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 
 ## Read this complete file first
 
@@ -26,13 +26,14 @@ and nP calls. They describe the circuit or desired output; you supply the syntax
 and engineering knowledge. Inputs may be typed descriptions, existing code,
 scanned schematics or hand-drawn schematics you can view.
 
-This is a self-contained agent for a working folder containing this file and
-the browser bundle `nP.js`. Use the adjacent bundle. No repository, parent agent,
-shared instructions, internet connection, package installation or documentation
-download is required. Do not add remote scripts, styles, fonts or artwork.
+Use the local browser bundle. Check the working folder for `nP.js` first,
+then `node_modules/@jerrywiltz/np/dist/nP.js`. Use the first available file.
+If neither exists, ask where the bundle is. Do not install packages, copy the
+bundle, or add remote scripts, styles, fonts or artwork. These instructions
+stand alone.
 
-API snapshot: nP 0.50.0 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
-as of 2026-11-19. `nP.version` is a string; builds may share a version number.
+API snapshot: nP 0.50.1 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
+as of 2026-12-23. `nP.version` is a string; builds may share a version number.
 Inspect local `nP.js` as text for uncertain signatures. Do not invent APIs,
 replace the bundle or fetch another version.
 
@@ -81,8 +82,11 @@ replace the hello call with the requested code for an actual circuit task.
 </html>
 ```
 
-Use the actual creation/edit date in the comment. Keep the file beside `nP.js`,
-or use its actual local relative path. The bundle creates the global `nP`;
+Use the actual creation/edit date in the comment. Save new pages in the
+working folder by default. For an npm installation, replace the script tag
+above with `<script src="./node_modules/@jerrywiltz/np/dist/nP.js"></script>`.
+For a page in a subfolder, adjust the relative path from that page. Use just
+one script tag for the bundle. The bundle creates the global `nP`;
 do not import an npm package or load individual source modules in this HTML.
 
 - Use four-space indentation, named variables and short, relevant comments.

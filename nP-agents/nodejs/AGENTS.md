@@ -1,5 +1,5 @@
 # nP Node.js code-writing agent
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 
 ## Read this complete file first
 
@@ -42,8 +42,8 @@ or publication.
 
 ## Load nP in Node
 
-API snapshot: nP 0.50.0 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
-as of 2026-11-19. nP.version is a string; builds may share the number while
+API snapshot: nP 0.50.1 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
+as of 2026-12-23. nP.version is a string; builds may share the number while
 exposing different features. An npm release need not contain newer local APIs.
 Inspect local exports/bundle text when uncertain; do not invent APIs or upgrade.
 

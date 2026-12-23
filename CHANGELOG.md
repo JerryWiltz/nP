@@ -1,5 +1,10 @@
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 # Changelog
+
+## 0.50.1 — 2026-12-23
+
+- Ship HTML, Node.js and website coding guides with the npm package. Use `npx np-init html`, `npx np-init nodejs` or `npx np-init websites` to create `AGENTS.md` in the working folder. Existing files are preserved.
+- Teach the HTML guide to locate the installed browser bundle when there is no adjacent `nP.js`.
 
 ## 0.50.0 — 2026-12-21
 

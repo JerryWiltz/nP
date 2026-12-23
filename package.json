@@ -1,7 +1,7 @@
 {
-  "_modified": "2026-12-21",
+  "_modified": "2026-12-23",
   "name": "@jerrywiltz/np",
-  "version": "0.50.0",
+  "version": "0.50.1",
   "main": "./dist/nP.cjs",
   "module": "./dist/nP.esm.js",
   "browser": "./dist/nP.js",
@@ -15,7 +15,14 @@
     "./browser": "./dist/nP.js",
     "./package.json": "./package.json"
   },
+  "bin": {
+    "np-init": "./scripts/np-init.js"
+  },
   "files": [
+    "scripts/np-init.js",
+    "nP-agents/html/AGENTS.md",
+    "nP-agents/nodejs/AGENTS.md",
+    "nP-agents/websites/AGENTS.md",
     "dist/nP.js",
     "dist/nP.esm.js",
     "dist/nP.cjs",

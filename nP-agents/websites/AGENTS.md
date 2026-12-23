@@ -1,5 +1,5 @@
 # nP website code-writing agent
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 
 ## Read this complete file first
 
@@ -40,8 +40,8 @@ commit, publication, deployment or library replacement.
 
 Inspect the target page/component, local assets, scripts and package settings
 as needed. Reuse its framework, loading mechanism and naming/style conventions.
-API snapshot: nP 0.50.0 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
-as of 2026-11-19. nP.version is a string; builds sharing it can differ. Inspect
+API snapshot: nP 0.50.1 with V(), automatic BJT/JFET/MOSFET/MESFET/HEMT/diode bias and drawing descriptions
+as of 2026-12-23. nP.version is a string; builds sharing it can differ. Inspect
 local exports/bundle text for uncertain features; never assume a newer API.
 
 - A classic browser script loading local nP.js creates global nP. Load it once

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-23 -->
 # nPort API Reference
 
 Use this reference to look up signatures, options, units, and returned data. For a first circuit, see [Hello, nPort!](../hello-nport.md) and the [Tutorial](../tutorial.md).
@@ -31,4 +31,4 @@ Signatures put each argument on its own line. Option and return tables list one 
 
 For Node.js, import `@jerrywiltz/np` in an ES module or use `require('@jerrywiltz/np')` in CommonJS. Circuit construction and numerical results work in Node.js. Drawings, charts, and HTML tables use a browser DOM.
 
-This reference covers [nP 0.50.0](../whats-new-0-50-0.md). Check `nP.version` when using an installed package or the Obsidian plugin, which can ship a different build.
+This reference covers nP 0.50.1, which adds [agent setup](../agentic-nport.md#start-with-npm) to the [0.50.0 release](../whats-new-0-50-0.md). Check `nP.version` when using an installed package or the Obsidian plugin, which can ship a different build.

@@ -1,5 +1,5 @@
 # nP agents
-<!-- Modified: 2026-11-24 -->
+<!-- Modified: 2026-12-23 -->
 
 ## Purpose
 
@@ -48,6 +48,10 @@ Do not nest nP calls inside other nP calls. Assign intermediate results to
 variables first. Put each `nodal()` connection on its own line. Favor clear,
 step-by-step code over compressed expressions so the engineer can follow and
 change each step. Preserve the requested measurements and units.
+
+## npm setup
+
+Starting with 0.50.1, install `@jerrywiltz/np` and run `npx np-init html`, `npx np-init nodejs` or `npx np-init websites`. The command copies the selected guide into the current folder as `AGENTS.md`. It leaves existing files untouched. Package upgrades do not update the working copy. The Obsidian guide ships separately through the plugin.
 
 ## Standalone agent files
 

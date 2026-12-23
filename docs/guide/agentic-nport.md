@@ -1,9 +1,31 @@
-<!-- Modified: 2026-11-18 -->
+<!-- Modified: 2026-12-23 -->
 # Agentic nPort
 
 **Describe your circuit. Let your agent write the nP code.** Give Codex, Claude or another coding assistant your requirements, existing code, or a scanned or hand-drawn schematic. The nP agent supplies the library knowledge and writes explicit code with named components, connections and results.
 
-You can work in an ordinary folder outside this repository. Download the instructions for your environment and supply its nP library; no repository checkout is needed.
+You can work in an ordinary folder outside this repository. Use npm or download the instructions and library separately.
+
+## Start with npm
+
+In the folder where you want to write circuits, run these commands with nP 0.50.1 or later.
+
+```sh
+npm install @jerrywiltz/np
+npx np-init html
+codex
+```
+
+The second command creates `AGENTS.md` in the current folder. Choose one environment.
+
+| Command | What the assistant writes |
+| --- | --- |
+| `npx np-init html` | Standalone HTML pages |
+| `npx np-init nodejs` | Node.js scripts |
+| `npx np-init websites` | Code for an existing website |
+
+Start Codex or your preferred coding assistant in that folder and describe your circuit. The assistant must be installed separately. For HTML, the guide uses a neighboring `nP.js` when present. Otherwise a page in the project root loads `./node_modules/@jerrywiltz/np/dist/nP.js`.
+
+Running the same command again leaves a matching guide alone. If your instructions differ, `np-init` stops without replacing them. Use a separate folder or ask your assistant to read the installed guide directly, for example `node_modules/@jerrywiltz/np/nP-agents/html/AGENTS.md`.
 
 ## Choose your environment
 
