@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Modified: 2026-12-10 -->
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transformer hybrid power divider</title>
+  <script src="../dist/nP.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 2rem;
+      color: #202020;
+      background: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    section {
+      margin-top: 2rem;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Transformer hybrid power divider</h1>
+  <p>T1 transforms the 50 Ω input to the 25 Ω center-tap impedance of T2. T2 is the
+    center-tapped autotransformer. Wire junctions connect the 100 Ω isolation resistor
+    across the outputs. All three external ports use a 50 Ω reference.</p>
+
+  <section>
+    <h2>Transformer power-divider schematic</h2>
+    <div id="divider-schematic"></div>
+  </section>
+
+  <section>
+    <h2>Three-port S-parameters at 2 GHz</h2>
+    <p>Reflection and isolation use linear magnitude so an ideal zero stays finite.
+      Transmission uses dB to show the −3.01 dB split.</p>
+    <div id="divider-results"></div>
+  </section>
+
+  <section>
+    <h2>Next test: splitter followed by a combiner</h2>
+    <p>One nodal network contains both transformer arrangements. The two splitter
+      outputs feed the corresponding combiner inputs. From-to route sentences draw the
+      two paths as parallel runs, with an isolation resistor across each pair of branches.</p>
+    <div id="splitter-combiner-schematic"></div>
+    <div id="splitter-combiner-results"></div>
+  </section>
+
+  <script>
+    // Transformer hybrid power divider
+    var g = nP.global;
+    g.fList = [2e9];
+    g.Ro = 50;
+
+    var t1 = nP.trf(Math.sqrt(2));
+    var t2 = nP.trfAuto();
+    var isolationResistor = nP.R(100);
+    var hybridDivider = nP.nodal(
+      ['TR1', t1, 1, 10, 'TR1.2 right TA1.1'],
+      ['TA1', t2, 10, 2, 3, 'TA1.2 up corner right junction 2', 'TA1.3 down corner right junction 3', 'TA1.1 mirror'],
+      ['R1', isolationResistor, 2, 3, 'junction 2 down R1.1', 'junction 3 up R1.2', 'junction 2 right port 2', 'junction 3 right port 3'],
+      ['out', 1, 2, 3]
+    );
+
+    var dividerSchematic = nP.schematic(hybridDivider, {mount: '#divider-schematic'});
+
+    var dividerOut = hybridDivider.out(
+      's11mag', 's21dB', 's31dB', 's22mag', 's33mag', 's23mag'
+    );
+    nP.lineTable({
+      inputTable: [dividerOut],
+      mount: '#divider-results',
+      title: 'Hybrid power divider S-parameters',
+      fontFamily: 'Arial, Helvetica, sans-serif',
+      fontSize: 14
+    });
+
+    // Transformer splitter followed by the same circuit used as a combiner
+    var t3 = nP.trf(Math.sqrt(2));
+    var t4 = nP.trfAuto();
+    var combinerResistor = nP.R(100);
+
+    // Nodes 40 and 41 carry the two tracks and both isolation resistor taps.
+    var splitterCombiner = nP.nodal(
+      ['TR1', t1, 1, 10, 'TR1.2 right TA1.1'],
+      ['TA1', t2, 10, 40, 41,
+        'TA1.2 up corner right corner down TA2.2',
+        'TA1.3 down corner right corner up TA2.3',
+        'TA1.1 mirror'],
+      ['R1', isolationResistor, 40, 41, 'junction 40 down R1.1', 'junction 41 up R1.2'],
+      ['R2', combinerResistor, 40, 41, 'junction 40 down R2.1', 'junction 41 up R2.2'],
+      ['TA2', t4, 110, 40, 41, 'TA2.1 right TR2.2'],
+      ['TR2', t3, 2, 110, 'TR2.1 right port 2', 'TR2.1 mirror'],
+      ['out', 1, 2],
+      ['TA1', 'R1', 'alignY'],
+      ['TA2', 'R2', 'alignY']
+    );
+
+    var splitterCombinerOut = splitterCombiner.out('s11mag', 's21dB', 's12dB', 's22mag');
+    var splitterCombinerSchematic = nP.schematic(splitterCombiner, {
+      mount: '#splitter-combiner-schematic',
+      boxClearance: 80
+    });
+    nP.lineTable({
+      inputTable: [splitterCombinerOut],
+      mount: '#splitter-combiner-results',
+      title: 'Splitter and combiner: two-port S-parameters',
+      fontFamily: 'Arial, Helvetica, sans-serif',
+      fontSize: 14
+    });
+  </script>
+</body>
+
+</html>
