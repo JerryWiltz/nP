@@ -66,17 +66,19 @@
     "eslint": "10.15.0",
     "eslint-linter-browserify": "^10.13.0",
     "globals": "17.14.0",
-    "markdown-it-mathjax3": "^4.3.2",
+    "markdown-it-mathjax3": "5.2.0",
     "mathjs": "15.2.0",
     "playwright": "^1.61.1",
     "rollup": "^4.61.1",
     "vitepress": "^1.6.4"
   },
   "overrides": {
-    "vite": "6.4.5",
+    "vite": "6.4.6",
     "postcss": "8.5.25",
     "nanoid": "3.3.18",
-    "css-what": "8.1.0"
+    "vitepress": {
+      "markdown-it-mathjax3": "$markdown-it-mathjax3"
+    }
   },
   "description": "JavaScript RF and microwave n-port analysis with S-parameters, microstrip models, and SVG visualization",
   "repository": {

@@ -1,7 +1,20 @@
-// Modified: 2026-12-21
+// Modified: 2026-12-23
+import 'markdown-it-mathjax3'
 import { techNoteRewrites, techNoteSidebar } from './techNotes.js'
 import { examples } from './theme/replExamples.js'
 import { publishSchematicGallery, schematicGallery } from './schematicGallery.js'
+
+// The plugin initializes MathJax. Share its stylesheet across the site because
+// Vue escapes the CSS in the plugin's per-equation style elements.
+const math = globalThis.MathJax
+const adaptor = math.startup.adaptor
+
+function renderEquation(tokens, index) {
+    const token = tokens[index]
+    const container = math.tex2svg(token.content, { display: token.block })
+    if (token.block) adaptor.setAttribute(container, 'tabindex', '0')
+    return adaptor.outerHTML(container)
+}
 
 function replSidebarItems(category) {
     return examples.flatMap(example =>
@@ -27,8 +40,13 @@ const config = {
         'tech-notes/index.md': 'tech-notes.md',
         ...techNoteRewrites
     },
+    head: [['style', {}, adaptor.textContent(math.svgStylesheet())]],
     markdown: {
-        math: true
+        math: true,
+        config(md) {
+            md.renderer.rules.math_inline = renderEquation
+            md.renderer.rules.math_block = renderEquation
+        }
     },
 
     // Keep archived material and repository instructions out of the site.
