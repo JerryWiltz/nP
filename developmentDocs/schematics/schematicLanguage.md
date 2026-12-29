@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-21 -->
+<!-- Modified: 2026-12-29 -->
 # Schematic authoring language
 
 This note explains how to describe the wiring and layout of a schematic. The [current input contract](#current-schematic-inputs) covers the accepted inputs. [From-to wire sentences](#from-to-wire-sentences) name both ends of an authored wire. The [shared schematic and analysis input](#proposed-shared-schematic-and-analysis-input) records the separate proposal for passing a drawing object to an analyzer.
@@ -619,7 +619,7 @@ The seven source drawings are in [schematics/symbols](../../schematics/symbols/)
 
 The floating sources have electrical terminal 1 above terminal 2, with 20-unit pins and the same grid, fonts, colors, and rotation rules as the rest of the library. Dependent sources have two drawn output terminals; the model separately identifies the controlling voltage or current. In a concrete drawing, the caption can name that control expression. Reference captions are not numerical model definitions.
 
-Drawing syntax still selects geometry without calling numerical constructors. The separate `nP.V()` implementation in `src/np-nport/src/sources/V.js` returns a two-port nPort with a DC voltage-source descriptor and explicit incremental S/noise rows; its terminal order matches this artwork. `I()`, `VCVS()`, `VCCS()`, `CCVS()` and `CCCS()` remain unimplemented numerical APIs. Future source implementations must describe their DC equations and public terminal/control references explicitly. See [DC analysis](../analysis/dcAnalysis.md) and [Dependent sources and a MESFET model](../planning/dependentSourcesAndMesfet.md).
+Drawing syntax still selects geometry without calling numerical constructors. The separate `nP.V()` implementation in `src/np-nport/src/sources/V.js` returns a two-port nPort with a DC voltage-source descriptor and explicit incremental S/noise rows; its terminal order matches this artwork. `I()`, `VCVS()`, `VCCS()`, `CCVS()` and `CCCS()` remain unimplemented numerical APIs. Future source implementations must describe their DC equations and public terminal/control references explicitly. See [DC analysis](../analysis/dcAnalysis.md).
 
 ## Validation and errors
 

@@ -1,4 +1,4 @@
-<!-- Modified: 2026-11-22 -->
+<!-- Modified: 2026-12-29 -->
 # Symbolic equation and dimension audit
 
 Run `npm run check:equations` from the repository root. The command reports
@@ -99,8 +99,7 @@ at zero; those now pass.
    voltage about 4.09 V. This is an extreme internal-junction condition, not an
    ordinary terminal bias or a claim of physically useful high-current behavior.
 
-The legacy diode equations remain unchanged. `diode1N4148()` is scheduled for
-[removal in 0.50.0](../planning/deviceModelsAndCircuitShapesTodo.md#version-0500-remove-the-legacy-diode);
+The legacy diode equations remain unchanged. `diode1N4148()` remains exported in 0.50.1. Its removal is pending.
 `D()` remains the supported SPICE diode constructor. The audit continues to
 report the three legacy derivative failures rather than accepting them as
 expected results.

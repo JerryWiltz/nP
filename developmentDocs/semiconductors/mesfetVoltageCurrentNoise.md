@@ -1,13 +1,11 @@
-<!-- Modified: 2026-11-21 -->
+<!-- Modified: 2026-12-29 -->
 # Floating MESFET voltage/current model and noise
 
 This note describes a possible frequency-domain voltage/current (modified nodal analysis, or MNA) model for a three-terminal MESFET. It is separate from the existing wave-based `nP.nodal()` solver. The model is floating: gate, drain, and source are all terminals, and none is implicitly ground.
 
-The [dependent-source architecture note](../planning/dependentSourcesAndMesfet.md) explains why this solver belongs inside a device constructor and how its external result joins the nP workflow.
-
 ## Why use a separate solver?
 
-The present n-port interconnection method works with incident and reflected waves, as described in the [architecture note](../planning/dependentSourcesAndMesfet.md). A transistor model is naturally specified by node voltages, branch currents, controlled sources, and parasitic elements. A voltage/current solver can assemble those equations directly and later convert the solved terminal behavior into S-parameters.
+The present n-port interconnection method works with incident and reflected waves. A transistor model is naturally specified by node voltages, branch currents, controlled sources, and parasitic elements. A voltage/current solver can assemble those equations directly and later convert the solved terminal behavior into S-parameters.
 
 ## Floating small-signal model
 

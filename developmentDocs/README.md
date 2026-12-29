@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-14 -->
+<!-- Modified: 2026-12-29 -->
 # nP Development Documentation
 
 This directory contains internal engineering knowledge for developing nP. It records RF mathematics, equation-to-code translations, implementation decisions, data contracts, assumptions, units, references, and worked examples.
@@ -29,13 +29,12 @@ raw research → development documentation → AGENTS rules → source code and 
 | [Signals](signals/README.md) | Modulation, demodulation, waveform grids and time-domain analysis. |
 | [Charts](charts/README.md) | Plotting, tables and display options. |
 | [Distribution](distribution/README.md) | npm packaging, restricted plugin bundles and Obsidian integration. |
-| [Planning](planning/README.md) | Proposed capabilities, implementation plans and remaining work. |
+| Planning | `planning/roadmap.md` lists outstanding work, deferred features and unwritten Tech Notes. |
 
 ## Starting points
 
 - [Constructor catalog](components/constructorCatalog.md): public API signatures and defaults.
 - [Semiconductor sources of truth](semiconductors/semiconductorSources.md): equation, parameter and validation provenance.
 - [DC analysis](analysis/dcAnalysis.md): shared network bias solving and RF handoff.
-- [Device and circuit-shape to-do list](planning/deviceModelsAndCircuitShapesTodo.md): implementation status and next work.
 
 Keep detailed notes in the matching topic folder and link them from its README. Keep the root as the navigation entry point.

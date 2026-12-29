@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-23 -->
+<!-- Modified: 2026-12-29 -->
 # npm package maintenance
 
 `@jerrywiltz/np` is already published. The current source release version is
@@ -54,31 +54,3 @@ data without mounting a drawing. Host-side chart and `schematic()` exports remai
 DOM-capable; the bundle is not a sandbox and is not entirely DOM-free. See
 [the plugin bundle audit](pluginBundleAudit.md) for the 0.49.0 exports, worker
 checks, remaining browser capabilities, and the separate plugin integration work.
-
-## Maintenance backlog
-
-### Explicit import extensions
-
-Source files currently use extensionless relative imports, for example:
-
-```js
-import { complex } from './complex';
-```
-
-Converting them to explicit `.js` imports could make plain Node ESM use more
-standard. Treat this as a separate mechanical change. Afterward, check
-whether `scripts/extensionless-loader.mjs` is still needed, then run the test,
-build, and browser checks.
-
-### Lightweight linting
-
-ESLint could be introduced for `src/` and `test/` with a correctness-focused
-configuration. Exclude `dist/`, `node_modules/`, `docs/_archive/`, and raw
-technical material. Do not begin by enforcing formatting or replacing the
-repository's established `var` style.
-
-### Package metadata
-
-Review `main`, `module`, `browser`, `exports`, and `files` when the public
-distribution changes. Keep the npm package, browser bundle, and plugin bundle
-roles explicit so a release cannot accidentally omit one of them.

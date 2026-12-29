@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Modified: 2026-12-29 -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>1.23 GHz Chebyshev low-pass filter</title>
+    <script src="./nP.js"></script>
+</head>
+<body>
+    <script>
+        // #region filter-and-ripple
+        var passHz = 1.23e9;
+        var stopHz = 2.46e9;
+        var rippleDb = 0.123;
+        var rejectionDb = 78.9;
+        var ohms = 50;
+
+        var order = nP.chebyLPNsec(passHz, stopHz, rippleDb, rejectionDb);
+        if (order % 2 === 0) order += 1;
+
+        var prototype = nP.chebyLPgk(order, rippleDb);
+        var values = nP.chebyLPLCs(prototype, passHz, ohms);
+
+        var fullSweep = nP.global.fGen(0, 3.075e9, 201);
+        var passbandSweep = nP.global.fGen(0, passHz, 201);
+        nP.global.fList = fullSweep.concat(passbandSweep);
+
+        var c1 = nP.C(values[1]);
+        var l1 = nP.L(values[2]);
+        var c2 = nP.C(values[3]);
+        var l2 = nP.L(values[4]);
+        var c3 = nP.C(values[5]);
+        var l3 = nP.L(values[6]);
+        var c4 = nP.C(values[7]);
+        var l4 = nP.L(values[8]);
+        var c5 = nP.C(values[9]);
+        var ground = nP.Ground();
+        var filter = nP.nodal(
+            ['L1', l1, 1, 2, 'L1.1 left port 1', 'L1.2 right L2.1'],
+            ['L2', l2, 2, 3, 'L2.2 right L3.1'],
+            ['L3', l3, 3, 4, 'L3.2 right L4.1'],
+            ['L4', l4, 4, 5, 'L4.2 right port 2'],
+            ['C1', c1, 1, 6, 'junction 1 down C1.1', 'C1.2 down G1.1'],
+            ['C2', c2, 2, 7, 'junction 2 down C2.1', 'C2.2 down G2.1'],
+            ['C3', c3, 3, 8, 'junction 3 down C3.1', 'C3.2 down G3.1'],
+            ['C4', c4, 4, 9, 'junction 4 down C4.1', 'C4.2 down G4.1'],
+            ['C5', c5, 5, 10, 'junction 5 down C5.1', 'C5.2 down G5.1'],
+            ['G1', ground, 6],
+            ['G2', ground, 7],
+            ['G3', ground, 8],
+            ['G4', ground, 9],
+            ['G5', ground, 10],
+            ['out', 1, 5]
+        );
+
+        // Keep the header row for each chart.
+        var s21 = filter.out('s21dB');
+        var response = s21.slice(0, fullSweep.length + 1);
+        var ripple = [s21[0]].concat(s21.slice(fullSweep.length + 1));
+
+        nP.schematic(filter);
+        nP.lineChart({
+            inputTable: [response],
+            title: 'Chebyshev low-pass filter',
+            metricPrefix: 'giga',
+            xAxisTitle: 'Frequency (GHz)',
+            yAxisTitle: 'S21 (dB)'
+        });
+
+        // Second plot: passband ripple from DC to 1.23 GHz.
+        nP.lineChart({
+            inputTable: [ripple],
+            title: 'Passband ripple',
+            metricPrefix: 'giga',
+            xAxisTitle: 'Frequency (GHz)',
+            yAxisTitle: 'S21 (dB)',
+            yRange: [-0.14, 0.01]
+        });
+        // #endregion filter-and-ripple
+    </script>
+</body>
+</html>
