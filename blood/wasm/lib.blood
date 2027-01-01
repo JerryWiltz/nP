@@ -1,0 +1,45 @@
+// Modified: 2026-12-31
+namespace npwasm
+
+/// Multiply two Cartesian pairs and store the result in the first pair.
+@export("complex_mul")
+pub fn complex_mul(mut values: [f64]) -> i32 {
+    if values.len() != 4 { return 1 }
+    let a = complex.Complex.new(values[0], values[1])
+    let b = complex.Complex.new(values[2], values[3])
+    let result = a.mul(b)
+    values[0] = result.x
+    values[1] = result.y
+    0
+}
+
+priv fn invert(n: u64, mut values: [f64]) fails { matrix.Error } {
+    if n == 0 || values.len() % 2 != 0 || values.len() / 2 != n * n { fail .InvalidShape }
+    let entries = Vec.with_capacity<complex.Complex>(n * n)
+    for i in 0..(n * n) {
+        entries.push(complex.Complex.new(values[2 * i], values[2 * i + 1]))
+    }
+    let a = matrix.Matrix.new(n, n, move entries)?
+    let inverse = a.invert()?
+    for row in 0..n {
+        for col in 0..n {
+            let z = inverse.get(row, col)?
+            let i = 2 * (row * n + col)
+            values[i] = z.x
+            values[i + 1] = z.y
+        }
+    }
+}
+
+/// Invert a square matrix of interleaved real and imaginary components.
+@export("matrix_invert")
+pub fn matrix_invert(n: u32, mut values: [f64]) -> i32 {
+    try {
+        invert(n.to_u64(), mut values)?
+        0
+    } catch {
+        matrix.Error.Singular => 2,
+        matrix.Error.NonFinite => 3,
+        matrix.Error.InvalidShape | matrix.Error.NotSquare | matrix.Error.DimensionMismatch | matrix.Error.OutOfBounds => 1,
+    }
+}

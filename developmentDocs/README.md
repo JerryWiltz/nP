@@ -1,4 +1,4 @@
-<!-- Modified: 2026-12-29 -->
+<!-- Modified: 2026-12-31 -->
 # nP Development Documentation
 
 This directory contains internal engineering knowledge for developing nP. It records RF mathematics, equation-to-code translations, implementation decisions, data contracts, assumptions, units, references, and worked examples.
@@ -29,7 +29,7 @@ raw research → development documentation → AGENTS rules → source code and 
 | [Signals](signals/README.md) | Modulation, demodulation, waveform grids and time-domain analysis. |
 | [Charts](charts/README.md) | Plotting, tables and display options. |
 | [Distribution](distribution/README.md) | npm packaging, restricted plugin bundles and Obsidian integration. |
-| Planning | `planning/roadmap.md` lists outstanding work, deferred features and unwritten Tech Notes. |
+| Planning | [Roadmap](planning/roadmap.md) and [Blood library development plan](planning/bloodLibraries.md). |
 
 ## Starting points
 

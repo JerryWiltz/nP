@@ -1,0 +1,82 @@
+// Modified: 2026-12-31
+namespace complex
+
+priv fn close(actual: f64, expected: f64) {
+    assert (actual - expected).abs() <= 1.0e-12 * std.f64.max(1.0, expected.abs())
+}
+
+priv fn check_parts(z: Complex, x: f64, y: f64) {
+    close(z.x, x)
+    close(z.y, y)
+}
+
+test "Cartesian arithmetic and independent copies" {
+    let a = Complex.new(1.0, 2.0)
+    let b = Complex.new(3.0, 4.0)
+    check_parts(a.add(b), 4.0, 6.0)
+    check_parts(b.sub(a), 2.0, 2.0)
+    check_parts(a.mul(b), -5.0, 10.0)
+    check_parts(a.mul(b).div(b)?, 1.0, 2.0)
+    check_parts(b.neg(), -3.0, -4.0)
+    check_parts(b.conj(), 3.0, -4.0)
+    check_parts(b.inv()?, 0.12, -0.16)
+    check_parts(b.mul(b.inv()?), 1.0, 0.0)
+    let other = b
+    other.x = 10.0
+    other.y = 11.0
+    check_parts(other, 10.0, 11.0)
+    check_parts(b, 3.0, 4.0)
+}
+
+test "polar conversion and nP decibels" {
+    let z = Complex.new(3.0, 4.0)
+    assert z.mag() == 5.0
+    close(z.phase(), 0.9272952180016122)
+    close(z.ang(), 53.13010235415598)
+    check_parts(Complex.from_polar(z.mag(), z.phase()), 3.0, 4.0)
+    close(Complex.new(-1.0, -1.0).ang(), -135.0)
+    close(z.mag10_db(), 6.989700043360188)
+    close(z.mag20_db(), 13.979400086720377)
+}
+
+test "hyperbolic functions match nP" {
+    let z = Complex.new(1.0, 2.0)
+    check_parts(z.sinh(), -0.4890562590412937, 1.4031192506220405)
+    check_parts(z.cosh(), -0.64214812471552, 1.0686074213827783)
+}
+
+priv fn check_scale(size: f64) fails { DivisionByZero } {
+    let z = Complex.new(size, size)
+    check_parts(z.div(z)?, 1.0, 0.0)
+    close(z.mag() / size, 1.4142135623730951)
+    let r = z.inv()?
+    check_parts(Complex.new(r.x * size, r.y * size), 0.5, -0.5)
+}
+
+test "division and magnitude across scales" {
+    check_scale(1.0e200)?
+    check_scale(1.0e-200)?
+    check_scale(1.0e308)?
+    let tiny = std.f64.from_bits(1)
+    let z = Complex.new(tiny, tiny)
+    check_parts(Complex.new(3.0 * tiny, 0.0).div(z)?, 1.5, -1.5)
+    check_parts(z.div(z)?, 1.0, 0.0)
+}
+
+priv fn check_nan(z: Complex) {
+    assert z.x.is_nan() && z.y.is_nan()
+}
+
+test "zero and nonfinite inputs" {
+    let zero = Complex.new(0.0, 0.0)
+    let one = Complex.new(1.0, 0.0)
+    assert Complex.new(std.f64.NAN, 0.0).mag().is_nan()
+    assert zero.phase() == 0.0
+    assert zero.mag20_db() == std.f64.NEG_INFINITY
+    assert (try zero.inv()).is_err()
+    assert (try one.div(zero)).is_err()
+    assert (try one.div(Complex.new(-0.0, 0.0))).is_err()
+    check_parts(zero.div(one)?, 0.0, 0.0)
+    check_nan(one.div(Complex.new(std.f64.NAN, 0.0))?)
+    check_nan(Complex.new(0.0, std.f64.INFINITY).div(one)?)
+}

@@ -1,0 +1,6 @@
+// Modified: 2026-12-31
+Package {
+    name: "matrix"
+    version: "0.1.0"
+    deps: [Dep { name: "complex" }]
+}

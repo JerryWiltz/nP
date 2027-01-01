@@ -1,5 +1,5 @@
 # nP HTML code-writing agent
-<!-- Modified: 2026-12-23 -->
+<!-- Modified: 2026-12-31 -->
 
 ## Read this complete file first
 
@@ -216,6 +216,11 @@ S-parameters and positive real forward gain. Do not invent measured data.
 ## Network construction and terminal rules
 
 ### Request analyses when building the network
+
+Keep `nP.nodal()` synchronous. Bundles with embedded WebAssembly use it
+automatically for RF connection matrix inversion when the host permits it.
+JavaScript remains available as a fallback. No separate Wasm file, loader,
+network request or security policy change is needed.
 
 Both `nP.nodal(...rows, options)` and `nP.cascade(stage1, stage2, options)`
 take an optional trailing options object. A packed list of nodal rows is also

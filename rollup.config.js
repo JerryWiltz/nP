@@ -1,5 +1,6 @@
-// Modified: 2026-07-13
+// Modified: 2026-12-31
 import resolve from '@rollup/plugin-node-resolve';
+import embedNodalWasm from './scripts/embed-nodal-wasm.mjs';
 
 export default {
 	input: 'src/index.js',   // Updated path after moving index.js into src/
@@ -21,6 +22,7 @@ export default {
 		}
 	],
 	plugins: [
+		embedNodalWasm(),
 		resolve()
 	]
 }

@@ -1,0 +1,9 @@
+namespace nport
+
+pub fn greet() -> str {
+    "hello from nport\n"
+}
+
+test "greets" {
+    assert greet() == "hello from nport\n"
+}

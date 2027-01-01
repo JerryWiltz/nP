@@ -1,0 +1,7 @@
+// Modified: 2026-12-31
+Package {
+    name: "npwasm"
+    version: "0.1.0"
+    deps: [Dep { name: "complex" }, Dep { name: "matrix" }]
+    ffi: Ffi { symbols: ["complex_mul", "matrix_invert"] }
+}

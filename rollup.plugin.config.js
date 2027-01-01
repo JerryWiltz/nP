@@ -1,5 +1,6 @@
-// Modified: 2026-07-22
+// Modified: 2026-12-31
 import resolve from '@rollup/plugin-node-resolve';
+import embedNodalWasm from './scripts/embed-nodal-wasm.mjs';
 
 const trimTrailingWhitespace = {
 	name: 'trim-trailing-whitespace',
@@ -15,6 +16,7 @@ export default {
 		format: 'es'
 	},
 	plugins: [
+		embedNodalWasm(),
 		resolve(),
 		trimTrailingWhitespace
 	]

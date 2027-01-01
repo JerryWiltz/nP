@@ -1,5 +1,5 @@
 # AGENTS.md
-<!-- Modified: 2026-12-16 -->
+<!-- Modified: 2026-12-31 -->
 
 Instructions for `/home/jerrywiltz/cad-development/nP`. Use current source and tests for API behavior; keep detailed engineering explanations in `developmentDocs/`.
 
@@ -50,6 +50,7 @@ Treat these as user-message shorthands when they reach the agent as text; they a
 - Use [validate-device-model](.agents/skills/validate-device-model/SKILL.md) for semiconductor equation, parameter, simulator and measured-data accuracy investigations.
 - Use [develop-schematics](.agents/skills/develop-schematics/SKILL.md) for canonical symbols, reusable circuit shapes, static schematics and shared layout/rendering work.
 - Use [maintain-np-agents](.agents/skills/maintain-np-agents/SKILL.md) for shipped environment-guide maintenance and managed-copy synchronization.
+- Use [blood](.agents/skills/blood/SKILL.md) for Blood library development, testing and compiler diagnostics under `blood/`. Invoke it explicitly with `$blood`.
 - Use [check-javascript](.agents/skills/check-javascript/SKILL.md) for JavaScript correctness audits and requested bug fixes. Audits remain read-only unless fixes are requested. Invoke any skill with `$` followed by its name; all preserve the applicable task scope and authorization.
 
 ## Shipped nP agents

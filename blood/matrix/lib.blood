@@ -1,0 +1,187 @@
+// Modified: 2026-12-31
+namespace matrix
+
+@derive(Copy)
+pub enum Error { InvalidShape, OutOfBounds, DimensionMismatch, NotSquare, Singular, NonFinite }
+
+/// Dense complex matrix with zero-based row-major indexing.
+pub struct Matrix {
+    priv height: u64,
+    priv width: u64,
+    priv data: Vec<complex.Complex>
+}
+
+priv fn count(rows: u64, cols: u64) -> u64 fails { Error } {
+    if rows == 0 || cols == 0 || rows > (std.u64.MAX / 16) / cols {
+        fail .InvalidShape
+    }
+    rows * cols
+}
+
+/// Take ownership of exactly rows * cols complex entries.
+pub fn Matrix.new(rows: u64, cols: u64, move data: Vec<complex.Complex>) -> Matrix fails { Error } {
+    if count(rows, cols)? != data.len() { fail .InvalidShape }
+    Matrix { height: rows, width: cols, data: move data }
+}
+
+pub fn Matrix.zeros(rows: u64, cols: u64) -> Matrix fails { Error } {
+    let data = Vec.filled(count(rows, cols)?, complex.Complex.new(0.0, 0.0))
+    Matrix { height: rows, width: cols, data: move data }
+}
+
+pub fn Matrix.identity(n: u64) -> Matrix fails { Error } {
+    let result = Matrix.zeros(n, n)?
+    for i in 0..n {
+        result.data[i * n + i] = complex.Complex.new(1.0, 0.0)
+    }
+    result
+}
+
+pub fn Matrix.rows(a: Matrix) -> u64 { a.height }
+pub fn Matrix.cols(a: Matrix) -> u64 { a.width }
+
+priv fn Matrix.index(a: Matrix, row: u64, col: u64) -> u64 fails { Error } {
+    if row >= a.height || col >= a.width { fail .OutOfBounds }
+    row * a.width + col
+}
+
+pub fn Matrix.get(a: Matrix, row: u64, col: u64) -> complex.Complex fails { Error } {
+    a.data[a.index(row, col)?]
+}
+
+pub fn Matrix.set(mut a: Matrix, row: u64, col: u64, value: complex.Complex) fails { Error } {
+    let i = a.index(row, col)?
+    a.data[i] = value
+}
+
+pub fn Matrix.add(a: Matrix, b: Matrix) -> Matrix fails { Error } {
+    if a.height != b.height || a.width != b.width { fail .DimensionMismatch }
+    let result = a.clone()
+    for i in 0..a.data.len() {
+        result.data[i] = a.data[i].add(b.data[i])
+    }
+    result
+}
+
+pub fn Matrix.sub(a: Matrix, b: Matrix) -> Matrix fails { Error } {
+    if a.height != b.height || a.width != b.width { fail .DimensionMismatch }
+    let result = a.clone()
+    for i in 0..a.data.len() {
+        result.data[i] = a.data[i].sub(b.data[i])
+    }
+    result
+}
+
+/// Accumulate contiguous rows of b into each output row.
+pub fn Matrix.mul(a: Matrix, b: Matrix) -> Matrix fails { Error } {
+    if a.width != b.height { fail .DimensionMismatch }
+    let result = Matrix.zeros(a.height, b.width)?
+    for i in 0..a.height {
+        for k in 0..a.width {
+            let x = a.data[i * a.width + k]
+            for j in 0..b.width {
+                let p = i * b.width + j
+                result.data[p] = result.data[p].add(x.mul(b.data[k * b.width + j]))
+            }
+        }
+    }
+    result
+}
+
+priv fn transpose_entries(a: Matrix, conjugate: bool) -> Matrix {
+    let result = a.clone()
+    result.height = a.width
+    result.width = a.height
+    for i in 0..a.height {
+        for j in 0..a.width {
+            let z = a.data[i * a.width + j]
+            result.data[j * a.height + i] = if conjugate { z.conj() } else { z }
+        }
+    }
+    result
+}
+
+pub fn Matrix.transpose(a: Matrix) -> Matrix { transpose_entries(a, false) }
+
+/// Conjugate transpose, equivalent to JavaScript transposeCplx().
+pub fn Matrix.adjoint(a: Matrix) -> Matrix { transpose_entries(a, true) }
+
+priv fn finite(z: complex.Complex) -> complex.Complex fails { Error } {
+    if !z.x.is_finite() || !z.y.is_finite() { fail .NonFinite }
+    z
+}
+
+priv fn swap_rows(mut a: Matrix, i: u64, j: u64) {
+    for col in 0..a.width {
+        a.data.swap(i * a.width + col, j * a.width + col)
+    }
+}
+
+priv fn eliminate(mut a: Matrix, row: u64, pivot: u64, start: u64, factor: complex.Complex) {
+    for j in start..a.width {
+        let index = row * a.width + j
+        let term = factor.mul(a.data[pivot * a.width + j])
+        a.data[index] = a.data[index].sub(term)
+    }
+}
+
+priv fn quotient(x: complex.Complex, y: complex.Complex) -> complex.Complex fails { Error } {
+    let z = x.div(y) catch { complex.DivisionByZero {} => fail .Singular }
+    finite(z)?
+}
+
+// Partial pivoting. Each elimination factor serves all right-hand sides.
+priv fn solve_owned(move a: Matrix, move rhs: Matrix) -> Matrix fails { Error } {
+    let n = a.height
+    for k in 0..n {
+        let pivot = k
+        let best: f64 = 0.0
+        for i in k..n {
+            let magnitude = finite(a.data[i * n + k])?.mag()
+            if magnitude > best {
+                best = magnitude
+                pivot = i
+            }
+        }
+        if best == 0.0 { fail .Singular }
+        if pivot != k {
+            swap_rows(mut a, k, pivot)
+            swap_rows(mut rhs, k, pivot)
+        }
+        let diagonal = a.data[k * n + k]
+        for i in (k + 1)..n {
+            let entry = a.data[i * n + k]
+            if entry.x == 0.0 && entry.y == 0.0 { continue }
+            let factor = quotient(entry, diagonal)?
+            eliminate(mut a, i, k, k + 1, factor)
+            eliminate(mut rhs, i, k, 0, factor)
+        }
+    }
+
+    // Overwrite each RHS with its solution from the last row upwards.
+    for offset in 0..n {
+        let i = n - 1 - offset
+        for k in (i + 1)..n {
+            let coefficient = a.data[i * n + k]
+            eliminate(mut rhs, i, k, 0, coefficient)
+        }
+        for j in 0..rhs.width {
+            let p = i * rhs.width + j
+            rhs.data[p] = quotient(rhs.data[p], a.data[i * n + i])?
+        }
+    }
+    rhs
+}
+
+/// Solve A X = B without modifying either input.
+pub fn Matrix.solve(a: Matrix, b: Matrix) -> Matrix fails { Error } {
+    if a.height != a.width { fail .NotSquare }
+    if b.height != a.height { fail .DimensionMismatch }
+    solve_owned(a.clone(), b.clone())?
+}
+
+/// Solve against all columns of the identity in one elimination.
+pub fn Matrix.invert(a: Matrix) -> Matrix fails { Error } {
+    if a.height != a.width { fail .NotSquare }
+    solve_owned(a.clone(), Matrix.identity(a.height)?)?
+}

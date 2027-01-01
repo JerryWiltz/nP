@@ -1,6 +1,7 @@
-// Modified: 2026-12-13
+// Modified: 2026-12-31
 import {complex} from '../../../np-math/src/complex';
 import {dim, matrix} from '../../../np-math/src/matrix';
+import {wasmInverse} from './nodalWasm';
 
 // Gupta's W = Gamma - S. A link between terminals of the same component
 // contributes inside its S block, just as a link between two components does.
@@ -19,7 +20,7 @@ export function inverseConnection(connectionMap, rows, frequency) {
         }
         offset += ports;
     }
-    const inverse = matrix(W).invertCplx().m;
+    const inverse = wasmInverse(W) ?? matrix(W).invertCplx().m;
     if (inverse.some(row => row.some(z => !Number.isFinite(z.x) || !Number.isFinite(z.y)))) {
         throw new RangeError('Singular or nonfinite RF connection matrix at ' + frequency + ' Hz. Check for isolated or resonant loops.');
     }

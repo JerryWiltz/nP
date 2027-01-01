@@ -1,0 +1,106 @@
+// Modified: 2026-12-31
+namespace complex
+
+/// Cartesian value x + iy.
+@derive(Copy)
+pub struct Complex { pub x: f64, pub y: f64 }
+
+pub fn Complex.new(x: f64, y: f64) -> Complex {
+    Complex { x: x, y: y }
+}
+
+pub fn Complex.from_polar(radius: f64, radians: f64) -> Complex {
+    let (s, c) = std.f64.sin_cos(radians)
+    Complex.new(radius * c, radius * s)
+}
+
+pub fn Complex.add(a: Complex, b: Complex) -> Complex {
+    Complex.new(a.x + b.x, a.y + b.y)
+}
+
+pub fn Complex.sub(a: Complex, b: Complex) -> Complex {
+    Complex.new(a.x - b.x, a.y - b.y)
+}
+
+pub fn Complex.neg(z: Complex) -> Complex {
+    Complex.new(-z.x, -z.y)
+}
+
+pub fn Complex.conj(z: Complex) -> Complex {
+    Complex.new(z.x, -z.y)
+}
+
+pub fn Complex.mul(a: Complex, b: Complex) -> Complex {
+    Complex.new(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
+}
+
+/// Both components of the divisor are zero.
+@derive(Copy)
+pub struct DivisionByZero {}
+
+/// Divide by b. Nonfinite inputs yield two NaNs unless b is zero.
+pub fn Complex.div(a: Complex, b: Complex) -> Complex fails { DivisionByZero } {
+    if b.x == 0.0 && b.y == 0.0 { fail DivisionByZero {} }
+    let scale = std.f64.max(b.x.abs(), b.y.abs())
+    if !a.x.is_finite() || !a.y.is_finite() ||
+        !b.x.is_finite() || !b.y.is_finite() {
+        return Complex.new(std.f64.NAN, std.f64.NAN)
+    }
+    // Normalize before squaring so the denominator stays in [1, 2].
+    let u = b.x / scale
+    let v = b.y / scale
+    let d = u * u + v * v
+    let peak = std.f64.max(a.x.abs(), a.y.abs())
+    // Scale tiny numerators up before products can round to zero.
+    // Halve very large ones to leave room for the sum of two products.
+    let (x, y, divisor, restore): (f64, f64, f64, f64) = if scale < 1.0 && peak <= (std.f64.MAX / 2.0) * scale {
+        (a.x / scale, a.y / scale, 1.0, 1.0)
+    } else if peak > std.f64.MAX / 2.0 {
+        (a.x * 0.5, a.y * 0.5, scale, 2.0)
+    } else {
+        (a.x, a.y, scale, 1.0)
+    }
+    let real = (x * u + y * v) / d
+    let imag = (y * u - x * v) / d
+    Complex.new(real / divisor * restore, imag / divisor * restore)
+}
+
+/// Return 1/z, propagating DivisionByZero for zero.
+pub fn Complex.inv(z: Complex) -> Complex fails { DivisionByZero } {
+    Complex.new(1.0, 0.0).div(z)?
+}
+
+/// Magnitude is never negative. A NaN input can produce NaN.
+pub fn Complex.mag(z: Complex) -> f64
+    ensures { r => !(r < 0.0) }
+{
+    std.f64.hypot(z.x, z.y)
+}
+
+/// Principal phase in radians, including atan2 signed-zero conventions.
+pub fn Complex.phase(z: Complex) -> f64 {
+    std.f64.atan2(z.y, z.x)
+}
+
+/// nP angle in degrees.
+pub fn Complex.ang(z: Complex) -> f64 {
+    z.phase() * (180.0 / std.f64.PI)
+}
+
+pub fn Complex.mag10_db(z: Complex) -> f64 {
+    10.0 * z.mag().log10()
+}
+
+pub fn Complex.mag20_db(z: Complex) -> f64 {
+    20.0 * z.mag().log10()
+}
+
+pub fn Complex.sinh(z: Complex) -> Complex {
+    let (s, c) = std.f64.sin_cos(z.y)
+    Complex.new(z.x.sinh() * c, z.x.cosh() * s)
+}
+
+pub fn Complex.cosh(z: Complex) -> Complex {
+    let (s, c) = std.f64.sin_cos(z.y)
+    Complex.new(z.x.cosh() * c, z.x.sinh() * s)
+}

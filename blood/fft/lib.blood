@@ -1,0 +1,9 @@
+namespace fft
+
+pub fn greet() -> str {
+    "hello from fft\n"
+}
+
+test "greets" {
+    assert greet() == "hello from fft\n"
+}

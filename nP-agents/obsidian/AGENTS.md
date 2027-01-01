@@ -1,5 +1,5 @@
 # nP Obsidian code-writing agent
-<!-- Modified: 2026-12-20 -->
+<!-- Modified: 2026-12-31 -->
 
 ## Read this complete file first
 
@@ -228,6 +228,10 @@ Obsidian worker lacks this API. Use only the network and output methods
 available in the installed plugin. The standalone DC port-voltage request
 `{analysis: {dc: {port: 1, voltage: 75}}}` and the closed-circuit `['out']`
 row also require a newer runtime.
+
+Keep `nP.nodal()` synchronous. Standalone builds can accelerate RF inversion
+with embedded WebAssembly and fall back to JavaScript. The pinned worker
+uses JavaScript. Do not add module loaders or external files to notes.
 
 Use `nP.nodal(...)` for explicit wiring, branches and multiport networks.
 Current standalone bundles accept named rows such as `['R1', r1, 1, 2]` to fix
