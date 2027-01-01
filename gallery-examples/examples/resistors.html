@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Modified: 2026-12-04 -->
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>75 Ω resistor circuits</title>
+    <script src="../dist/nP.js"></script>
+</head>
+
+<body>
+    <h1>75 Ω resistor circuits</h1>
+    <h2>One-port resistor terminated in a short</h2>
+    <script>
+        nP.global.fList = [1e9];
+
+        var r1 = nP.R(75);
+        var s1 = nP.Short();
+
+        var network = nP.nodal(
+            ['R1', r1, 1, 2, 'R1.1 left port 1', 'R1.2 right S1.1'],
+            ['S1', s1, 2],
+            ['out', 1],
+            { analysis: { dc: { port: 1, voltage: 75 } } }
+        );
+
+        var drawing = nP.schematic(network);
+        var result = network.out('v12', 'i1', { component: r1, label: 'R1' });
+        nP.lineTable({ inputTable: [result], title: 'Resistor DC voltage and current', metricPrefix: 'none' });
+    </script>
+
+    <h2>Closed loop with a 75 V source</h2>
+    <script>
+        nP.global.fList = [1e9];
+
+        var v1 = nP.V(75);
+        var r2 = nP.R(75);
+
+        var loop = nP.nodal(
+            ['V1', v1, 1, 2, 'V1.1 up corner right R2.1'],
+            ['R2', r2, 1, 2, 'R2.2 right corner down corner left corner up V1.2'],
+            ['out'],
+            { analysis: { dc: true } }
+        );
+
+        var loopDrawing = nP.schematic(loop);
+        var loopResult = loop.out('v12', 'i1', { component: r2, label: 'R2' });
+        nP.lineTable({ inputTable: [loopResult], title: 'Closed-loop DC voltage and current', metricPrefix: 'none' });
+    </script>
+
+    <h2>75 V DC applied to Port 1 of the cascade</h2>
+    <script>
+        nP.global.fList = [1e9];
+
+        var seriesResistor = nP.R(75);
+        var shortTermination = nP.Short();
+
+        var seriesCascade = nP.cascade(
+            seriesResistor,
+            shortTermination,
+            { analysis: { dc: { port: 1, voltage: 75 } } }
+        );
+
+        var seriesDrawing = nP.schematic(seriesCascade);
+        var seriesResult = seriesCascade.out('v12', 'i1', { component: seriesResistor, label: 'R1' });
+        nP.lineTable({ inputTable: [seriesResult], title: 'Resistor DC voltage and current with Port 1 driven', metricPrefix: 'none' });
+    </script>
+
+    <h2>Shunt source and shunt resistor in cascade</h2>
+    <script>
+        nP.global.fList = [1e9];
+
+        var supply = nP.paV(75);
+        var load = nP.paR(75);
+        var shuntCascade = nP.cascade(supply, load, { analysis: { dc: true } });
+        var shuntDrawing = nP.schematic(shuntCascade);
+        var shuntResult = shuntCascade.out('v1', 'i1', { component: load, label: 'R3' });
+        nP.lineTable({ inputTable: [shuntResult], title: 'Shunt resistor DC voltage and current', metricPrefix: 'none' });
+    </script>
+</body>
+
+</html>
